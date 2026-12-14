@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="196" viewBox="0 0 1200 196" role="img" aria-labelledby="title desc">
+  <title id="title">FlowBlown</title>
+  <desc id="desc">Fine violet and cyan streams change course around a bright point, then trace a new path.</desc>
+  <defs>
+    <linearGradient id="bg" x2="1" y2=".15">
+      <stop stop-color="#151b47"/><stop offset=".42" stop-color="#0c102a"/><stop offset=".68" stop-color="#101335"/><stop offset="1" stop-color="#242052"/>
+    </linearGradient>
+    <linearGradient id="wind" gradientUnits="userSpaceOnUse" x1="0" x2="1200">
+      <stop stop-color="#5fd9f4"/><stop offset=".22" stop-color="#ae92ff"/><stop offset=".27" stop-color="#ae92ff" stop-opacity="0"/><stop offset=".725" stop-color="#8470fd" stop-opacity="0"/><stop offset=".77" stop-color="#8470fd"/><stop offset=".82" stop-color="#c5bafa"/><stop offset="1" stop-color="#61e1ef"/>
+    </linearGradient>
+    <clipPath id="area"><rect width="1200" height="196" rx="28"/></clipPath>
+    <radialGradient id="glow"><stop stop-color="#927bff" stop-opacity=".83"/><stop offset="1" stop-color="#7766ff" stop-opacity="0"/></radialGradient>
+    <path id="trail" d="M-30 111 C86 222 115 -55 219 86 S296 148 331 158 M866 140 C934 158 968 22 1062 77 S1140 157 1240 19"/>
+  </defs>
+  <g clip-path="url(#area)">
+    <rect width="1200" height="196" fill="url(#bg)"/>
+    <g stroke="url(#wind)" fill="none" stroke-linecap="round">
+      <path stroke-width="1.4" opacity="0.17" d="M-30 0 C80 161 59 -75 212 94 S270 60 324 71 M870 90 C944 97 956 55 1030 80 S1150 88 1240 -40"/>
+      <path stroke-width="1.4" opacity="0.22" d="M-30 8 C80 169 64 -72 212 94 S270 68 324 77 M870 94 C944 102 956 51 1030 80 S1150 95 1240 -34"/>
+      <path stroke-width="1.4" opacity="0.27" d="M-30 16 C80 177 69 -69 212 94 S270 76 324 83 M870 98 C944 107 956 47 1030 80 S1150 102 1240 -28"/>
+      <path stroke-width="1.4" opacity="0.32" d="M-30 24 C80 185 74 -66 212 94 S270 84 324 89 M870 102 C944 112 956 43 1030 80 S1150 109 1240 -22"/>
+      <path stroke-width="1.4" opacity="0.37" d="M-30 32 C80 193 79 -63 212 94 S270 92 324 95 M870 106 C944 117 956 39 1030 80 S1150 116 1240 -16"/>
+      <path stroke-width="1.4" opacity="0.42" d="M-30 40 C80 201 84 -60 212 94 S270 100 324 101 M870 110 C944 122 956 35 1030 80 S1150 123 1240 -10"/>
+      <path stroke-width="1.4" opacity="0.47" d="M-30 48 C80 209 89 -57 212 94 S270 108 324 107 M870 114 C944 127 956 31 1030 80 S1150 130 1240 -4"/>
+      <path stroke-width="1.4" opacity="0.52" d="M-30 56 C80 217 94 -54 212 94 S270 116 324 113 M870 118 C944 132 956 27 1030 80 S1150 137 1240 2"/>
+      <path stroke-width="1.4" opacity="0.57" d="M-30 64 C80 225 99 -51 212 94 S270 124 324 119 M870 122 C944 137 956 23 1030 80 S1150 144 1240 8"/>
+      <path stroke-width="3" opacity="1.00" d="M-30 72 C80 233 104 -48 212 94 S270 132 324 125 M870 126 C944 142 956 19 1030 80 S1150 151 1240 14"/>
+      <path stroke-width="1.4" opacity="0.57" d="M-30 80 C80 241 109 -45 212 94 S270 140 324 131 M870 130 C944 147 956 15 1030 80 S1150 158 1240 20"/>
+      <path stroke-width="1.4" opacity="0.52" d="M-30 88 C80 249 114 -42 212 94 S270 148 324 137 M870 134 C944 152 956 11 1030 80 S1150 165 1240 26"/>
+      <path stroke-width="1.4" opacity="0.47" d="M-30 96 C80 257 119 -39 212 94 S270 156 324 143 M870 138 C944 157 956 7 1030 80 S1150 172 1240 32"/>
+      <path stroke-width="1.4" opacity="0.42" d="M-30 104 C80 265 124 -36 212 94 S270 164 324 149 M870 142 C944 162 956 3 1030 80 S1150 179 1240 38"/>
+      <path stroke-width="1.4" opacity="0.37" d="M-30 112 C80 273 129 -33 212 94 S270 172 324 155 M870 146 C944 167 956 -1 1030 80 S1150 186 1240 44"/>
+      <path stroke-width="1.4" opacity="0.32" d="M-30 120 C80 281 134 -30 212 94 S270 180 324 161 M870 150 C944 172 956 -5 1030 80 S1150 193 1240 50"/>
+      <path stroke-width="1.4" opacity="0.27" d="M-30 128 C80 289 139 -27 212 94 S270 188 324 167 M870 154 C944 177 956 -9 1030 80 S1150 200 1240 56"/>
+      <path stroke-width="1.4" opacity="0.22" d="M-30 136 C80 297 144 -24 212 94 S270 196 324 173 M870 158 C944 182 956 -13 1030 80 S1150 207 1240 62"/>
+      <path stroke-width="1.4" opacity="0.17" d="M-30 144 C80 305 149 -21 212 94 S270 204 324 179 M870 162 C944 187 956 -17 1030 80 S1150 214 1240 68"/>
+    </g>
+    <circle cx="212" cy="94" r="83" fill="url(#glow)"/>
+    <path d="M212 57 Q214 92 249 94 Q214 96 212 131 Q210 96 175 94 Q210 92 212 57Z" fill="#f6f5ff"/>
+    <circle cx="1030" cy="80" r="6" fill="#defbff"/>
+    <text text-anchor="middle" x="600" y="132" fill="#fafaff" font-size="95" font-weight="700" letter-spacing="-4" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif">Flow<tspan fill="#c6b9ff">Blown</tspan></text>
+  </g>
+</svg>

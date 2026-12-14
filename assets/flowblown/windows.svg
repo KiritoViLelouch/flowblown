@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="175" height="24" viewBox="0 0 175 24" role="img" aria-label="Tested on: Windows 11 x64">
+  <title>Tested on: Windows 11 x64</title>
+  <rect width="175" height="24" rx="7" fill="#0B1131"/>
+  <path d="M66 0H168q7 0 7 7v10q0 7-7 7H66Z" fill="#151D48"/>
+  <rect x=".5" y=".5" width="174" height="23" rx="6.5" fill="none" stroke="#383C6A"/>
+  <g text-anchor="middle" font-family="Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="11.5">
+    <text x="33" y="16" fill="#B9AFFF">Tested on</text>
+    <text x="120.5" y="16" fill="#EDF0FF" font-weight="600">Windows 11 x64</text>
+  </g>
+</svg>
