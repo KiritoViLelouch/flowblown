@@ -1,10 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="150" height="24" viewBox="0 0 150 24" role="img" aria-label="Package: Portable ZIP">
-  <title>Package: Portable ZIP</title>
+<svg xmlns="http://www.w3.org/2000/svg" width="150" height="24" viewBox="0 0 150 24" role="img" aria-label="Build: Portable ZIP">
+  <title>Build: Portable ZIP</title>
   <rect width="150" height="24" rx="7" fill="#0B1131"/>
   <path d="M63 0H143q7 0 7 7v10q0 7-7 7H63Z" fill="#151D48"/>
   <rect x=".5" y=".5" width="149" height="23" rx="6.5" fill="none" stroke="#383C6A"/>
   <g text-anchor="middle" font-family="Segoe UI,Arial,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="11.5">
-    <text x="31.5" y="16" fill="#B9AFFF">Package</text>
+    <text x="31.5" y="16" fill="#B9AFFF">Build</text>
     <text x="106.5" y="16" fill="#EDF0FF" font-weight="600">Portable ZIP</text>
   </g>
 </svg>
