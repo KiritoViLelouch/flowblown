@@ -1,0 +1,301 @@
+/* Prompt Optimizer 2.4 — design tokens (CSS custom properties)
+   Source of truth mirrored in tokens/design-tokens.json.
+   All sizes are logical px at 100 % Windows scaling (96 DPI). */
+
+:root {
+  /* ---------- Typography ---------- */
+  --font-ui: "Segoe UI Variable Text", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI Variable", "Segoe UI", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", "Cascadia Code", Consolas, "Microsoft YaHei UI", monospace;
+
+  --fs-display: 28px;  --lh-display: 36px;   /* board / onboarding titles */
+  --fs-title: 20px;    --lh-title: 28px;     /* page title */
+  --fs-subtitle: 15px; --lh-subtitle: 22px;  /* section title */
+  --fs-body: 14px;     --lh-body: 20px;
+  --fs-body-sm: 13px;  --lh-body-sm: 18px;   /* descriptions */
+  --fs-caption: 12px;  --lh-caption: 16px;
+  --fs-overline: 11px; --lh-overline: 14px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600;   /* never 700+ in UI */
+
+  /* ---------- Spacing (4 px grid) ---------- */
+  --sp-1: 2px; --sp-2: 4px; --sp-3: 8px; --sp-4: 12px; --sp-5: 16px;
+  --sp-6: 20px; --sp-7: 24px; --sp-8: 32px; --sp-9: 40px; --sp-10: 48px;
+
+  /* ---------- Radii ---------- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 8px; --r-lg: 12px; --r-xl: 16px; --r-2xl: 20px; --r-pill: 999px;
+  --r-window: 12px;
+
+  /* ---------- Sizes ---------- */
+  --win-w: 1040px; --win-h: 720px; --win-min-w: 880px; --win-min-h: 600px;
+  --titlebar-h: 44px; --sidebar-w: 224px; --content-max: 760px;
+  --control-h: 32px; --control-h-sm: 28px; --row-min-h: 64px;
+  --dot-size: 28px; --dot-hit: 32px; --capsule-h: 40px; --capsule-item: 32px;
+
+  /* ---------- Motion ---------- */
+  --ease-standard: cubic-bezier(.2, 0, 0, 1);
+  --ease-emphasized: cubic-bezier(.3, 0, 0, 1.15);
+  --ease-exit: cubic-bezier(.3, 0, 1, 1);
+  --dur-fast: 120ms; --dur-base: 180ms; --dur-slow: 260ms;
+  --tooltip-delay: 400ms;
+
+  /* ---------- System pass (Batch 2 · review 3) ----------
+     Readability floor: text the user reads or edits always sits on a reading plate whose fill is
+     at least --plate-alpha opaque, whatever the theme. Glass is for chrome (rims, headers, edges).
+     Scale rules: nothing that contains text has a fixed width; components declare a min width and an
+     overflow strategy (wrap · truncate+tooltip · short label · overflow menu). See docs/11.            */
+  --panel-min-w: 340px;       /* compact result panel, toast: never narrower */
+  --panel-max-w: 520px;
+  --toast-max-w: 520px;
+  --capsule-gap: 6px;         /* capsule ↔ field edge */
+  --typing-quiet: 1500ms;     /* capsule hides while keys were pressed within this window */
+  --tab-size: 22px;           /* resting tab: icon-only; hover → tooltip (--tooltip-delay), click → capsule */
+  --copied-hold: 1500ms;      /* "Copied" state on the Copy button, only after the clipboard check */
+}
+
+/* CJK text needs more leading than Latin at the same size, and must not break inside key phrases. */
+:lang(zh), :lang(zh-CN) {
+  --lh-body: 22px; --lh-body-sm: 20px; --lh-caption: 18px; --lh-subtitle: 24px;
+}
+
+/* ================= DARK ================= */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --desk-base: #050817;
+
+  --win-bg: #0B1131;
+  --win-rim: rgba(150, 165, 255, .14);
+  --win-shadow: 0 24px 64px rgba(0, 2, 20, .55), 0 2px 8px rgba(0, 2, 20, .4);
+  --titlebar-bg: transparent;
+  --sidebar-bg: #080D29;
+  --surface: #10173A;
+  --surface-raised: #151D48;
+  --surface-hover: rgba(160, 172, 255, .06);
+  --surface-pressed: rgba(160, 172, 255, .10);
+  --control-bg: #0D1436;
+  --control-border: rgba(150, 165, 255, .18);
+  --control-border-hover: rgba(150, 165, 255, .30);
+  --stroke-subtle: rgba(150, 165, 255, .08);
+  --stroke: rgba(150, 165, 255, .14);
+  --stroke-strong: rgba(150, 165, 255, .26);
+  --divider: rgba(150, 165, 255, .09);
+
+  --text-1: #EDF0FF;
+  --text-2: #A7AFD4;
+  --text-3: #7780AC;
+  --text-disabled: #4E5783;
+  --text-on-accent: #FFFFFF;
+
+  --accent: #8B7BFF;
+  --accent-hover: #9C8EFF;
+  --accent-pressed: #7768F0;
+  --accent-fill: linear-gradient(135deg, #9282FF 0%, #6E5CF6 100%);
+  --accent-soft: rgba(139, 123, 255, .14);
+  --accent-soft-strong: rgba(139, 123, 255, .22);
+  --accent-border: rgba(150, 133, 255, .60);
+  --accent-text: #B9AFFF;
+  --accent-glow: 0 0 0 1px rgba(150, 133, 255, .35), 0 6px 20px rgba(110, 92, 246, .35);
+
+  --cyan: #3FD8F2;
+  --cyan-soft: rgba(63, 216, 242, .12);
+  --success: #3DDC97; --success-soft: rgba(61, 220, 151, .12);
+  --warning: #F5B84B; --warning-soft: rgba(245, 184, 75, .12);
+  --proposed: #FF7AC8; --proposed-soft: rgba(255, 122, 200, .12); /* marks proposed (not yet built) behaviour — design-review only */
+  --danger:  #FF6B81; --danger-soft:  rgba(255, 107, 129, .12);
+  --neutral-soft: rgba(160, 172, 255, .10);
+
+  --focus-ring: 0 0 0 2px #0B1131, 0 0 0 4px #3FD8F2;
+
+  --tooltip-bg: #1B2457;
+  --tooltip-text: #F2F4FF;
+  --tooltip-border: rgba(170, 182, 255, .20);
+  --tooltip-shadow: 0 8px 24px rgba(0, 2, 20, .5);
+
+  --float-bg: #121A44;
+  --float-border: rgba(160, 172, 255, .22);
+  --float-shadow: 0 10px 30px rgba(0, 2, 20, .55), 0 1px 0 rgba(255, 255, 255, .06) inset;
+  --dot-bg: radial-gradient(circle at 35% 30%, #A597FF 0%, #6E5CF6 70%);
+  --dot-glyph: #FFFFFF;
+  --dot-ring: rgba(190, 180, 255, .45);
+  --dot-shadow: 0 4px 14px rgba(80, 60, 220, .45), 0 0 0 1px rgba(255, 255, 255, .14) inset;
+
+  --scrim: rgba(3, 5, 18, .6);
+
+  /* reading plate: fully opaque in Dark */
+  --plate-bg: #0E1538;
+  --plate-border: rgba(150, 165, 255, .12);
+  --plate-alpha: 1;
+}
+
+/* ================= LIGHT ================= */
+[data-theme="light"] {
+  color-scheme: light;
+  --desk-base: #D9E1EE;
+
+  --win-bg: #F7F9FC;
+  --win-rim: rgba(20, 35, 80, .10);
+  --win-shadow: 0 24px 60px rgba(30, 45, 90, .18), 0 2px 6px rgba(30, 45, 90, .08);
+  --titlebar-bg: transparent;
+  --sidebar-bg: #EEF2F8;
+  --surface: #FFFFFF;
+  --surface-raised: #FFFFFF;
+  --surface-hover: rgba(30, 45, 90, .04);
+  --surface-pressed: rgba(30, 45, 90, .07);
+  --control-bg: #FFFFFF;
+  --control-border: #D3DAE6;
+  --control-border-hover: #B9C3D4;
+  --stroke-subtle: #EAEEF4;
+  --stroke: #DDE3EC;
+  --stroke-strong: #C2CBDA;
+  --divider: #EAEEF4;
+
+  --text-1: #0E1530;
+  --text-2: #47526F;
+  --text-3: #687391;
+  --text-disabled: #A6AEC0;
+  --text-on-accent: #FFFFFF;
+
+  --accent: #6A4DF4;
+  --accent-hover: #5B3EE6;
+  --accent-pressed: #4E33D1;
+  --accent-fill: linear-gradient(135deg, #7A5EFF 0%, #5B3EE6 100%);
+  --accent-soft: rgba(106, 77, 244, .08);
+  --accent-soft-strong: rgba(106, 77, 244, .14);
+  --accent-border: rgba(106, 77, 244, .55);
+  --accent-text: #5232DD;
+  --accent-glow: 0 1px 2px rgba(78, 51, 209, .25), 0 4px 12px rgba(106, 77, 244, .25);
+
+  --cyan: #0A8EAD;
+  --cyan-soft: rgba(10, 142, 173, .10);
+  --success: #12875A; --success-soft: rgba(18, 135, 90, .10);
+  --warning: #A86400; --warning-soft: rgba(196, 120, 0, .12);
+  --proposed: #C0157A; --proposed-soft: rgba(192, 21, 122, .08);
+  --danger:  #CF2F4C; --danger-soft:  rgba(207, 47, 76, .09);
+  --neutral-soft: rgba(30, 45, 90, .06);
+
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #0A8EAD;
+
+  --tooltip-bg: #1A2142;
+  --tooltip-text: #FFFFFF;
+  --tooltip-border: transparent;
+  --tooltip-shadow: 0 6px 18px rgba(20, 30, 70, .22);
+
+  --float-bg: #FFFFFF;
+  --float-border: rgba(20, 35, 80, .10);
+  --float-shadow: 0 10px 28px rgba(30, 45, 90, .18), 0 1px 3px rgba(30, 45, 90, .10);
+  --dot-bg: radial-gradient(circle at 35% 30%, #8E77FF 0%, #5B3EE6 72%);
+  --dot-glyph: #FFFFFF;
+  --dot-ring: rgba(106, 77, 244, .30);
+  --dot-shadow: 0 3px 10px rgba(91, 62, 230, .35), 0 0 0 1px rgba(255, 255, 255, .25) inset;
+
+  --scrim: rgba(14, 21, 48, .28);
+
+  /* reading plate: fully opaque in Light */
+  --plate-bg: #FFFFFF;
+  --plate-border: #E3E8F0;
+  --plate-alpha: 1;
+}
+
+/* ================= LIQUID GLASS ================= */
+[data-theme="glass"] {
+  color-scheme: dark;
+  --desk-base: #060A24;
+
+  /* material presets (used by .mat-clear / .mat-frosted / .mat-liquid) */
+  --glass-clear-tint: rgba(255, 255, 255, .04);   --glass-clear-blur: 8px;   --glass-clear-sat: 140%;
+  --glass-frosted-tint: rgba(255, 255, 255, .10); --glass-frosted-blur: 32px; --glass-frosted-sat: 170%;
+  --glass-liquid-tint: rgba(255, 255, 255, .06);  --glass-liquid-blur: 18px;  --glass-liquid-sat: 220%;
+  --glass-rim: linear-gradient(150deg, rgba(255, 255, 255, .55) 0%, rgba(255, 255, 255, .14) 22%, rgba(255, 255, 255, .03) 55%, rgba(120, 220, 255, .22) 100%);
+  --glass-specular: radial-gradient(120% 80% at 0% 0%, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, 0) 45%);
+
+  --win-bg: linear-gradient(180deg, rgba(255, 255, 255, .085) 0%, rgba(255, 255, 255, .035) 100%), rgba(16, 22, 62, .56);
+  --win-blur: 32px; --win-sat: 170%;
+  --win-rim: rgba(255, 255, 255, .10);
+  --win-shadow: 0 30px 80px rgba(2, 4, 24, .55), 0 2px 10px rgba(2, 4, 24, .3);
+  --titlebar-bg: transparent;
+  --sidebar-bg: rgba(255, 255, 255, .025);
+  --surface: rgba(255, 255, 255, .055);
+  --surface-raised: rgba(255, 255, 255, .09);
+  --surface-hover: rgba(255, 255, 255, .06);
+  --surface-pressed: rgba(255, 255, 255, .10);
+  --control-bg: rgba(255, 255, 255, .06);
+  --control-border: rgba(255, 255, 255, .14);
+  --control-border-hover: rgba(255, 255, 255, .26);
+  --stroke-subtle: rgba(255, 255, 255, .06);
+  --stroke: rgba(255, 255, 255, .11);
+  --stroke-strong: rgba(255, 255, 255, .22);
+  --divider: rgba(255, 255, 255, .08);
+
+  --text-1: #F5F7FF;
+  --text-2: rgba(228, 233, 255, .76);
+  --text-3: rgba(214, 222, 255, .56);
+  --text-disabled: rgba(214, 222, 255, .34);
+  --text-on-accent: #FFFFFF;
+
+  --accent: #A094FF;
+  --accent-hover: #B1A7FF;
+  --accent-pressed: #8F81FF;
+  --accent-fill: linear-gradient(135deg, rgba(160, 140, 255, .95) 0%, rgba(112, 92, 250, .92) 100%);
+  --accent-soft: rgba(160, 148, 255, .16);
+  --accent-soft-strong: rgba(160, 148, 255, .26);
+  --accent-border: rgba(196, 186, 255, .70);
+  --accent-text: #CFC8FF;
+  --accent-glow: 0 0 0 1px rgba(255, 255, 255, .22) inset, 0 8px 24px rgba(120, 96, 255, .45), 0 0 18px rgba(100, 220, 255, .18);
+
+  --cyan: #6FE6F8;
+  --cyan-soft: rgba(111, 230, 248, .14);
+  --success: #5EE7A8; --success-soft: rgba(94, 231, 168, .14);
+  --warning: #FFC766; --warning-soft: rgba(255, 199, 102, .14);
+  --proposed: #FF8FD2; --proposed-soft: rgba(255, 143, 210, .14);
+  --danger:  #FF8597; --danger-soft:  rgba(255, 133, 151, .14);
+  --neutral-soft: rgba(255, 255, 255, .08);
+
+  --focus-ring: 0 0 0 2px rgba(10, 14, 40, .8), 0 0 0 4px #6FE6F8;
+
+  --tooltip-bg: rgba(22, 28, 70, .72);
+  --tooltip-text: #FFFFFF;
+  --tooltip-border: rgba(255, 255, 255, .18);
+  --tooltip-shadow: 0 8px 24px rgba(2, 4, 24, .45);
+
+  /* review 3: floating panels were .30 — the host window showed through the text (acceptance H1-b).
+     Chrome keeps its glass rim and specular; the body is .66 under a 32 px blur, and text sits on a plate. */
+  --float-bg: linear-gradient(180deg, rgba(255, 255, 255, .11) 0%, rgba(255, 255, 255, .04) 100%), rgba(16, 21, 60, .66);
+  --plate-bg: rgba(11, 15, 46, .78);
+  --plate-border: rgba(255, 255, 255, .08);
+  --plate-alpha: .78;
+  /* surfaces that are all text (menus, toasts, popovers, dialogs) use the plate as their body */
+  --float-text-bg: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .02) 100%), rgba(13, 18, 52, .82);
+  --float-border: rgba(255, 255, 255, .16);
+  --float-shadow: 0 12px 34px rgba(2, 4, 24, .50);
+  --dot-bg: radial-gradient(circle at 32% 26%, rgba(255, 255, 255, .55) 0%, rgba(190, 175, 255, .55) 22%, rgba(120, 96, 255, .72) 62%, rgba(80, 200, 255, .55) 100%);
+  --dot-glyph: #FFFFFF;
+  --dot-ring: rgba(255, 255, 255, .55);
+  --dot-shadow: 0 6px 18px rgba(90, 70, 255, .45), 0 0 14px rgba(90, 220, 255, .25), 0 0 0 1px rgba(255, 255, 255, .35) inset;
+
+  --scrim: rgba(3, 5, 20, .45);
+}
+
+/* Windows "Transparency effects" off (or High contrast): Glass keeps its colours, rims and highlights
+   but every surface becomes solid. Set by the app from the system setting; also a manual override. */
+[data-theme="glass"][data-transparency="off"] {
+  --win-bg: linear-gradient(180deg, rgba(255, 255, 255, .06) 0%, rgba(255, 255, 255, 0) 100%), #121848;
+  --float-bg: linear-gradient(180deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, 0) 100%), #151B4E;
+  --plate-bg: #0F1440;
+  --plate-alpha: 1;
+  --float-text-bg: linear-gradient(180deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, 0) 100%), #151B4E;
+  --sidebar-bg: #10163F;
+  --tooltip-bg: #1E2560;
+}
+
+/* Glass presets (review 3). Frosted is the default above. Presets change the chrome only;
+   the reading plate keeps text contrast, and gets MORE opaque as the chrome gets clearer. */
+[data-theme="glass"][data-glass="liquid"] {
+  --win-bg: linear-gradient(180deg, rgba(255, 255, 255, .09) 0%, rgba(255, 255, 255, .03) 100%), rgba(16, 22, 62, .48);
+  --float-bg: linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .04) 100%), rgba(16, 21, 60, .60);
+  --float-blur: 40px;
+}
+[data-theme="glass"][data-glass="clear"] {
+  --win-bg: linear-gradient(180deg, rgba(255, 255, 255, .07) 0%, rgba(255, 255, 255, .02) 100%), rgba(16, 22, 62, .40);
+  --float-bg: linear-gradient(180deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, .03) 100%), rgba(16, 21, 60, .52);
+  --float-blur: 24px;
+  --plate-bg: rgba(11, 15, 46, .82); --plate-alpha: .82;
+}

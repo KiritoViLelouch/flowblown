@@ -15,7 +15,7 @@
 
 **FlowBlown is a Windows prompt optimizer.** Select a rough prompt in the app you're using, compare a few ways to phrase it, then decide what goes back. If you already like the opening, ask for just the next part.
 
-> **1.0 release candidate.** This is a documentation preview. The source and Windows package are not available here yet.
+> **FlowBlown 1.0 for Windows** · [Build from source](BUILD.md) · [Releases](https://github.com/KiritoViLelouch/flowblown/releases). The release candidate is under review. A public download is pending.
 
 ## Rewrite in place
 
@@ -91,11 +91,15 @@ The separate context prediction tool can use recent local Codex or DSH session c
 
 ## Windows quick start
 
-For testers who already have the candidate:
+The main ZIP supports text on its own. The optional **Voice** ZIP adds offline dictation. Compare each download with `SHA256SUMS.txt` before use.
 
 1. Extract the **whole ZIP** on Windows x64. Keep the bundled files together and open `FlowBlown.exe`. The interface uses Microsoft Edge WebView2.
-2. In Settings, configure a provider and choose a model. The candidate includes routes for OpenCode Go, Google Gemini, OpenAI and Anthropic. Availability and costs depend on your account.
+2. In Settings, configure a provider and choose a model. The candidate includes routes for OpenCode Go, Google Gemini, DeepSeek, OpenAI and Anthropic. Availability and costs depend on your account.
 3. Start with a non-sensitive draft. Open the floating control with `Win + Alt + P` and choose **Optimize** or **Continue**. Use `Win + Alt + Z` to reopen the last rewrite.
+
+**Write a draft.** Open Settings → **Draft & voice**. Type, paste, or click **Choose voice pack** and select the Voice ZIP directly. You can also import a compatible `ggml-large-v3-turbo-q5_0.bin` from a previous copy. Click **Start recording**, then **Stop & transcribe**. Edit the appended text before choosing **Send & optimize**. FlowBlown transcribes audio locally. It never downloads a model on startup.
+
+Without a pack, try [Windows voice typing](https://support.microsoft.com/en-us/accessibility/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc) in the focused text box. **Win + H uses Microsoft Azure online.** [Voice access](https://support.microsoft.com/en-us/accessibility/windows/voice-access/set-up-voice-access) can work offline after setup on supported Windows 11 devices and languages. You start either feature yourself. See the [test notes](ACCEPTANCE.md) for unverified cases.
 
 Closing Settings leaves FlowBlown running. Right-click its icon in the notification area to check active shortcuts, reopen Settings or quit. If a shortcut conflicts, use the one shown in the shortcut guide.
 
@@ -107,5 +111,5 @@ My thoughts tend to jump ahead of my sentences. **Flow** is how those ideas move
 
 **1.0 candidate · Windows 11 x64.** Targeted checks covered continuation, copying a selected candidate, and replacement safeguards in a native Windows test editor. They used synthetic text, an in-memory clipboard and no live provider calls. Independent testing and final user acceptance are pending. Compatibility with third-party editors varies.
 
-- **Source, builds and releases:** No public source tree, verified public build instructions or downloadable release yet. This preview does not grant a software license.
+- **Build & distribution** · [Windows build](BUILD.md) · [Third-party notices](NOTICE.md) · [Release assets](https://github.com/KiritoViLelouch/flowblown/releases). No installers, credentials or model weights are committed to this source tree.
 - **Feedback:** For a reproducible report, include the Windows version, editor, a made-up prompt and the expected and actual behavior. Leave out credentials, private drafts and clipboard contents.

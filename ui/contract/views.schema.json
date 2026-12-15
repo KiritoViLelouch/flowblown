@@ -1,0 +1,1885 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prompt-optimizer.invalid/ui/contract/views.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "toast": {
+      "$ref": "#/$defs/Toast"
+    },
+    "gate": {
+      "$ref": "#/$defs/Gate"
+    },
+    "result": {
+      "$ref": "#/$defs/Result"
+    },
+    "menu": {
+      "$ref": "#/$defs/Menu"
+    },
+    "tab": {
+      "$ref": "#/$defs/Tab"
+    },
+    "capsule": {
+      "$ref": "#/$defs/Capsule"
+    },
+    "review": {
+      "$ref": "#/$defs/Review"
+    },
+    "settings": {
+      "$ref": "#/$defs/Settings"
+    },
+    "memory": {
+      "$ref": "#/$defs/Memory"
+    },
+    "onboarding": {
+      "$ref": "#/$defs/Onboarding"
+    },
+    "notice": {
+      "$ref": "#/$defs/Notice"
+    },
+    "confirm": {
+      "$ref": "#/$defs/Confirm"
+    },
+    "prediction": {
+      "$ref": "#/$defs/Prediction"
+    }
+  },
+  "$defs": {
+    "EditorTarget": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "fresh": {
+          "type": "string"
+        },
+        "fail": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "app"
+      ],
+      "additionalProperties": false
+    },
+    "Candidate": {
+      "type": "object",
+      "properties": {
+        "candidate_token": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "text": {
+          "type": "string"
+        },
+        "style": {
+          "enum": [
+            "concise",
+            "brief",
+            "action",
+            "predictive",
+            "casual",
+            "cautious"
+          ]
+        },
+        "detail": {
+          "enum": [
+            "Concise",
+            "Detailed"
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "waiting",
+            "streaming",
+            "ready",
+            "failed",
+            "timeout"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "versions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guard": {
+          "enum": [
+            "checking",
+            "ok",
+            "warn"
+          ]
+        },
+        "iteration": {
+          "enum": [
+            "updating",
+            "failed",
+            "cancelled",
+            "unavailable"
+          ]
+        },
+        "same_as": {
+          "enum": ["original", "previous"]
+        },
+        "failure": {
+          "$ref": "#/$defs/CandidateFailure"
+        }
+      },
+      "required": [
+        "text",
+        "style",
+        "detail",
+        "model"
+      ],
+      "additionalProperties": false
+    },
+    "FailureReason": {
+      "enum": ["missing_credential", "invalid_credential", "credential_store", "authentication", "network",
+               "timeout", "rate_limit", "model_unavailable", "endpoint_unavailable", "invalid_response", "provider",
+               "input_budget", "output_budget", "preferences_changed", "cancelled", "truncated"]
+    },
+    "CandidateFailure": {
+      "type": "object",
+      "properties": {
+        "reason": { "$ref": "#/$defs/FailureReason" },
+        "model": { "type": "string", "maxLength": 128 },
+        "attempt": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "can_retry": { "type": "boolean" }
+      },
+      "required": ["reason", "model", "can_retry"],
+      "additionalProperties": false
+    },
+    "Profile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "instructions": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "enabled",
+        "active"
+      ],
+      "additionalProperties": false
+    },
+    "Provider": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "enum": [
+            "stored",
+            "legacy",
+            "missing",
+            "unavailable",
+            "connection_pending",
+            "connected",
+            "generation_verified",
+            "connection_unsupported",
+            "connection_failed"
+          ]
+        },
+        "key_stored": {
+          "type": "boolean"
+        },
+        "trial": {
+          "enum": [
+            "pending",
+            "connected",
+            "connection_unsupported",
+            "connection_failed"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "missing_credential",
+            "invalid_credential",
+            "credential_store",
+            "authentication",
+            "network",
+            "timeout",
+            "rate_limit",
+            "model_unavailable",
+            "endpoint_unavailable",
+            "invalid_response",
+            "provider"
+          ]
+        },
+        "tested_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "key_action": {
+          "enum": [
+            "saved",
+            "deleted",
+            "invalid",
+            "save_failed",
+            "delete_failed",
+            "saved_untracked",
+            "deleted_untracked"
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "status",
+        "key_stored"
+      ],
+      "additionalProperties": false
+    },
+    "HistoryEntry": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "app": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "verified",
+            "not_replaced",
+            "unconfirmed"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "preview": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180
+        }
+      },
+      "required": [
+        "id",
+        "app",
+        "outcome"
+      ],
+      "additionalProperties": false
+    },
+    "SettingsValues": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "enum": [
+            "en",
+            "zh"
+          ]
+        },
+        "theme": {
+          "enum": [
+            "dark",
+            "light",
+            "glass"
+          ]
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "overlay_mode": {
+          "enum": [
+            "compact",
+            "expanded"
+          ]
+        },
+        "candidate_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "same_model": {
+          "type": "boolean"
+        },
+        "trigger_mode": {
+          "enum": [
+            "inline",
+            "docked",
+            "hybrid",
+            "shortcut",
+            "legacy"
+          ]
+        },
+        "chip_enabled": {
+          "type": "boolean"
+        },
+        "chip_hover_only": {
+          "type": "boolean"
+        },
+        "history_enabled": {
+          "type": "boolean"
+        },
+        "prediction": {
+          "type": "boolean"
+        },
+        "catalog": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelChoice"
+          },
+          "maxItems": 300
+        },
+        "slots": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ModelSlot"
+          },
+          "maxItems": 6
+        },
+        "shortcuts": {
+          "$ref": "#/$defs/ShortcutMap"
+        },
+        "mouse_side_button": {
+          "enum": [
+            "off",
+            "xbutton1",
+            "xbutton2"
+          ]
+        },
+        "swallow_side_button": {
+          "type": "boolean"
+        },
+        "uia": {
+          "type": "boolean"
+        },
+        "system_language": {
+          "type": "boolean"
+        },
+        "build": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "style_enabled": {
+          "type": "boolean"
+        },
+        "legacy_style": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000
+        },
+        "privacy": {
+          "$ref": "#/$defs/PrivacyData"
+        },
+        "capsule_fallback": {
+          "type": "boolean"
+        },
+        "shortcut_states": {
+          "$ref": "#/$defs/ShortcutStates"
+        },
+        "shortcut_result": {
+          "enum": [
+            "",
+            "pending",
+            "saved",
+            "invalid",
+            "duplicate",
+            "reserved",
+            "in_use",
+            "write_failed",
+            "unavailable"
+          ]
+        },
+        "shortcut_preset": {
+          "enum": [
+            "recommended",
+            "previous",
+            "custom"
+          ]
+        },
+        "dot_status": {
+          "enum": [
+            "waiting",
+            "inline",
+            "docked",
+            "manual",
+            "full_screen",
+            "ime",
+            "no_room",
+            "unavailable",
+            "blocked"
+          ]
+        },
+        "prompt_tools": {
+          "$ref": "#/$defs/PromptTools"
+        },
+        "manual_available": {
+          "type": "boolean"
+        },
+        "voice_state": {
+          "enum": ["idle", "opening", "recording", "transcribing", "added", "cancelled",
+                   "denied", "no_device", "busy", "too_short", "quiet", "capture_failed",
+                   "missing", "timeout", "engine", "full", "uninstalled", "incompatible",
+                   "install_failed", "installing", "installed"]
+        },
+        "manual_text": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "manual_min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12000
+        },
+        "manual_max": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 12000
+        },
+        "manual_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "Toast": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "verified",
+            "notreplaced",
+            "unconfirmed",
+            "copyonly",
+            "failed"
+          ]
+        },
+        "app": {
+          "type": "string"
+        },
+        "copied": {
+          "type": "boolean"
+        },
+        "undo_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "dismissible": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "app",
+        "copied"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "verified"
+          }
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "undo_token"
+          ]
+        }
+      }
+    },
+    "Gate": {
+      "type": "object",
+      "properties": {
+        "app": {
+          "type": "string"
+        },
+        "draft": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 340,
+          "maximum": 2000
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "read_failed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "app",
+        "draft"
+      ],
+      "additionalProperties": false
+    },
+    "Result": {
+      "type": "object",
+      "properties": {
+        "state": {
+          "enum": [
+            "ready",
+            "generating",
+            "partial",
+            "copyfail",
+            "timeout",
+            "auth",
+            "ratelimit",
+            "offline",
+            "provider"
+          ]
+        },
+        "original": {
+          "type": "string"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "maxItems": 6
+        },
+        "target": {
+          "anyOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/EditorTarget"
+            }
+          ]
+        },
+        "can_replace": {
+          "type": "boolean"
+        },
+        "sel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "styleF": {
+          "enum": [
+            "all",
+            "concise",
+            "brief",
+            "action",
+            "predictive",
+            "casual",
+            "cautious"
+          ]
+        },
+        "detailF": {
+          "enum": [
+            "all",
+            "Concise",
+            "Detailed"
+          ]
+        },
+        "guard": {
+          "enum": [
+            "ok",
+            "warn"
+          ]
+        },
+        "reopened": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          ]
+        },
+        "copied": {
+          "type": "boolean"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 340,
+          "maximum": 2000
+        },
+        "style_menu": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "retry_after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "provider_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "issues_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "engineering": {
+          "enum": [
+            "off",
+            "assist",
+            "brief"
+          ]
+        },
+        "manual": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "state",
+        "original",
+        "candidates",
+        "target",
+        "can_replace"
+      ],
+      "additionalProperties": false
+    },
+    "Menu": {
+      "type": "object",
+      "properties": {
+        "kept_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        }
+      },
+      "required": [
+        "kept_minutes"
+      ],
+      "additionalProperties": false
+    },
+    "Tab": {
+      "type": "object",
+      "properties": {
+        "docked": {
+          "type": "boolean"
+        },
+        "dim": {
+          "type": "boolean"
+        },
+        "tooltip": {
+          "type": "boolean"
+        },
+        "shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "entry_side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "required": [
+        "docked"
+      ],
+      "additionalProperties": false
+    },
+    "Capsule": {
+      "type": "object",
+      "properties": {
+        "voice_draft": { "type": "boolean" },
+        "busy": {
+          "type": "boolean"
+        },
+        "settings": {
+          "type": "boolean"
+        },
+        "has_result": {
+          "type": "boolean"
+        },
+        "continuation": {
+          "type": "boolean"
+        },
+        "hover": {
+          "enum": [
+            "opt",
+            "mic",
+            "more",
+            "settings",
+            "close"
+          ]
+        },
+        "entry_side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        }
+      },
+      "required": [
+        "busy",
+        "settings"
+      ],
+      "additionalProperties": false
+    },
+    "Review": {
+      "type": "object",
+      "properties": {
+        "continuation": {
+          "$ref": "#/$defs/Continuation"
+        },
+        "mode": {
+          "enum": [
+            "compare",
+            "refine",
+            "guard"
+          ]
+        },
+        "original": {
+          "type": "string"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "maxItems": 6
+        },
+        "target": {
+          "anyOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "#/$defs/EditorTarget"
+            }
+          ]
+        },
+        "can_replace": {
+          "type": "boolean"
+        },
+        "sel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GuardIssue"
+          },
+          "maxItems": 32
+        },
+        "guard_checked": {
+          "type": "boolean"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "editing": {
+          "type": "boolean"
+        },
+        "updating": {
+          "type": "boolean"
+        },
+        "iteration_error": {
+          "type": "boolean"
+        },
+        "copied": {
+          "type": "boolean"
+        },
+        "copy_failed": {
+          "type": "boolean"
+        },
+        "available_models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "engineering": {
+          "enum": [
+            "off",
+            "assist",
+            "brief"
+          ]
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "maxItems": 8
+        },
+        "can_favorite": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "comparison_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "index",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 6
+        },
+        "manual": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "mode",
+        "original",
+        "candidates",
+        "target",
+        "can_replace"
+      ],
+      "additionalProperties": false
+    },
+    "Continuation": {
+      "type": "object",
+      "properties": {
+        "phase": { "enum": ["input", "generating", "ready", "transferring"] },
+        "version": { "type": "integer", "minimum": 1 },
+        "prefix": { "type": "string", "maxLength": 12000 },
+        "suffix": { "type": "string", "maxLength": 1200 },
+        "selected": { "type": "boolean" },
+        "can_append": { "type": "boolean" },
+        "detached": { "type": "boolean" },
+        "status": { "enum": ["", "busy", "selection_changed", "preferences_changed", "input_budget",
+                              "invalid_response", "failed", "auth", "timeout", "ratelimit", "offline",
+                              "copied", "copy_failed", "append_blocked", "append_unconfirmed"] },
+        "memory": { "enum": ["general", "available", "confirmed"] },
+        "failure": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/FailureReason" }] },
+        "route": { "type": "string", "maxLength": 256 }
+      },
+      "required": ["phase", "version", "prefix", "suffix", "selected", "can_append", "detached",
+                   "status", "memory", "route"],
+      "additionalProperties": false
+    },
+    "GuardIssue": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Settings": {
+      "type": "object",
+      "properties": {
+        "return_to": { "enum": ["", "result", "continuation"] },
+        "provider_focus": { "type": "string", "maxLength": 128 },
+        "page": {
+          "enum": [
+            "general",
+            "appearance",
+            "providers",
+            "models",
+            "profiles",
+            "language",
+            "shortcuts",
+            "privacy",
+            "history",
+            "draft"
+          ]
+        },
+        "values": {
+          "$ref": "#/$defs/SettingsValues"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Provider"
+          },
+          "maxItems": 32
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/HistoryEntry"
+          },
+          "maxItems": 500
+        },
+        "history_filter": {
+          "enum": [
+            "all",
+            "verified",
+            "not_replaced",
+            "unconfirmed"
+          ]
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Profile"
+          },
+          "maxItems": 100
+        },
+        "style_entries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50
+        },
+        "loading": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page"
+      ],
+      "additionalProperties": false
+    },
+    "Memory": {
+      "type": "object",
+      "properties": {
+        "manual_available": { "type": "boolean" },
+        "page": {
+          "const": "memory"
+        },
+        "state": {
+          "enum": [
+            "prefs",
+            "examples",
+            "empty",
+            "auth",
+            "pending",
+            "failed",
+            "revoked"
+          ]
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryPreference"
+          },
+          "maxItems": 250
+        },
+        "consented": {
+          "type": "boolean"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryItem"
+          },
+          "maxItems": 150
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryItem"
+          },
+          "maxItems": 100
+        },
+        "suppressed": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryItem"
+          },
+          "maxItems": 150
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemoryItem"
+          },
+          "maxItems": 4
+        },
+        "report": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32000
+        },
+        "local": {
+          "type": "boolean"
+        },
+        "build": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "loading": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "page",
+        "state"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryPreference": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string"
+        },
+        "evidence_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 600
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "evidence_count"
+      ],
+      "additionalProperties": false
+    },
+    "Onboarding": {
+      "type": "object",
+      "properties": {
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "overlay_mode": {
+          "enum": [
+            "compact",
+            "expanded"
+          ]
+        },
+        "model_connected": {
+          "type": "boolean"
+        },
+        "shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "capsule_shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "build": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "provider_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "side_button": {
+          "enum": [
+            "off",
+            "xbutton1",
+            "xbutton2"
+          ]
+        },
+        "entry_mode": {
+          "enum": [
+            "shortcut",
+            "inline",
+            "docked",
+            "hybrid",
+            "legacy"
+          ]
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "manual_available": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "step"
+      ],
+      "additionalProperties": false
+    },
+    "NoticeAction": {
+      "type": "object",
+      "properties": {
+        "intent": {
+          "enum": [
+            "copy",
+            "settings",
+            "undo"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "intent",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "Notice": {
+      "type": "object",
+      "properties": {
+        "level": {
+          "enum": [
+            "info",
+            "warn",
+            "err",
+            "ok"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "action": {
+          "$ref": "#/$defs/NoticeAction"
+        },
+        "shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "guide": {
+          "$ref": "#/$defs/ShortcutGuide"
+        }
+      },
+      "required": [
+        "level",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "Confirm": {
+      "type": "object",
+      "properties": {
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "danger": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "message",
+        "label",
+        "danger"
+      ],
+      "additionalProperties": false
+    },
+    "Prediction": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 65536
+        },
+        "can_insert": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "text",
+        "can_insert"
+      ],
+      "additionalProperties": false
+    },
+    "ModelChoice": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "configured": {
+          "type": "boolean"
+        },
+        "metrics": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "provider",
+        "configured",
+        "metrics"
+      ],
+      "additionalProperties": false
+    },
+    "ModelSlot": {
+      "type": "object",
+      "properties": {
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "detail": {
+          "enum": [
+            "quick",
+            "deep"
+          ]
+        }
+      },
+      "required": [
+        "model",
+        "detail"
+      ],
+      "additionalProperties": false
+    },
+    "ShortcutMap": {
+      "type": "object",
+      "properties": {
+        "optimize": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "settings": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "predict": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "capsule": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "reopen": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "optimize",
+        "settings",
+        "predict"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "learn": {
+          "type": "boolean"
+        },
+        "apply": {
+          "type": "boolean"
+        },
+        "learn_selected": {
+          "type": "boolean"
+        },
+        "personal_examples": {
+          "type": "boolean"
+        },
+        "personal_send": {
+          "type": "boolean"
+        },
+        "cloud_selected": {
+          "type": "boolean"
+        },
+        "retain_full": {
+          "type": "boolean"
+        },
+        "external_examples": {
+          "type": "boolean"
+        },
+        "retain_days": {
+          "type": "integer",
+          "minimum": 7,
+          "maximum": 365
+        },
+        "target_ai": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "enabled",
+        "learn",
+        "apply",
+        "learn_selected",
+        "personal_examples",
+        "personal_send",
+        "cloud_selected",
+        "retain_full",
+        "external_examples",
+        "retain_days",
+        "target_ai"
+      ],
+      "additionalProperties": false
+    },
+    "MemorySource": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "allowed": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "allowed"
+      ],
+      "additionalProperties": false
+    },
+    "MemoryItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8192
+        }
+      },
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false
+    },
+    "CloudState": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 256
+        },
+        "status": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "requests": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10000000
+        },
+        "cost_limit": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "input_price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "output_price": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        }
+      },
+      "required": [
+        "enabled",
+        "model",
+        "status",
+        "requests",
+        "tokens",
+        "cost_limit",
+        "input_price",
+        "output_price"
+      ],
+      "additionalProperties": false
+    },
+    "PrivacyData": {
+      "type": "object",
+      "properties": {
+        "policy": {
+          "$ref": "#/$defs/MemoryPolicy"
+        },
+        "cloud": {
+          "$ref": "#/$defs/CloudState"
+        },
+        "live_revoked": {
+          "type": "boolean"
+        },
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/MemorySource"
+          },
+          "maxItems": 500
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "maxItems": 300
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      },
+      "required": [
+        "policy",
+        "cloud",
+        "sources",
+        "choices",
+        "summary"
+      ],
+      "additionalProperties": false
+    },
+    "ShortcutStates": {
+      "type": "object",
+      "properties": {
+        "optimize": {
+          "enum": [
+            "active",
+            "in_use",
+            "unset",
+            "inactive"
+          ]
+        },
+        "settings": {
+          "enum": [
+            "active",
+            "in_use",
+            "unset",
+            "inactive"
+          ]
+        },
+        "predict": {
+          "enum": [
+            "active",
+            "in_use",
+            "unset",
+            "inactive"
+          ]
+        },
+        "capsule": {
+          "enum": [
+            "active",
+            "in_use",
+            "unset",
+            "inactive"
+          ]
+        },
+        "reopen": {
+          "enum": [
+            "active",
+            "in_use",
+            "unset",
+            "inactive"
+          ]
+        }
+      },
+      "required": [
+        "optimize",
+        "settings",
+        "predict",
+        "capsule",
+        "reopen"
+      ],
+      "additionalProperties": false
+    },
+    "PromptTemplate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "revision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        }
+      },
+      "required": [
+        "id",
+        "revision",
+        "name",
+        "description"
+      ],
+      "additionalProperties": false
+    },
+    "EngineeringReview": {
+      "type": "object",
+      "properties": {
+        "a": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GuardIssue"
+          },
+          "maxItems": 32
+        },
+        "b": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/GuardIssue"
+          },
+          "maxItems": 32
+        },
+        "counts": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "maxItems": 2
+        },
+        "anchors": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "maxItems": 32
+        },
+        "terms": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 384
+          },
+          "maxItems": 18
+        },
+        "cues": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "maxItems": 8
+        }
+      },
+      "required": [
+        "a",
+        "b",
+        "counts",
+        "anchors",
+        "terms",
+        "cues"
+      ],
+      "additionalProperties": false
+    },
+    "PromptTools": {
+      "type": "object",
+      "properties": {
+        "mode": {
+          "enum": [
+            "off",
+            "assist",
+            "brief"
+          ]
+        },
+        "pack": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 48
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PromptTemplate"
+          },
+          "maxItems": 100
+        },
+        "available": {
+          "type": "boolean"
+        },
+        "serial": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "action": {
+          "enum": [
+            "open",
+            "save",
+            "delete",
+            "stage",
+            "compare",
+            "mode",
+            "error",
+            "conflict",
+            "full",
+            "copy",
+            "copy_error",
+            "stage_case"
+          ]
+        },
+        "current": {
+          "$ref": "#/$defs/PromptTemplate"
+        },
+        "draft": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "comparison": {
+          "$ref": "#/$defs/EngineeringReview"
+        },
+        "request": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "case": {
+          "type": "object",
+          "properties": {
+            "original": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "a": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 8000
+            },
+            "b": {
+              "type": "string",
+              "minLength": 0,
+              "maxLength": 8000
+            }
+          },
+          "required": [
+            "original",
+            "a",
+            "b"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "pack",
+        "items",
+        "available",
+        "serial"
+      ],
+      "additionalProperties": false
+    },
+    "ShortcutGuide": {
+      "type": "object",
+      "properties": {
+        "shortcuts": {
+          "$ref": "#/$defs/ShortcutMap"
+        },
+        "states": {
+          "$ref": "#/$defs/ShortcutStates"
+        },
+        "fallback": {
+          "type": "boolean"
+        },
+        "exit_ready": {
+          "type": "boolean"
+        },
+        "has_result": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "shortcuts",
+        "states",
+        "fallback",
+        "exit_ready",
+        "has_result"
+      ],
+      "additionalProperties": false
+    }
+  }
+}
