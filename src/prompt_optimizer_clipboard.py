@@ -24,7 +24,7 @@ from aoi.learning import learn
 from aoi.manage import Memory
 
 from dot_trigger import trigger_mode
-from enhancement import DEFAULT_SCENARIO, PROMPT_VERSION, SCENARIOS, Session, Settings
+from enhancement import DEFAULT_SCENARIO, MIN_CHARS, PROMPT_VERSION, SCENARIOS, Session, Settings
 from enhancement import continuation_messages, continuation_suffix, preserve_units, rewrite_input, scenario, split_depth
 from industrial import MODES as ENGINEERING_MODES, inventory as engineering_inventory
 from product import DISPLAY
@@ -473,7 +473,6 @@ CHIP_EXCLUDE = [p.lower() for p in _cfg.get("chip_exclude", ["msedge.exe", "msed
 # Preserve configured geometry. The larger default gives the action room for a label.
 CHIP_W = max(108, int(_cfg.get("chip_width", CAPSULE_SIZE[0])))
 CHIP_H = max(28, int(_cfg.get("chip_height", CAPSULE_SIZE[1])))
-MIN_CHARS = int(os.environ.get("PROMPT_OPT_MIN_CHARS", "12"))
 MAX_CHARS = int(os.environ.get("PROMPT_OPT_MAX_CHARS", "12000"))
 TIMEOUT_SEC = int(os.environ.get("PROMPT_OPT_TIMEOUT", "45"))
 LOG_PATH = os.environ.get("PROMPT_OPT_LOG", os.path.join(os.path.expanduser("~"), ".prompt-optimizer", "runs.log"))
@@ -3100,13 +3099,16 @@ def _call_model(system_prompt, user_msg, max_tokens, temperature=0.3, model=None
 VARIANT_ANGLES = [
     ("精简", "Minimal repair: keep the user's own wording, delete filler, sharpen the ask. "
              "Closest to what they typed."),
-    ("预测", "Preserve the intended direction and clarify only what the draft supports."),
+    ("预测", "Predictive: read between the lines and write the prompt they most likely meant, "
+             "completing what was left unsaid."),
     ("完整", "Complete coverage: include the background the agent needs, what 'done' looks like, "
              "and the limits to respect — expressed as continuous prose, not as sections."),
     ("口语", "Casual: phrase it the way someone would say it out loud to a colleague — plain "
              "words, no jargon that the draft did not already use."),
-    ("审慎", "Cautious: preserve the draft's uncertainty and leave unresolved details open."),
-    ("行动", "Action-first: lead with the requested action and preserve every applicable constraint."),
+    ("审慎", "Cautious: hedge the parts the draft is unsure about, state explicit assumptions, and ask "
+             "the agent to flag anything it had to guess."),
+    ("行动", "Action-first: lead with the single next action, then the constraint that action must "
+             "respect. Shortest path from request to a usable answer."),
 ]
 
 VERBOSITY_RULES = {"简要": "quick", "详细": "deep"}
@@ -3292,7 +3294,8 @@ def new_enhancement_session(original_draft, *, single=False):
             verbosity = get_verbosity() if single else slot_verbosity(index)
             model = get_model() if single else slot_model(index)
             depth, _ = split_depth(original_draft, VERBOSITY_RULES[verbosity])
-            direction = VARIANT_ANGLES[index][1] if count > 1 else ""
+            # A single answer uses the predictive angle without opening more slots.
+            direction = VARIANT_ANGLES[index if count > 1 else 1][1] if not isolated else ""
             slots.append(Settings(model, selected_scenario, depth, direction, style, profile=profile,
                                   target=selected_target, engineering=mode))
     if not isolated and aoi_evidence.active:

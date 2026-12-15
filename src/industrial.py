@@ -116,6 +116,13 @@ def _spans(text):
         yield match.start(), match.group(), "term"
 
 
+def measured_literals(text):
+    """Yield technical values and identifiers with digits, excluding bare numbers."""
+    for match in _IDENTIFIER.finditer(text):
+        if match.lastgroup != "number" and any(ch.isdigit() for ch in match.group()):
+            yield match.group()
+
+
 def inventory(text):
     """Return unique surface forms in source order. Does not normalize or translate."""
     return tuple(dict.fromkeys(value for _, value, _ in sorted(_spans(text))))
