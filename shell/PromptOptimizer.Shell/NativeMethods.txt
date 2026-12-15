@@ -1,0 +1,5 @@
+DCompositionCreateDevice2
+IDCompositionDesktopDevice
+IDCompositionTarget
+IDCompositionVisual2
+IDCompositionRectangleClip

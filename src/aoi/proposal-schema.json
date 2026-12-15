@@ -1,0 +1,146 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "proposals"
+  ],
+  "properties": {
+    "proposals": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "operation",
+          "rule_id",
+          "scope_type",
+          "scenario_id",
+          "project_id",
+          "target_ai",
+          "category",
+          "rule_text",
+          "evidence",
+          "reason"
+        ],
+        "properties": {
+          "operation": {
+            "enum": [
+              "propose_add",
+              "propose_strengthen",
+              "propose_deprecation"
+            ]
+          },
+          "rule_id": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope_type": {
+            "enum": [
+              "global",
+              "scenario",
+              "project",
+              "target_ai"
+            ]
+          },
+          "scenario_id": {
+            "enum": [
+              "development",
+              "everyday",
+              "learning",
+              "writing",
+              "work",
+              null
+            ]
+          },
+          "project_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "target_ai": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "category": {
+            "enum": [
+              "tone",
+              "structure",
+              "language",
+              "constraint",
+              "formatting"
+            ]
+          },
+          "rule_text": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 160
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 20,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event_id",
+                "evidence_type",
+                "source_field",
+                "polarity",
+                "source_excerpt"
+              ],
+              "properties": {
+                "event_id": {
+                  "type": "integer"
+                },
+                "evidence_type": {
+                  "enum": [
+                    "raw_input",
+                    "user_edit",
+                    "regen_feedback",
+                    "candidate_choice",
+                    "imported_chat"
+                  ]
+                },
+                "source_field": {
+                  "enum": [
+                    "user_raw_input",
+                    "user_final_text",
+                    "regen_feedback",
+                    "validated_diff",
+                    "validated_candidate_features"
+                  ]
+                },
+                "polarity": {
+                  "enum": [
+                    "support",
+                    "contradict"
+                  ]
+                },
+                "source_excerpt": {
+                  "type": "string",
+                  "maxLength": 280
+                }
+              }
+            }
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 280
+          }
+        }
+      }
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

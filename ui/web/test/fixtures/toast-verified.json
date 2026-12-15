@@ -1,0 +1,9 @@
+{
+  "type": "toast",
+  "view_model": {
+    "kind": "verified",
+    "app": "Chrome",
+    "copied": true,
+    "undo_token": "fixture-undo"
+  }
+}

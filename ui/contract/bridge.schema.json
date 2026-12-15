@@ -1,0 +1,1694 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://prompt-optimizer.invalid/ui/contract/bridge.schema.json",
+  "$ref": "#/$defs/Message",
+  "$defs": {
+    "Rect": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "maxItems": 4,
+      "minItems": 4
+    },
+    "Anchor": {
+      "type": "object",
+      "properties": {
+        "monitor": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "field_rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "mode": {
+          "enum": [
+            "field",
+            "margin",
+            "docked"
+          ]
+        },
+        "selection_rect": {
+          "$ref": "#/$defs/Rect"
+        },
+        "caret_rect": {
+          "$ref": "#/$defs/Rect"
+        }
+      },
+      "required": [
+        "monitor",
+        "field_rect",
+        "mode"
+      ],
+      "additionalProperties": false
+    },
+    "ViewPatch": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "verified",
+            "notreplaced",
+            "unconfirmed",
+            "copyonly",
+            "failed"
+          ]
+        },
+        "app": {
+          "type": "string"
+        },
+        "copied": {
+          "type": "boolean"
+        },
+        "undo_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "draft": {
+          "type": "string"
+        },
+        "width": {
+          "type": "integer",
+          "minimum": 340,
+          "maximum": 2000
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "read_failed": {
+          "type": "boolean"
+        },
+        "state": {
+          "anyOf": [
+            {
+              "enum": [
+                "ready",
+                "generating",
+                "partial",
+                "copyfail",
+                "timeout",
+                "auth",
+                "ratelimit",
+                "offline",
+                "provider"
+              ]
+            },
+            {
+              "enum": [
+                "prefs",
+                "examples",
+                "empty",
+                "auth",
+                "pending",
+                "failed",
+                "revoked"
+              ]
+            }
+          ]
+        },
+        "original": {
+          "type": "string"
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Candidate"
+          },
+          "maxItems": 6
+        },
+        "target": {
+          "anyOf": [
+            {
+              "const": "none"
+            },
+            {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/EditorTarget"
+            }
+          ]
+        },
+        "can_replace": {
+          "type": "boolean"
+        },
+        "sel": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "styleF": {
+          "enum": [
+            "all",
+            "concise",
+            "brief",
+            "action",
+            "predictive",
+            "casual",
+            "cautious"
+          ]
+        },
+        "detailF": {
+          "enum": [
+            "all",
+            "Concise",
+            "Detailed"
+          ]
+        },
+        "guard": {
+          "enum": [
+            "ok",
+            "warn"
+          ]
+        },
+        "reopened": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10
+            }
+          ]
+        },
+        "style_menu": {
+          "type": "boolean"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "http_status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "retry_after": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400
+        },
+        "kept_minutes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "docked": {
+          "type": "boolean"
+        },
+        "dim": {
+          "type": "boolean"
+        },
+        "tooltip": {
+          "type": "boolean"
+        },
+        "shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "settings": {
+          "type": "boolean"
+        },
+        "has_result": {
+          "type": "boolean"
+        },
+        "hover": {
+          "enum": [
+            "opt",
+            "mic",
+            "more",
+            "settings",
+            "close"
+          ]
+        },
+        "mode": {
+          "enum": [
+            "compare",
+            "refine",
+            "guard"
+          ]
+        },
+        "issues": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/GuardIssue"
+          },
+          "maxItems": 32
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "page": {
+          "anyOf": [
+            {
+              "enum": [
+                "general",
+                "appearance",
+                "providers",
+                "models",
+                "profiles",
+                "language",
+                "shortcuts",
+                "privacy",
+                "history",
+                "draft"
+              ]
+            },
+            {
+              "const": "memory"
+            }
+          ]
+        },
+        "values": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/SettingsValues"
+        },
+        "providers": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Provider"
+          },
+          "maxItems": 32
+        },
+        "history": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/HistoryEntry"
+          },
+          "maxItems": 500
+        },
+        "history_filter": {
+          "enum": [
+            "all",
+            "verified",
+            "not_replaced",
+            "unconfirmed"
+          ]
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Profile"
+          },
+          "maxItems": 100
+        },
+        "style_entries": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 50
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/MemoryPreference"
+          },
+          "maxItems": 250
+        },
+        "consented": {
+          "type": "boolean"
+        },
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "scenario": {
+          "type": "string"
+        },
+        "overlay_mode": {
+          "enum": [
+            "compact",
+            "expanded"
+          ]
+        },
+        "model_connected": {
+          "type": "boolean"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 65536
+        },
+        "level": {
+          "enum": [
+            "info",
+            "warn",
+            "err",
+            "ok"
+          ]
+        },
+        "action": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/NoticeAction"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "danger": {
+          "type": "boolean"
+        },
+        "can_insert": {
+          "type": "boolean"
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/MemoryItem"
+          },
+          "maxItems": 150
+        },
+        "templates": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/MemoryItem"
+          },
+          "maxItems": 100
+        },
+        "suppressed": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/MemoryItem"
+          },
+          "maxItems": 150
+        },
+        "scopes": {
+          "type": "array",
+          "items": {
+            "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/MemoryItem"
+          },
+          "maxItems": 4
+        },
+        "report": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32000
+        },
+        "local": {
+          "type": "boolean"
+        },
+        "build": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "dismissible": {
+          "type": "boolean"
+        },
+        "editing": {
+          "type": "boolean"
+        },
+        "updating": {
+          "type": "boolean"
+        },
+        "iteration_error": {
+          "type": "boolean"
+        },
+        "return_to": { "enum": ["", "result", "continuation"] },
+        "provider_focus": { "type": "string", "maxLength": 128 },
+        "copy_failed": {
+          "type": "boolean"
+        },
+        "live": {
+          "type": "boolean"
+        },
+        "provider_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "issues_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "guard_checked": {
+          "type": "boolean"
+        },
+        "side_button": {
+          "enum": [
+            "off",
+            "xbutton1",
+            "xbutton2"
+          ]
+        },
+        "capsule_shortcut": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 5
+        },
+        "entry_mode": {
+          "enum": [
+            "shortcut",
+            "inline",
+            "docked",
+            "hybrid",
+            "legacy"
+          ]
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "manual_available": {
+          "type": "boolean"
+        },
+        "voice_draft": { "type": "boolean" },
+        "manual": {
+          "type": "boolean"
+        },
+        "available_models": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256
+              }
+            },
+            "required": [
+              "id",
+              "title"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 100
+        },
+        "engineering": {
+          "enum": [
+            "off",
+            "assist",
+            "brief"
+          ]
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 300
+          },
+          "maxItems": 8
+        },
+        "can_favorite": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "comparison_options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "index": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 5
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647
+              }
+            },
+            "required": [
+              "index",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "maxItems": 6
+        },
+        "loading": {
+          "type": "boolean"
+        },
+        "entry_side": {
+          "type": "string",
+          "enum": [
+            "left",
+            "right"
+          ]
+        },
+        "guide": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/ShortcutGuide"
+        },
+        "continuation": {
+          "anyOf": [
+            { "type": "boolean" },
+            { "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Continuation" }
+          ]
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "RPCError": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "integer"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "additionalProperties": false
+    },
+    "Params_surface_show": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "toast"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Toast"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "gate"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Gate"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "result"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Result"
+            },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "menu"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Menu"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "tab"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Tab"
+            },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "capsule"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Capsule"
+            },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "review"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Review"
+            },
+            "defer_focus": { "type": "boolean" },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "settings"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Settings"
+            },
+            "defer_focus": { "type": "boolean" },
+            "return_review": { "type": "boolean" },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "memory"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Memory"
+            },
+            "defer_focus": { "type": "boolean" },
+            "return_review": { "type": "boolean" },
+            "replaces": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "onboarding"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Onboarding"
+            },
+            "defer_focus": { "type": "boolean" }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "notice"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Notice"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "confirm"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Confirm"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "type": {
+              "const": "prediction"
+            },
+            "anchor": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Anchor"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "view_model": {
+              "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Prediction"
+            }
+          },
+          "required": [
+            "id",
+            "type",
+            "anchor",
+            "view_model"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Params_surface_update": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "return_review": { "type": "boolean" },
+        "patch": {
+          "$ref": "#/$defs/ViewPatch"
+        }
+      },
+      "required": [
+        "id",
+        "patch"
+      ],
+      "additionalProperties": false
+    },
+    "Params_surface_hide": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reason": {
+          "enum": [
+            "dismissed",
+            "obstructed",
+            "replaced",
+            "expired",
+            "disconnected"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "Params_theme_set": {
+      "type": "object",
+      "properties": {
+        "theme": {
+          "enum": [
+            "dark",
+            "light",
+            "glass"
+          ]
+        },
+        "glass_preset": {
+          "enum": [
+            "frosted",
+            "liquid",
+            "clear"
+          ]
+        },
+        "transparency": {
+          "type": "boolean"
+        },
+        "high_contrast": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "theme",
+        "glass_preset",
+        "transparency",
+        "high_contrast"
+      ],
+      "additionalProperties": false
+    },
+    "Params_locale_set": {
+      "type": "object",
+      "properties": {
+        "lang": {
+          "enum": [
+            "en",
+            "zh"
+          ]
+        }
+      },
+      "required": [
+        "lang"
+      ],
+      "additionalProperties": false
+    },
+    "Params_intent": {
+      "$ref": "https://prompt-optimizer.invalid/ui/contract/intents.schema.json#/$defs/Intent"
+    },
+    "Params_surface_closed": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "source_window": { "type": "integer", "minimum": 1 },
+        "source_activation": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "dependentRequired": {
+        "source_window": ["source_activation"],
+        "source_activation": ["source_window"]
+      },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "Params_surface_focus_changed": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "focused": {
+          "type": "boolean"
+        },
+        "window": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "other": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "presented": {
+          "type": "boolean"
+        },
+        "activation": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": [
+        "id",
+        "focused"
+      ],
+      "additionalProperties": false
+    },
+    "Params_display_changed": {
+      "type": "object",
+      "properties": {
+        "monitor": {
+          "type": [
+            "string",
+            "integer"
+          ]
+        },
+        "dpi": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "monitor",
+        "dpi"
+      ],
+      "additionalProperties": false
+    },
+    "Params_shell_ready": {
+      "type": "object",
+      "properties": {
+        "versions": {
+          "type": "object",
+          "properties": {
+            "shell": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "webview": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            }
+          },
+          "required": [
+            "shell"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "versions"
+      ],
+      "additionalProperties": false
+    },
+    "Message": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.show"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_show"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.update"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_update"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.hide"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_hide"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.activate"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_activate"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "theme.set"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_theme_set"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "locale.set"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_locale_set"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "intent"
+            },
+            "source_window": { "type": "integer", "minimum": 0 },
+            "source_activation": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "params": {
+              "$ref": "#/$defs/Params_intent"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.closed"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_closed"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "surface.focus_changed"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_surface_focus_changed"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "display.changed"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_display_changed"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "method": {
+              "const": "shell.ready"
+            },
+            "params": {
+              "$ref": "#/$defs/Params_shell_ready"
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "method",
+            "params"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer"
+              ]
+            },
+            "result": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "id",
+            "result"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "jsonrpc": {
+              "const": "2.0"
+            },
+            "contract_version": {
+              "enum": [
+                "1.1.0",
+                "1.0.0"
+              ]
+            },
+            "id": {
+              "type": [
+                "string",
+                "integer",
+                "null"
+              ]
+            },
+            "error": {
+              "$ref": "#/$defs/RPCError"
+            }
+          },
+          "required": [
+            "jsonrpc",
+            "contract_version",
+            "id",
+            "error"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "Params_surface_activate": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "activation": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "source_window": { "type": "integer", "minimum": 0 },
+        "source_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "dependentRequired": { "source_id": ["activation", "source_window"] },
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

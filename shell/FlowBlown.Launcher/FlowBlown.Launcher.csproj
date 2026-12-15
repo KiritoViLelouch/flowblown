@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>FlowBlown</AssemblyName>
+    <RootNamespace>FlowBlown.Launcher</RootNamespace>
+    <Product>FlowBlown 1.0</Product>
+    <AssemblyTitle>FlowBlown 1.0</AssemblyTitle>
+    <Description>FlowBlown 1.0</Description>
+    <ApplicationIcon>FlowBlown.ico</ApplicationIcon>
+    <Version>1.0</Version>
+    <InformationalVersion>$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AppHostDotNetSearch>AppRelative</AppHostDotNetSearch>
+    <AppHostRelativeDotNet>runtime\dotnet</AppHostRelativeDotNet>
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+</Project>

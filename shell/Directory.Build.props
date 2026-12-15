@@ -1,0 +1,22 @@
+<Project>
+  <!-- PO 2.4 desktop shell (M4.0). All outputs stay under shell/artifacts. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- CA1416: DirectComposition APIs require Windows 8+; a higher floor would need the versioned TFM
+         (Windows SDK projection pack, which is not approved).
+         MSB3277: WebView2's unused WPF wrapper references WindowsBase 4.0. Both are harmless here. -->
+    <NoWarn>$(NoWarn);CA1416;MSB3277</NoWarn>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>false</NuGetAudit>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <WebView2Version>1.0.4370.26</WebView2Version>
+    <CsWin32Version>0.3.371</CsWin32Version>
+  </PropertyGroup>
+</Project>

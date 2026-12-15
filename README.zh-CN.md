@@ -15,7 +15,7 @@
 
 **FlowBlown 是一款 Windows 跨应用提示词优化工具。** 在你正用的编辑器里选中草稿，对照原文看看几种改法，再决定要不要替换。开头已经写得很满意？也可以只让它接着往下写。
 
-> **1.0 候选版。** 这里先展示产品和用法，暂未提供公开源码或 Windows 安装包。
+> **FlowBlown 1.0 Windows 候选版** · [从源码构建](BUILD.md) · [下载与发行记录](https://github.com/KiritoViLelouch/flowblown/releases)。候选版正在验收，正式下载尚未开放。
 
 ## 原处改写
 
@@ -91,11 +91,15 @@
 
 ## 快速上手
 
-以下步骤适用于已经拿到候选包的测试者：
+文字功能只需主包。要离线听写，再取可选的 **Voice 语音包**。使用前请对照 `SHA256SUMS.txt` 核对下载文件。
 
 1. 在 Windows x64 上**完整解压 ZIP**，保留同目录的文件，双击 `FlowBlown.exe`。界面使用 Microsoft Edge WebView2。
-2. 在设置里配置服务商、选择模型。候选版提供 OpenCode Go、Google Gemini、OpenAI 和 Anthropic 接口。实际可用性与费用取决于你的账户。
+2. 在设置里配置服务商、选择模型。候选版提供 OpenCode Go、Google Gemini、DeepSeek、OpenAI 和 Anthropic 接口。实际可用性与费用取决于你的账户。
 3. 先选一段不含敏感信息的草稿。按 `Win + Alt + P` 展开悬浮入口，选 **优化** 或 **接着写**。按 `Win + Alt + Z` 可以重新打开上次改写。
+
+**写草稿。** 进入设置 → **草稿与语音**，可直接输入或粘贴。要用离线听写，点 **选择语音包**，直接选 Voice ZIP，或选旧版中兼容的 `ggml-large-v3-turbo-q5_0.bin`。点 **开始录音**，说完点 **停止并转写**。文字会追加到原稿后，可以先编辑，再点 **发送并优化**。FlowBlown 在本机转写录音，不会自动下载模型。
+
+没有语音包时，可将光标放在文本框里，按需试用 [Windows 听写](https://support.microsoft.com/en-us/accessibility/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc)。**Win + H 使用微软 Azure 在线识别**。[语音访问](https://support.microsoft.com/en-us/accessibility/windows/voice-access/set-up-voice-access) 在支持的 Windows 11 设备上完成语言包设置后可离线使用。两者都由你自行启动。待验证场景见[测试说明](ACCEPTANCE.md)。
 
 关闭设置窗口后，FlowBlown 仍在后台运行。右键点击系统托盘图标，可以查看快捷键、重新打开设置或退出。若快捷键冲突，以速查窗口显示的实际按键为准。
 
@@ -107,5 +111,5 @@
 
 **1.0 候选版 · Windows 11 x64。** 本轮专项检查覆盖续写、选中候选后复制，以及 Windows 原生测试编辑器里的替换保护。使用虚构文本和内存剪贴板，没有调用真实模型服务。独立复测与最终用户验收尚未完成。不同第三方编辑器的兼容性可能有差异。
 
-- **源码、构建与发布：** 暂未提供公开源码、经过验证的公开构建步骤或可下载的发行版。此预览不授予软件使用许可。
+- **构建和分发** · [Windows 构建说明](BUILD.md) · [许可和第三方声明](NOTICE.md) · [发行文件](https://github.com/KiritoViLelouch/flowblown/releases)。源码仓库不包含安装包、凭据或模型权重。
 - **问题反馈：** 请说明 Windows 版本、编辑器、可复现的虚构提示词，以及预期和实际结果。不要附上密钥、私人文稿或剪贴板内容。

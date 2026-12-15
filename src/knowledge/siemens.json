@@ -1,0 +1,172 @@
+{
+  "id": "siemens",
+  "version": "1.0",
+  "scope": "Vocabulary for reviewing prompts only. No hardware, compatibility, address or safety recommendations.",
+  "sources": [
+    {
+      "id": "step7",
+      "edition": "STEP 7 V20 · S7-1200",
+      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20/programming-concepts/programming-language/programming-languages-supported-by-s7-1200"
+    },
+    {
+      "id": "cn",
+      "edition": "Siemens 81318674 V1.6 · §2.3",
+      "url": "https://cache.industry.siemens.com/dl/files/040/90885040/att_1117483/v1/81318674_Programming_guideline_DOC_v16_CN.pdf#page=11"
+    },
+    {
+      "id": "tags",
+      "edition": "STEP 7 V20 · PLC tags",
+      "url": "https://docs.tia.siemens.cloud/r/en-us/v20/programming-basics/using-and-addressing-operands/addressing-operands/addressing-plc-tags/addressing-plc-tags"
+    },
+    {
+      "id": "wincc",
+      "edition": "SIMATIC WinCC · product overview",
+      "url": "https://www.siemens.com/en-gb/products/simatic-wincc/"
+    },
+    {
+      "id": "pid",
+      "edition": "STEP 7 V20 · PID_Compact",
+      "url": "https://docs.tia.siemens.cloud/r/en-us/v20/using-pid_compact-s7-1200-s7-1500/technology-object-pid_compact-s7-1200-s7-1500"
+    },
+    {
+      "id": "sim",
+      "edition": "STEP 7 V20 · PLCSIM / PID_Compact V2",
+      "url": "https://docs.tia.siemens.cloud/r/en-us/v20/using-pid_compact-s7-1200-s7-1500/pid_compact-as-of-v2-s7-1200-s7-1500/simulating-pid_compact-as-of-v2-with-plcsim-s7-1200-s7-1500"
+    },
+    {
+      "id": "pn",
+      "edition": "STEP 7 V20 · PROFINET",
+      "url": "https://docs.tia.siemens.cloud/r/en-us/v20/editing-devices-and-networks/configure-networks/networking-devices/configuring-profinet/industrial-ethernet-networks/virtual-interface-for-ip-based-applications"
+    },
+    {
+      "id": "opc",
+      "edition": "STEP 7 V20 · OPC UA",
+      "url": "https://docs.tia.siemens.cloud/r/en-us/v20/configuring-automation-systems/using-opc-ua-communication-s7-1200-s7-1500-s7-1500t/using-the-s7-1500-as-an-opc-ua-server-s7-1500-s7-1500t/interesting-information-about-the-opc-ua-server-of-the-s7-1500-cpus-s7-1500-s7-1500t/the-opc-ua-server-of-the-s7-1500-cpus-s7-1500-s7-1500t"
+    }
+  ],
+  "terms": [
+    {
+      "code": "PLC",
+      "en": "programmable logic controller",
+      "zh": "可编程逻辑控制器",
+      "sources": [
+        "tags"
+      ]
+    },
+    {
+      "code": "LAD",
+      "en": "ladder diagram",
+      "zh": "梯形图",
+      "sources": [
+        "step7",
+        "cn"
+      ]
+    },
+    {
+      "code": "FBD",
+      "en": "function block diagram",
+      "zh": "功能块图",
+      "sources": [
+        "step7",
+        "cn"
+      ]
+    },
+    {
+      "code": "SCL",
+      "en": "structured control language",
+      "zh": "结构化控制语言",
+      "sources": [
+        "step7",
+        "cn"
+      ]
+    },
+    {
+      "code": "TIA Portal",
+      "en": "Totally Integrated Automation Portal",
+      "zh": "博途",
+      "sources": [
+        "cn"
+      ]
+    },
+    {
+      "code": "STEP 7",
+      "en": "PLC engineering software",
+      "zh": "PLC 工程软件",
+      "sources": [
+        "step7"
+      ]
+    },
+    {
+      "code": "HMI",
+      "en": "human-machine interface",
+      "zh": "人机界面",
+      "sources": [
+        "wincc"
+      ]
+    },
+    {
+      "code": "SCADA",
+      "en": "supervisory control and data acquisition",
+      "zh": "数据采集与监视控制",
+      "sources": [
+        "wincc"
+      ]
+    },
+    {
+      "code": "WinCC",
+      "en": "visualization software",
+      "zh": "可视化软件",
+      "sources": [
+        "wincc"
+      ]
+    },
+    {
+      "code": "PID",
+      "en": "proportional-integral-derivative",
+      "zh": "比例积分微分",
+      "sources": [
+        "pid"
+      ]
+    },
+    {
+      "code": "PID_Compact",
+      "en": "PID technology object",
+      "zh": "PID 工艺对象",
+      "sources": [
+        "pid"
+      ]
+    },
+    {
+      "code": "PLCSIM",
+      "en": "PLC simulation",
+      "zh": "PLC 仿真",
+      "sources": [
+        "sim"
+      ]
+    },
+    {
+      "code": "PROFINET",
+      "en": "industrial Ethernet standard",
+      "zh": "工业以太网标准",
+      "sources": [
+        "pn"
+      ]
+    },
+    {
+      "code": "OPC UA",
+      "en": "OPC Unified Architecture",
+      "zh": "OPC 统一架构",
+      "sources": [
+        "opc"
+      ]
+    },
+    {
+      "code": "SIMATIC",
+      "en": "Siemens automation family",
+      "zh": "西门子自动化产品系列",
+      "sources": [
+        "cn"
+      ]
+    }
+  ]
+}
