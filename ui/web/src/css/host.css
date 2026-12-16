@@ -84,6 +84,8 @@ html[data-host="desktop"], [data-host="desktop"] body {
 .rwin.po-live .main-bar .mono { overflow: hidden; text-overflow: ellipsis; }
 .rwin.po-live [data-act=version] { font-size: 21px; }
 .rwin.po-live .rwin-foot { gap: 6px; flex-wrap: wrap; }
+.fb-candidate-copy-hint { flex: 0 0 100%; }
+.rwin.po-live .rc[data-candidate-gesture] .txt { user-select: text; }
 
 .po-maximized .win.po-live { width: 100vw; height: 100vh; border-radius: 0; }
 /* The HWND host owns drag, edge hit testing and per-session geometry. Keep the

@@ -173,6 +173,8 @@
     "Args_replace": {
       "type": "object",
       "properties": {
+        "require_selected": { "type": "boolean" },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "candidate_token": {
           "type": "string",
           "maxLength": 128

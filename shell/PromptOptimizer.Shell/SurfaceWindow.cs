@@ -206,6 +206,12 @@ internal abstract class SurfaceWindow : Form
         ConfigureSettings(settings);
 
         await web.AddScriptToExecuteOnDocumentCreatedAsync(LayoutScript);
+        var clickSize = SystemInformation.DoubleClickSize;
+        string doubleClick = JsonSerializer.Serialize(new
+        {
+            time = SystemInformation.DoubleClickTime, width = clickSize.Width, height = clickSize.Height
+        });
+        await web.AddScriptToExecuteOnDocumentCreatedAsync($"globalThis.poDoubleClick = Object.freeze({doubleClick});");
         if (!ForceOffScreen) await web.AddScriptToExecuteOnDocumentCreatedAsync(DesktopFrame.Script);
         foreach (string script in ExtraDocumentScripts)
         {

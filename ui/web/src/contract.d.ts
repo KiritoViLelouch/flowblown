@@ -563,6 +563,8 @@ export interface Args_copy {
 
 
 export interface Args_replace {
+  require_selected?: boolean;
+  generation_token?: string;
   candidate_token?: string;
   index?: number;
 }

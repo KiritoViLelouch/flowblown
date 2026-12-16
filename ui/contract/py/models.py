@@ -521,6 +521,8 @@ class Args_copy(TypedDict):
 
 
 class Args_replace(TypedDict):
+    require_selected: NotRequired[bool]
+    generation_token: NotRequired[str]
     candidate_token: NotRequired[str]
     index: NotRequired[int]
 

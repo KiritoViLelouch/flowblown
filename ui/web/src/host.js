@@ -4,6 +4,7 @@ import { listenForBinding } from './additions/shortcut-controls.js';
 import { mountPromptTools } from './additions/prompt-tools.js';
 import { mountEntry } from './additions/entry.js';
 import { toggleModelMenu } from './additions/result-data.js';
+import { listenForCandidateGesture } from './additions/candidate-gesture.js';
 import { observeAppearancePreview } from './surfaces/appearance-preview.js';
 
 const root = document.querySelector('#surface');
@@ -177,6 +178,7 @@ function render(fresh = false) {
     }
   }
   if (root.firstElementChild) root.firstElementChild.dataset.surface = surface.id;
+  showCandidateCopyHint();
   if (tools) mountPromptTools(root, tools, lang, intent, oldTools);
   for (const form of unsaved) {
     const match = root.querySelector('[data-profile-draft="' + CSS.escape(form.dataset.profileDraft) + '"]');
@@ -521,7 +523,20 @@ root.addEventListener('change', event => {
 
 listenForBinding(root, intent, () => lang === 'zh');
 
+function showCandidateCopyHint() {
+  const hint = root.querySelector('[data-candidate-copy-only]');
+  const choice = surface?.copyHint;
+  if (hint && choice && (surface.model.sel ?? 0) === choice.index
+      && surface.model.candidates?.[choice.index]?.candidate_token === choice.candidate_token) hint.hidden = false;
+}
+
+const candidateClick = listenForCandidateGesture(root, () => surface, intent, choice => {
+  surface.copyHint = choice;
+  showCandidateCopyHint();
+});
+
 root.addEventListener('click', event => {
+  if (candidateClick(event)) return;
   const appearanceControl = event.target.closest('[data-shell-appearance]');
   if (appearanceControl && surface?.type === 'settings' && surface.model.page === 'appearance') {
     const action = appearanceControl.dataset.shellAppearance;

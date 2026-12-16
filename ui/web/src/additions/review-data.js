@@ -1,6 +1,7 @@
 import { action, escape, fragment, targetOf } from '../surfaces/shared.js';
 import { checkLabel } from './prompt-tools.js';
 import { batchRegenerate, candidateFailure, generationArgs, iterationLabel, matchingDraft } from './result-data.js';
+import { addCandidateCopyHint, markCandidateGesture } from './candidate-gesture.js';
 
 // Draft-originated reviews keep copy/edit/refine/compare; no selection target or replace.
 export function manualizeReview(kit, win) {
@@ -151,6 +152,7 @@ export function liveReview(kit, model) {
       tile.querySelector('.txt').textContent = entry.text;
       tile.dataset.act = 'select_candidate';
       tile.dataset.args = JSON.stringify({ index: i });
+      markCandidateGesture(tile, kit, model, i);
     } else if (entry.status !== 'ready') {
       tile.querySelector('.txt').textContent = ['failed', 'timeout'].includes(entry.status) ? t('Failed', '失败')
         : entry.status === 'cancelled' ? t('Stopped', '已停止')
@@ -186,5 +188,6 @@ export function liveReview(kit, model) {
     win.querySelector('[data-act="regenerate"]').disabled = true;
   }
   if (model.manual) manualizeReview(kit, win);
+  if (!editing) addCandidateCopyHint(win.querySelector('.rwin-foot'), kit, model);
   return root;
 }

@@ -6,6 +6,7 @@ from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from ui_fixture import UIFixture
+from enhancement import Session, Settings
 from ui.contract.py.transport import FakeShell
 from ui.web_runtime import WebRuntime
 from undo_replacement import EditorState, Replacement, UndoState, utf16
@@ -457,6 +458,48 @@ class WritebackTests(TestCase):
         self.core.get_clipboard_text.return_value = CHOSEN
         shell.emit("intent", surface_id=runtime.surface_ids["toast"], name="copy", args={})
         self.core.set_clipboard_text.assert_called_once_with(CHOSEN)
+
+    def test_candidate_gesture_checks_selected_revision_and_writes_once_with_undo(self):
+        self.core._ui_sink = Mock()
+        shell = FakeShell()
+        jobs = []
+        runtime = WebRuntime(self.core, shell, submit=jobs.append, post=lambda fn: fn())
+        self.core._ui_post = runtime.dispatch
+        shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
+        settings = Settings("opencode:gpt-6-luna", "writing", "quick", "")
+        session = Session(DRAFT, [settings, settings])
+        for key, text in zip(session.candidate_ids, ("Other synthetic candidate", CHOSEN), strict=True):
+            pending = session.start_initial(key)
+            session.finish(pending.ids, text)
+        runtime._open_picker(DRAFT, None, object(), self.target, session, None, self.bound())
+        address = runtime.surface_ids["result"]
+        card = shell.model("result")["candidates"][1]
+        args = dict(index=1, candidate_token=card["candidate_token"], generation_token=card["generation_token"],
+                    require_selected=True)
+
+        def gesture(**changes):
+            shell.emit("intent", surface_id=address, name="replace", args={**args, **changes})
+
+        gesture()  # The second row has not been selected yet.
+        shell.emit("intent", surface_id=address, name="select_candidate", args={"index": 1})
+        gesture(candidate_token="stale-candidate")
+        gesture(generation_token="stale-generation")
+        self.assertEqual(jobs, [])
+        self.assertEqual(self.a.writes + self.b.writes, [])
+        self.core.set_clipboard_text.assert_not_called()
+
+        gesture()
+        gesture()  # The successful request retired this logical surface.
+        (write,) = jobs
+        jobs.clear()
+        write()
+        self.assertEqual((self.a.writes, self.b.writes), ([EXPECTED], []))
+        self.assertEqual(shell.model("toast")["kind"], "verified")
+        shell.emit("intent", surface_id=runtime.surface_ids["toast"], name="undo", args={})
+        (undo,) = jobs
+        undo()
+        self.assertEqual((self.a.Value, self.b.Value), (VALUE, VALUE))
+        self.core.set_clipboard_text.assert_not_called()
 
     def test_committed_candidate_is_only_reported_copied_while_owned(self):
         child = SimpleNamespace(ControlTypeName="TextControl")

@@ -2524,6 +2524,11 @@ class WebRuntime(SettingsActions):
         elif completed and name == "copy":
             self._copy(picker, cards, index)
         elif completed and name == "replace":
+            if args.get("require_selected") and (index != picker.selected or picker.editing
+                    or card.get("iteration") == "updating"
+                    or args.get("generation_token") != card.get("generation_token")):
+                self._candidate_changed()
+                return
             self._replace(picker, cards, index)
         elif completed and name == "select_candidate":
             picker.selected = index
