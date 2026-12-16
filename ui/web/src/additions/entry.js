@@ -58,7 +58,22 @@ export function entry(kit, model, open) {
   return tree;
 }
 
+// A WebView can change monitor scale without a new entry model.
+const observedRoots = new WeakSet();
+function followEntryScale(root) {
+  if (observedRoots.has(root)) return;
+  observedRoots.add(root);
+  const view = root.ownerDocument.defaultView;
+  const update = () => {
+    const scale = view.devicePixelRatio || 1;
+    root.style.setProperty('--fb-dpr', String(scale));
+    view.matchMedia(`(resolution: ${scale}dppx)`).addEventListener('change', update, { once: true });
+  };
+  update();
+}
+
 export function mountEntry(root, next) {
+  followEntryScale(root);
   const incoming = next.firstElementChild;
   const open = incoming.dataset.requested === 'yes';
   let plate = root.firstElementChild;

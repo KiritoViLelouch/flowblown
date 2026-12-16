@@ -168,6 +168,26 @@ html:not([data-contrast="high"]) .result.po-live {
 }
 #surface > .fb-entry.moving { box-shadow: none; }
 #surface > .fb-entry.moving::before, #surface > .fb-entry.moving::after { opacity: 0; }
+/* Closed idle desktop dot: clear the full-canvas tint and repaint only the
+   22 DIP plate with the existing theme tint. Open and moving states keep
+   the existing canvas paint. */
+#surface:has(> .fb-entry[data-open="no"]:not(.moving)) {
+  --fb-aa-px: calc(1px / var(--fb-dpr, 1));
+  background: transparent;
+}
+#surface > .fb-entry:where([data-open="no"]:not(.moving)) {
+  background: var(--float-bg);
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%,
+    #000 calc(100% - (var(--fb-aa-px) * 1.5)),
+    transparent calc(100% - (var(--fb-aa-px) * .5)));
+  mask-image: radial-gradient(circle closest-side at 50% 50%,
+    #000 calc(100% - (var(--fb-aa-px) * 1.5)),
+    transparent calc(100% - (var(--fb-aa-px) * .5)));
+}
+/* Glass keeps its native backdrop; only the plate carries the glass tint. */
+:where([data-theme="glass"][data-transparency="on"]) #surface > .fb-entry:where([data-open="no"]:not(.moving)) {
+  background: rgba(13, 21, 60, .48);
+}
 #surface > .fb-entry[data-side="left"] { left: auto; right: 0; }
 .capsule.fb-entry[data-open="yes"] { width: calc(22px + var(--fb-tools-w)); height: 32px; }
 .fb-entry .fb-entry-dot {
