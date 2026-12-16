@@ -3,7 +3,7 @@
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ui_fixture import UIFixture
 from dot_trigger import Context
@@ -146,16 +146,36 @@ class CapsuleFixture(TestCase):
         self.core.continuation_preferences.assert_not_called()
 
 
+class NativeTextRange:
+    def __init__(self, span):
+        self.span = span
+
+    @staticmethod
+    def _require_native(other):
+        if not isinstance(other, NativeTextRange):
+            raise TypeError("This COM method requires a native range, not a wrapper")
+
+    def Compare(self, other):
+        self._require_native(other)
+        return self.span == other.span
+
+    def CompareEndpoints(self, first, other, second):
+        self._require_native(other)
+        a, b = self.span[first], other.span[second]
+        return (a > b) - (a < b)
+
+
 class TextRange:
     def __init__(self, span, text, rectangles=()):
-        self.span, self.rectangles = span, rectangles
+        self.textRange, self.rectangles = NativeTextRange(span), rectangles
         self.GetText = Mock(return_value=text)
 
     def CompareEndpoints(self, first, other, second):
-        return self.span[first] - other.span[second]
+        # Reproduce the bundled wrapper's wrong COM argument type.
+        return self.textRange.CompareEndpoints(first, other, second)
 
     def Compare(self, other):
-        return self.span == other.span
+        return self.textRange.Compare(other.textRange)
 
     def GetBoundingRectangles(self):
         return self.rectangles
@@ -243,6 +263,94 @@ class UiaCaptureTests(TestCase):
         self.assertEqual(snapshot[0], "A whole field")
         self.assertFalse(snapshot[2])
         field.Select.assert_called_once_with(waitTime=0)
+
+    def pending_browser_selection(self, next_range, *, initial_text="A whole field"):
+        caret = TextRange((5, 5), "")
+        field = TextRange((0, 13), initial_text, self.bounds)
+        field.GetEnclosingControl = Mock(return_value=self.node)
+        self.pattern.DocumentRange = field
+        clock = SimpleNamespace(now=100.0, started=False)
+        waits = []
+
+        def sleep(duration):
+            waits.append(duration)
+            clock.now += duration
+
+        patcher = patch.object(self.core, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+        def select(**_kwargs):
+            clock.started = True
+            return True
+
+        def selected():
+            if not clock.started or clock.now < 100.015:
+                return [caret]
+            return [next_range()]
+
+        field.Select = Mock(side_effect=select)
+        self.pattern.GetSelection.side_effect = selected
+        origin = self.core.continuation_selection(self.target, editor=self.editor)
+        return field, origin, waits
+
+    def test_virtual_end_after_async_caret_change_uses_native_ranges(self):
+        selected = TextRange((0, 14), "A whole field", self.bounds)
+        selected.GetEnclosingControl = Mock(return_value=self.node)
+        field, origin, waits = self.pending_browser_selection(lambda: selected)
+        before = selected.textRange
+        with self.assertRaises(TypeError):
+            selected.CompareEndpoints(0, selected, 1)
+        self.assertFalse(before.Compare(field.textRange))
+        snapshot = self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True)
+        self.assertEqual(snapshot[0], "A whole field")
+        self.assertEqual(len(waits), 2)
+        field.Select.assert_called_once_with(waitTime=0)
+
+    def test_first_nonempty_partial_selection_cannot_be_retried(self):
+        partial = TextRange((2, 11), "whole", self.bounds)
+        partial.GetEnclosingControl = Mock(return_value=self.node)
+        full = TextRange((0, 14), "A whole field", self.bounds)
+        variants = iter((partial, full))
+        field, origin, _waits = self.pending_browser_selection(lambda: next(variants))
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+        self.assertIs(next(variants), full)
+        partial.GetText.assert_not_called()
+        field.Select.assert_called_once()
+
+    def test_focus_loss_while_waiting_stops_without_reading_another_selection(self):
+        selected = TextRange((0, 14), "A whole field", self.bounds)
+        field, origin, waits = self.pending_browser_selection(lambda: selected)
+
+        def is_live():
+            return not waits
+
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=is_live))
+        self.assertEqual(len(waits), 1)
+        selected.GetText.assert_not_called()
+        field.Select.assert_called_once()
+
+    def test_unpublished_caret_times_out_without_selecting_twice(self):
+        caret = TextRange((5, 5), "")
+        field, origin, waits = self.pending_browser_selection(lambda: caret)
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+        self.assertGreaterEqual(sum(waits), .099)
+        self.assertLessEqual(sum(waits), .101)
+        field.Select.assert_called_once()
+
+    def test_content_changed_at_virtual_end_cannot_be_confirmed(self):
+        selected = TextRange((0, 14), "A whole field", self.bounds)
+        selected.GetEnclosingControl = Mock(return_value=self.node)
+        field, origin, _waits = self.pending_browser_selection(lambda: selected)
+        field.GetText.side_effect = ["A whole field", "A changed field"]
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+        selected.GetText.assert_not_called()
+
+    def test_full_field_text_limit_rejects_the_utf16_truncation_sentinel(self):
+        field, origin, _waits = self.pending_browser_selection(lambda: None, initial_text="😀😀")
+        with patch.object(self.core, "MAX_CHARS", 3):
+            self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+        field.Select.assert_not_called()
 
 
 class NativeCaptureTests(TestCase):

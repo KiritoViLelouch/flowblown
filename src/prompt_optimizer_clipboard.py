@@ -3681,6 +3681,67 @@ def _uia_selection_bounds(text_range):
                  if r.right > r.left and r.bottom > r.top)
 
 
+def _uia_compare_ranges(left, right):
+    return bool(left.textRange.Compare(right.textRange))
+
+
+def _uia_compare_endpoints(left, start, right, end):
+    # The bundled uiautomation wrapper passes a Python TextRange in this COM slot.
+    return left.textRange.CompareEndpoints(start, right.textRange, end)
+
+
+def _uia_select_edit_range(node, pattern, caret, identity, is_current):
+    """Select once, then verify the exact field when its provider publishes the selection."""
+    start, end = auto.TextPatternRangeEndpoint.Start, auto.TextPatternRangeEndpoint.End
+    pid = node.ProcessId
+
+    def owned_by_edit(text_range):
+        owner = text_range.GetEnclosingControl()
+        return (owner is not None and owner.ControlTypeName == "EditControl" and owner.ProcessId == pid
+                and tuple(owner.GetRuntimeId() or ()) == identity)
+
+    def bounded_text(text_range):
+        text = text_range.GetText(MAX_CHARS + 1)
+        # GetText's limit is in UTF-16 units. Reject its truncation sentinel even for astral text.
+        return text if text and len(text.encode("utf-16-le")) <= MAX_CHARS * 2 else None
+
+    if not is_current():
+        return None
+    whole = pattern.DocumentRange
+    if (not owned_by_edit(whole) or _uia_compare_endpoints(whole, start, whole, end) >= 0
+            or not is_current()):
+        return None
+    original_text = bounded_text(whole)
+    current = pattern.GetSelection() or []
+    if (not original_text or len(current) != 1 or not _uia_compare_ranges(current[0], caret)
+            or not is_current() or not whole.Select(waitTime=0)):
+        return None
+
+    deadline = time.monotonic() + 0.10
+    while time.monotonic() < deadline and is_current():
+        selected = pattern.GetSelection() or []
+        if len(selected) != 1 or time.monotonic() >= deadline or not is_current():
+            return None
+        chosen = selected[0]
+        if not _uia_compare_ranges(chosen, caret):
+            # Chromium can place the selected endpoint at a virtual field terminator.
+            # Both ranges must belong to the same edit and contain its entire unchanged text.
+            fresh_whole = pattern.DocumentRange
+            if (not owned_by_edit(chosen) or not owned_by_edit(fresh_whole)
+                    or _uia_compare_endpoints(chosen, start, fresh_whole, start) != 0
+                    or _uia_compare_endpoints(chosen, end, fresh_whole, end) < 0
+                    or _uia_compare_endpoints(chosen, start, chosen, end) >= 0
+                    or not is_current() or bounded_text(fresh_whole) != original_text
+                    or bounded_text(chosen) != original_text):
+                return None
+            return chosen, original_text
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return None
+        time.sleep(min(.01, remaining))
+    return None
+
+
 def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, *,
                             select_all=None, is_live=None):
     """Distinguish a proven caret from a nonempty or unverified UIA selection."""
@@ -3698,28 +3759,25 @@ def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, 
                 and _selection_target() == target)
 
     start, end = auto.TextPatternRangeEndpoint.Start, auto.TextPatternRangeEndpoint.End
-    collapsed = text_range.CompareEndpoints(start, text_range, end) == 0
+    span = _uia_compare_endpoints(text_range, start, text_range, end)
+    if span > 0:
+        return None
+    collapsed = span == 0
     bounds = _uia_selection_bounds(text_range)
+    selected_field_text = None
     if select_all is not None:
         # The desktop or browser document also has a DocumentRange. Only use
         # the range owned by this exact, writable Edit element.
         if (not collapsed or (pid, identity, bounds) != select_all
                 or node.ControlTypeName != "EditControl" or value is None
-                or not pattern.SupportedTextSelection or not same_editor()):
+                or not pattern.SupportedTextSelection):
             return None
-        whole_field = pattern.DocumentRange
-        owner = whole_field.GetEnclosingControl()
-        current = pattern.GetSelection() or []
-        if (owner is None or owner.ControlTypeName != "EditControl" or owner.ProcessId != pid
-                or tuple(owner.GetRuntimeId() or ()) != identity or len(current) != 1
-                or not current[0].Compare(text_range) or not is_live() or not same_editor()
-                or whole_field.CompareEndpoints(start, whole_field, end) == 0
-                or not whole_field.Select(waitTime=0)):
+        selected = _uia_select_edit_range(node, pattern, text_range, identity,
+                                          lambda: is_live() and same_editor())
+        if selected is None:
             return None
-        selected = pattern.GetSelection() or []
-        if len(selected) != 1 or not selected[0].Compare(whole_field):
-            return None
-        text_range, collapsed = selected[0], False
+        text_range, selected_field_text = selected
+        collapsed = False
         bounds = _uia_selection_bounds(text_range)
 
     if not collapsed and not bounds:
@@ -3729,13 +3787,14 @@ def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, 
         # A provider can publish the range before its text is available. Retry
         # only that exact range, in the same focused editor, without simulating input.
         current = pattern.GetSelection() or []
-        if len(current) != 1 or not current[0].Compare(text_range) or not same_editor():
+        if len(current) != 1 or not _uia_compare_ranges(current[0], text_range) or not same_editor():
             return None
         text = current[0].GetText(MAX_CHARS + 1)
         if not text:
             return None
     current = pattern.GetSelection() or []
-    if len(current) != 1 or not current[0].Compare(text_range) or not same_editor():
+    if (len(current) != 1 or not _uia_compare_ranges(current[0], text_range) or not same_editor()
+            or (selected_field_text is not None and text != selected_field_text)):
         return None
     return text, (pid, identity, bounds)
 
