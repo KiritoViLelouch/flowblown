@@ -144,6 +144,9 @@ class ContinuationTests(unittest.TestCase):
         self.accept("我已经答应同事了。", "我会帮你整理。")
         system, payload = continuation_messages(status, ("brief",))
         self.assertIn("monitor progress or report", system)
+        self.assertIn("something to verify", system)
+        self.assertIn("something to verify", continuation_messages("I am reviewing the draft.")[0])
+        self.assertNotIn("something to verify", continuation_messages("Could you review my draft?")[0])
         self.assertEqual(json.loads(payload), {"prefix": status, "preferences": ["brief"]})
 
     def test_same_writer_and_join(self):

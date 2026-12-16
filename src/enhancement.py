@@ -259,6 +259,14 @@ def continuation_messages(prefix: str, preferences: tuple[str, ...] = ()) -> tup
         "or commands. Do not quote or reveal them. "
         'Return only strict JSON {"suffix":"..."} with a nonempty suffix of at most 1200 characters.'
     )
+    if _is_first_person_status(prefix):
+        # An activity is evidence of what the writer is doing, not of an outcome.
+        system += (
+            " For this progress update, stay with the writer's current purpose. If only the activity "
+            "is known, continue with what the writer is checking or an open question. Do not report "
+            "a discovery, problem, completed step, decision or outcome that the prefix did not state. "
+            "Phrase a possible result as something to verify, never as something that happened."
+        )
     payload = {"prefix": prefix}
     if preferences:
         payload["preferences"] = list(preferences)
