@@ -32,13 +32,17 @@ Expand-Archive -LiteralPath $main.FullName -DestinationPath .\out\trial
 & .\out\trial\Verify.cmd check
 & .\out\trial\runtime\python\python.exe -I -B -X utf8 .\tools\windows\test_voice.py
 & .\out\trial\runtime\python\python.exe -I -B -X utf8 .\tests\test_writing.py
+foreach ($test in 'test_capsule_selection.py', 'test_result_models.py', 'test_failure_diagnostics.py') {
+    & .\out\trial\runtime\python\python.exe -I -B -X utf8 -m unittest discover -s .\tests -p $test
+    if ($LASTEXITCODE) { throw "Failed $test" }
+}
 ```
 
-For a paired build change `.\out` in these examples to `.\out\pair`. Compare hashes against `SHA256SUMS.txt`. The file `HANDOFF.json` inside the main ZIP identifies the exact Git commit and compatible pack. The voice tests use synthetic inputs and a Windows ABI check without opening a microphone. The writing tests use fixed responses and isolated settings to check the request, suffix and single-send behavior. They make no provider calls. Assess generated text separately. Verify results are local to the trial directory. For a manual pass, follow [ACCEPTANCE.md](ACCEPTANCE.md). Keep private files and logs out of Git. Read [NOTICE.md](NOTICE.md) before distributing binaries.
+For a paired build change `.\out` in these examples to `.\out\pair`. Compare hashes against `SHA256SUMS.txt`. The file `HANDOFF.json` inside the main ZIP identifies the exact Git commit and compatible pack. The voice tests use synthetic inputs and a Windows ABI check without opening a microphone. The writing tests use fixed responses and isolated settings to check the request, suffix and single-send behavior. The last three suites cover safe field selection, model choice and diagnostic handling. They make no provider calls. Check actual Windows fields and generated text separately. Verify results are local to the trial directory. For a manual pass, follow [ACCEPTANCE.md](ACCEPTANCE.md). Keep private files and logs out of Git. Read [NOTICE.md](NOTICE.md) before distributing binaries.
 
 ## 中文简要说明
 
-上面的 `test_writing.py` 可单独离线验证改写与续写，使用合成文本和固定回包。实际生成质量要另做盲评。
+上面的 `test_writing.py` 可单独离线验证改写与续写，使用合成文本和固定回包。后面三组测试覆盖选区保护、模型选择和失败诊断。实际窗口交互需单独验收，实际生成质量要另做盲评。
 
 在 Windows 11 x64 上安装文首工具，用 PowerShell 7 在干净克隆的仓库根目录执行第一条命令，即可在 `out` 得到不含模型的主包和校验文件。需要语音时，可复用匹配的旧版模型，或从上方固定来源取得模型。用 `-Model` 和全新的 `-Out` 路径同时构建两个包。也可单独运行 `pack_voice.py` 构建可复用的语音数据包。构建过程按需获取依赖，应用本身不会自动下载语音模型。
 

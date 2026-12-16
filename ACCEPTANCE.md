@@ -19,6 +19,13 @@
 2. 在可写文本框选中「你能帮我看一下这份清单吗」，从圆点展开「接着写」。原文应原样保留，新增内容应继续以你的口吻提问或说明来意，不能替对方作答。拼起来应该只有一个问号。
 3. 比较预览与「复制续写」「复制完整草稿」。复制或取消均不应修改原文。仅当界面允许且原选区仍有效，才点「确认追加」，核对前后文，再试撤销。切换到其他输入框后，任何框都不应被误写。若生成失败，先检查原文是否仍在，手动决定是否重试。
 
+### 胶囊、模型与恢复
+
+1. 在可写的普通文本框里放一小段测试文字，留一个光标。点胶囊上的「优化」后，先试「让我自己选」。再试「全选当前输入框」，核对选区和字数后可取消。只有点「优化所选文字」才发送整段。选区或焦点改变后不应继续发送。密码框、只读框和不能确认归属的网页区域不能作为全选目标。
+2. 选中局部文字后点「接着写」，检查开头是否原样出现。确认只有光标时可手填。若无法核实选区，回到原框重新选择。可用进度陈述测试续写，留意是否替对方答话、承诺额外工作或捏造检查结果。预览通过后再决定是否追加。
+3. 在结果窗点模型名，选择新模型。选择本身不发送，旧稿仍显示实际生成它的模型。本窗口切换候选或进入「调整」后，单条生成沿用新选择。「跟随版本」恢复各条自己的模型，新一轮独立优化使用设置中的默认值。重写全部按各条原模型生成，重试使用该次失败的模型。换供应商时先试取消，确认没有额外生成。
+4. 失败时核对原因、原稿和已生成的版本。只反馈版本、操作、阶段、错误类别与状态码。请勿发送日志全文、凭据、截图中的正文或个人配置。
+
 ## English
 
 Verify the checksums, extract the full main ZIP into a fresh folder, and open `FlowBlown.exe`. From Settings → **Draft & voice**, type a prefix and try editing without a model. For offline dictation, select the matching Voice ZIP or a compatible local model, then click **Start recording** and **Stop & transcribe**. Check that the original text remains editable, a failed attempt leaves it intact, and a restart reuses the model. Only **Send & optimize** should send this draft to the providers you configure. This may cost money.
@@ -34,3 +41,10 @@ Use synthetic text. Check the model and preference notice before sending. Genera
 1. With one answer selected, optimize “Check this shipping note and then”. Look for a natural next step. A request to correct typos only should stay narrow.
 2. Select “Could you check this list for me” in a writable field and open **Continue** from the dot. Check the join, including the question mark. The new text should still sound like you asking for help.
 3. Compare the preview with both copy actions. Copy and cancel should leave the original intact. Where supported, confirm the append with the original selection still active, check surrounding text and try Undo. Changing fields must never write into the new field. On an unusable response, look for the intact draft before deciding whether to retry.
+
+### Field selection, models and recovery
+
+1. Place the caret in a writable text field. Choose Optimize from the capsule and try selecting text yourself. Try selecting the entire field and cancel at the character count. Sending the whole field requires another explicit click. Move focus or change the selection before confirming and check that nothing is sent. Never use private text for these checks.
+2. Select a few words before opening Continue. Check the exact prefix. A verified caret allows manual entry. If the range cannot be verified, select again in the original field. For a progress update, check for a reply in the wrong voice, an unsolicited commitment or an invented finding. Confirm any append yourself.
+3. Choose another model on a result. The choice should make no request and leave the previous version attributed to its actual model. Switch candidates and open Refine. Check the selected model stays active for single revisions in this window. Follow the version restores per-version routing. A new optimization uses your settings. Batch actions keep individual models and retry repeats the failed route. Cancel a provider change and check no request occurs.
+4. On failure, check the reason, original and retained versions. Report only the build, steps, stage, error category and status code. Keep full logs, drafts, credentials and local settings private.
