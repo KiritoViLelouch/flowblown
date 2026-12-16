@@ -729,9 +729,12 @@ internal abstract class SurfaceWindow : Form
             if (!parameters.TryGetProperty("surface_id", out var target) || target.ValueKind != JsonValueKind.String ||
                 target.GetString() is not { } id || id != SurfaceId ||
                 !parameters.TryGetProperty("name", out var name) || name.ValueKind != JsonValueKind.String) return;
-            if (name.GetString() == "voice_input")
+            if (name.GetString() is "voice_input" or "candidate_voice")
             {
-                if (Kind != SurfaceKind.Settings || !parameters.TryGetProperty("args", out var voice) ||
+                bool candidateVoice = name.GetString() == "candidate_voice";
+                bool voiceSurface = candidateVoice
+                    ? Kind is SurfaceKind.Result or SurfaceKind.Review : Kind == SurfaceKind.Settings;
+                if (!voiceSurface || !parameters.TryGetProperty("args", out var voice) ||
                     voice.ValueKind != JsonValueKind.Object || voice.TryGetProperty("source", out _) ||
                     !voice.TryGetProperty("command", out var cmd) || cmd.ValueKind != JsonValueKind.String) return;
                 if (cmd.GetString() == "install")
@@ -743,7 +746,7 @@ internal abstract class SurfaceWindow : Form
                     {
                         try
                         {
-                            if (!IsDisposed && VoiceFilePicker.Choose(this, id, request) is JsonElement message)
+                            if (!IsDisposed && VoiceFilePicker.Choose(this, id, request, candidateVoice) is JsonElement message)
                                 IntentReceived?.Invoke(this, message);
                         }
                         catch (Exception ex) when (ex is InvalidOperationException or IOException or

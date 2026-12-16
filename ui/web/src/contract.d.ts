@@ -129,7 +129,27 @@ export interface Gate {
 }
 
 
+export interface CandidateVoiceBinding {
+  index: number;
+  candidate_token: string;
+  generation_token: string;
+  token: string;
+}
+
+
+export interface CandidateVoice {
+  binding: CandidateVoiceBinding;
+  open: boolean;
+  can_start: boolean;
+  state: "unavailable" | "idle" | "opening" | "recording" | "transcribing" | "ready" | "sending" | "cancelled" | "denied" | "no_device" | "busy" | "too_short" | "quiet" | "capture_failed" | "missing" | "timeout" | "engine" | "full" | "uninstalled" | "incompatible" | "install_failed" | "installing" | "installed";
+  transcript?: string;
+  editor_text?: string;
+  edit_token?: string;
+}
+
+
 export interface Result {
+  candidate_voice?: CandidateVoice | null;
   state: "ready" | "generating" | "partial" | "cancelled" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider";
   original: string;
   candidates: Array<Candidate>;
@@ -185,6 +205,7 @@ export interface Capsule {
 
 
 export interface Review {
+  candidate_voice?: CandidateVoice | null;
   continuation?: Continuation;
   mode: "compare" | "refine" | "guard";
   original: string;
@@ -690,7 +711,19 @@ export interface Args_history_filter {
 }
 
 
-export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85;
+export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86;
+
+
+export interface Args_candidate_voice {
+  command: "open" | "close" | "start" | "stop" | "cancel" | "edit" | "send" | "install" | "draft";
+  index: number;
+  candidate_token: string;
+  generation_token: string;
+  token: string;
+  source?: string;
+  feedback?: string;
+  depth?: "quick" | "deep";
+}
 
 
 export interface Args_voice_input {
@@ -1026,6 +1059,7 @@ export interface ViewPatch {
   manual?: boolean;
   available_models?: IterationModels;
   batch_token?: string;
+  candidate_voice?: CandidateVoice | null;
   engineering?: "off" | "assist" | "brief";
   constraints?: Array<string>;
   can_favorite?: boolean;
@@ -1698,12 +1732,19 @@ export interface Intent_83 {
 
 export interface Intent_84 {
   surface_id: string;
+  name: "candidate_voice";
+  args: Args_candidate_voice;
+}
+
+
+export interface Intent_85 {
+  surface_id: string;
   name: "select_current_field" | "optimize_selected_field";
   args: Args_optimize;
 }
 
 
-export interface Intent_85 {
+export interface Intent_86 {
   surface_id: string;
   name: "shortcut_action";
   args: Args_shortcut_action;

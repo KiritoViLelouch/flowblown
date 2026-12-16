@@ -142,6 +142,10 @@ function render(fresh = false) {
   }) : [];
   const oldTestModel = providerUpdate ? root.querySelector('.prov-test-model') : null;
   const editable = '#feedback, #revision, .po-options select[name="depth"]';
+  const previousFeedback = oldId === surface?.id ? root.querySelector('#feedback') : null;
+  const voiceEdit = surface?.model.candidate_voice;
+  const reviewScroll = previousFeedback?.closest('.main')?.scrollTop;
+  const revealVoice = previousFeedback && voiceEdit?.open && !root.querySelector('.fb-candidate-voice');
   const activeCard = surface?.model.candidates?.[surface.model.sel ?? 0];
   const revision = activeCard?.candidate_token ?? activeCard?.version;
   const fields = oldId === surface?.id ? [...root.querySelectorAll(editable)] : [];
@@ -149,7 +153,7 @@ function render(fresh = false) {
   if (outgoing) {
     surface.reviewDrafts ??= new Map();
     surface.reviewDrafts.set(outgoing.dataset.candidate, { version: outgoing.dataset.version,
-      values: Object.fromEntries(fields.filter(el => el.name).map(el => [el.name, el.value])) });
+      voiceEdit: outgoing.dataset.voiceEdit, values: Object.fromEntries(fields.filter(el => el.name).map(el => [el.name, el.value])) });
   }
   const saved = surface?.reviewDrafts?.get(String(surface?.model.sel));
   const drafts = fields.filter(el => el.dataset.candidate === String(surface?.model.sel)
@@ -203,11 +207,31 @@ function render(fresh = false) {
     const draft = drafts.find(el => el.id === field.id && el.name === field.name);
     const value = draft?.value ?? (saved?.version === String(revision) ? saved.values[field.name] : undefined);
     if (value !== undefined && (!field.options || [...field.options].some(op => op.value === value))) field.value = value;
+    if (field.id === 'feedback' && voiceEdit?.edit_token) {
+      field.dataset.voiceEdit = voiceEdit.edit_token;
+      const marker = previousFeedback?.dataset.voiceEdit ??
+        (saved?.version === String(revision) ? saved.voiceEdit : undefined);
+      if (marker !== voiceEdit.edit_token) {
+        field.value = voiceEdit.editor_text;
+        requestAnimationFrame(() => {
+          if (!field.isConnected || field.disabled) return;
+          field.focus({ preventScroll: true });
+          field.setSelectionRange(field.value.length, field.value.length);
+          field.scrollIntoView({ block: 'nearest' });
+        });
+        continue;
+      }
+    }
     if (draft && draft === focused && !field.disabled) {
       field.focus({ preventScroll: true });
       if (field.setSelectionRange) field.setSelectionRange(draft.selectionStart, draft.selectionEnd);
     }
   }
+  if (reviewScroll !== undefined && previousFeedback.dataset.version === String(revision)) {
+    const main = root.querySelector('.rwin.po-live .main');
+    if (main) main.scrollTop = reviewScroll;
+  }
+  if (revealVoice) root.querySelector('.fb-candidate-voice-controls')?.scrollIntoView({ block: 'nearest' });
   if (focusedModel) root.querySelector('[data-next-model-choice]:not([disabled])')?.focus({ preventScroll: true });
   if (openModelMenu) {
     const token = CSS.escape(openModelMenu.dataset.generationToken);

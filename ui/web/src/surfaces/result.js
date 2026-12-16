@@ -1,4 +1,5 @@
 import { angleLabel, bindResult, candidateFailure, clarifyNoneTarget, failureMarkup, manualizeResult } from '../additions/result-data.js';
+import { mountCandidateVoice } from '../additions/candidate-voice.js';
 import { addCandidateCopyHint, markCandidateGesture } from '../additions/candidate-gesture.js';
 import { action, displayCandidates, escape, fragment, targetOf } from './shared.js';
 
@@ -109,6 +110,8 @@ export function result(kit, model) {
     action(root, `.detail-seg button:nth-child(${index + 1})`, 'set_filter', { detail: value });
   }
   if (model.live) bindResult(kit, root, model);
+  const head = root.querySelector('.result-head');
+  mountCandidateVoice(kit, head, head?.querySelector('[data-act="review"], [data-act="dismiss"]'), model);
   if (model.manual) manualizeResult(kit, root);
   else clarifyNoneTarget(kit, root);
   addCandidateCopyHint(root.querySelector('.actbar'), kit, model);

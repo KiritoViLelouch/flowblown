@@ -333,6 +333,33 @@ html:not([data-contrast="high"]) .result.po-live {
 .po-options label { display: grid; gap: 4px; min-width: 0; font-size: 12px; color: var(--text-2); }
 .rwin.po-live .main.po-data .field { min-width: 0; }
 .rwin.po-live #feedback { min-height: 66px; }
+.result.po-live .result-head:has(.fb-result-voice-toggle) { flex-wrap: wrap; }
+.result.po-live .result-head:has(.fb-result-voice-toggle) .grow { min-width: 0; }
+.fb-result-voice-toggle { flex-shrink: 0; white-space: nowrap; }
+.rwin.po-live .fb-result-voice-toggle { align-self: flex-start; }
+.fb-candidate-voice {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+.result.po-live .fb-candidate-voice { margin: 0 10px 6px; }
+.result.po-live:has(.fb-candidate-voice) :is(.cands.plate, .rtext) { max-height: min(190px, 27vh); }
+.fb-candidate-voice-note { margin: 0; overflow-wrap: anywhere; }
+.fb-candidate-voice-note strong { color: var(--text-1); }
+.fb-candidate-voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.fb-candidate-voice-controls:empty, .fb-candidate-voice-status:empty { display: none; }
+.fb-candidate-voice-transcript {
+  max-height: min(100px, 26vh);
+  overflow: auto;
+  padding: 4px 6px;
+  border-inline-start: 2px solid var(--accent-border);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  user-select: text;
+}
 .po-live [tabindex="0"]:focus-visible, .onb [tabindex="0"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

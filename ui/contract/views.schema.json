@@ -557,9 +557,41 @@
       ],
       "additionalProperties": false
     },
+    "CandidateVoiceBinding": {
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "token": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["index", "candidate_token", "generation_token", "token"],
+      "additionalProperties": false
+    },
+    "CandidateVoice": {
+      "type": "object",
+      "properties": {
+        "binding": { "$ref": "#/$defs/CandidateVoiceBinding" },
+        "open": { "type": "boolean" },
+        "can_start": { "type": "boolean" },
+        "state": {
+          "enum": [
+            "unavailable", "idle", "opening", "recording", "transcribing", "ready", "sending", "cancelled",
+            "denied", "no_device", "busy", "too_short", "quiet", "capture_failed", "missing", "timeout",
+            "engine", "full", "uninstalled", "incompatible", "install_failed", "installing", "installed"
+          ]
+        },
+        "transcript": { "type": "string", "maxLength": 12000 },
+        "editor_text": { "type": "string", "maxLength": 4000 },
+        "edit_token": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["binding", "open", "can_start", "state"],
+      "additionalProperties": false
+    },
     "Result": {
       "type": "object",
       "properties": {
+        "candidate_voice": { "anyOf": [{ "$ref": "#/$defs/CandidateVoice" }, { "type": "null" }] },
         "state": {
           "enum": [
             "ready",
@@ -796,6 +828,7 @@
     "Review": {
       "type": "object",
       "properties": {
+        "candidate_voice": { "anyOf": [{ "$ref": "#/$defs/CandidateVoice" }, { "type": "null" }] },
         "continuation": {
           "$ref": "#/$defs/Continuation"
         },

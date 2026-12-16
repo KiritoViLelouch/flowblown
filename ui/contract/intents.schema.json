@@ -2310,6 +2310,16 @@
           "type": "object",
           "properties": {
             "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "candidate_voice" },
+            "args": { "$ref": "#/$defs/Args_candidate_voice" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
             "name": { "enum": ["select_current_field", "optimize_selected_field"] },
             "args": { "$ref": "#/$defs/Args_optimize" }
           },
@@ -2327,6 +2337,21 @@
           "additionalProperties": false
         }
       ]
+    },
+    "Args_candidate_voice": {
+      "type": "object",
+      "properties": {
+        "command": { "enum": ["open", "close", "start", "stop", "cancel", "edit", "send", "install", "draft"] },
+        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "source": { "type": "string", "minLength": 1, "maxLength": 4096 },
+        "feedback": { "type": "string", "maxLength": 4000 },
+        "depth": { "enum": ["quick", "deep"] }
+      },
+      "required": ["command", "index", "candidate_token", "generation_token", "token"],
+      "additionalProperties": false
     },
     "Args_voice_input": {
       "type": "object",

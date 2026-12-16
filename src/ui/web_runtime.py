@@ -15,7 +15,7 @@ from intent_guard import IntentIssue, lint_intent
 from model_client import (ADAPTERS, MODELS, ModelError, model_failure_code,
                           model_failure_log, provider_failure_reason)
 from .web_memory import MemoryActions
-from .web_voice import VoiceActions
+from .web_voice import CandidateVoiceActions, VoiceActions
 from .web_prompt_tools import ACTIONS as PROMPT_ACTIONS, PromptTools, findings, review_actions
 from industrial import constraints
 from .web_settings import SettingsActions, build_label, is_demo, is_live
@@ -200,6 +200,7 @@ class WebRuntime(SettingsActions):
         self.settings_return = None
         self._settings_return_review = False
         self.voice = VoiceActions(self)
+        self.candidate_voice = CandidateVoiceActions(self)
         self.manual_draft = ""
         self._manual_request = None
         self._draft_token = None
@@ -312,6 +313,7 @@ class WebRuntime(SettingsActions):
 
     def dispose(self):
         self.voice.leave()
+        self.candidate_voice.leave()
         self.manual_draft = ""
         self.pending_confirm = self.prediction_target = self.gate = None
         self._window_focus = None
@@ -1036,6 +1038,8 @@ class WebRuntime(SettingsActions):
         # Never wait in an input or UI callback. Close, timeout and disconnect discard the action.
         if self.pending_confirm or self.closed or not self.ready or (picker is not None and self.picker is not picker):
             return
+        if picker is not None and self.candidate_voice.interrupt():
+            self._render_picker()
         confirmation = Confirmation(self.clock() + 120, accepted, picker)
         self.pending_confirm = confirmation
         if picker is not None:
@@ -1422,6 +1426,9 @@ class WebRuntime(SettingsActions):
                                           for identity, model in MODELS.items()
                                           if {"regenerate", "switch_model"}.issubset(model.tasks)]
             shared["batch_token"] = picker.batch_token
+        if session and selected is not None:
+            mode = picker.mode if ready else "compact"
+            shared["candidate_voice"] = self.candidate_voice.view(picker, selected, mode)
         if state == "provider" and session:
             errors = [slot.error for _, slot in snapshots]
             if errors and all(error == errors[0] for error in errors):
@@ -1456,6 +1463,7 @@ class WebRuntime(SettingsActions):
 
     def _dismiss_picker(self, reason="window_closed"):
         picker, self.picker = self.picker, None
+        self.candidate_voice.leave()
         if picker is None:
             return
         session = picker.session
@@ -1799,6 +1807,8 @@ class WebRuntime(SettingsActions):
         if return_to is None and "result" in self.surface_ids:
             return_to = self.picker  # The passive result otherwise stays above interactive Settings.
         review = None
+        if self.candidate_voice.interrupt() and return_to is None:
+            self._render_picker()
         if return_to is not None:
             self.settings_return = return_to
             self._settings_return_review = "review" in self.surface_ids
@@ -2340,7 +2350,7 @@ class WebRuntime(SettingsActions):
         self._render_picker()
         self.notice(self.core.tr("web_candidate_changed"), "warn")
 
-    def _iterate(self, picker, index, card, *, feedback="", depth=None, source_window=0):
+    def _iterate(self, picker, index, card, *, feedback="", depth=None, source_window=0, on_started=None):
         session = picker.session
         if session is None:
             return
@@ -2361,7 +2371,7 @@ class WebRuntime(SettingsActions):
                     return session.begin(plan, confirm_provider=plan.target_provider if plan.requires_confirmation else None)
                 if plan.requires_confirmation:
                     self._ask_provider(plan.target_provider, plan.settings,
-                                       lambda: self._begin_iteration(picker, action, begin),
+                                       lambda: self._begin_iteration(picker, action, begin, on_started=on_started),
                                        picker=picker, source_window=source_window)
                     return
             else:
@@ -2379,9 +2389,9 @@ class WebRuntime(SettingsActions):
             else:
                 self.notice(core.tr("rewrite_error"), "err")
             return
-        self._begin_iteration(picker, action, begin)
+        self._begin_iteration(picker, action, begin, on_started=on_started)
 
-    def _begin_iteration(self, picker, action, begin):
+    def _begin_iteration(self, picker, action, begin, *, on_started=None):
         if self.closed:
             return
         if self.picker is not picker:
@@ -2395,7 +2405,7 @@ class WebRuntime(SettingsActions):
             else:
                 self.notice(self.core.tr("rewrite_error"), "err")
             return
-        self._run_iterations(picker, (request,), action)
+        self._run_iterations(picker, (request,), action, on_started=on_started)
 
     def _regenerate(self, picker):
         session = picker.session
@@ -2405,7 +2415,7 @@ class WebRuntime(SettingsActions):
         requests = [request for key in session.candidate_ids if (request := session.regenerate(key))]
         self._run_iterations(picker, requests, "regenerate")
 
-    def _run_iterations(self, picker, requests, action):
+    def _run_iterations(self, picker, requests, action, *, on_started=None):
         core, session = self.core, picker.session
         stage = f"candidate_{action}" if action in {"refine", "more_complete", "regenerate", "retry"} else "candidate_iteration"
         if requests:
@@ -2414,6 +2424,8 @@ class WebRuntime(SettingsActions):
             picker.batch_token = uuid4().hex
             for request in requests:
                 picker.generation_tokens[request.ids.candidate_id] = uuid4().hex
+                if on_started is not None:
+                    on_started(request)
         self._render_picker()
         if self.closed or self.picker is not picker:
             return
@@ -2471,7 +2483,8 @@ class WebRuntime(SettingsActions):
                 else:
                     self._candidate_changed()
                 return
-            self._run_iterations(picker, (request,), "retry")
+            self._run_iterations(picker, (request,), "retry",
+                                 on_started=self.candidate_voice.retry_callback(picker, failed))
 
         retry()
 
@@ -2502,6 +2515,11 @@ class WebRuntime(SettingsActions):
                 self._candidate_changed()
             return
         card = cards[index]
+        if name == "candidate_voice":
+            if picker.session is not None and index == picker.selected and not picker.editing:
+                self.candidate_voice.act(picker, surface, card, args, source_window=source_window,
+                                         focus_deadline=self.clock() + WINDOW_FOCUS_TIMEOUT)
+            return
         if name in {"retry", "providers"}:
             self._failure_action(picker, name, index, card, args, source_window=source_window,
                                  source_activation=source_activation)
@@ -2584,6 +2602,7 @@ class WebRuntime(SettingsActions):
                 return
             picker.next_model = model
             picker.generation_tokens = {key: uuid4().hex for key in picker.session.candidate_ids}
+            self.candidate_voice.model_changed(picker)
             self._render_picker()
         elif name == "regenerate" and args.get("batch_token") == picker.batch_token:
             self._regenerate(picker)

@@ -1,4 +1,5 @@
 import { action, escape, fragment, targetOf } from '../surfaces/shared.js';
+import { mountCandidateVoice } from './candidate-voice.js';
 import { checkLabel } from './prompt-tools.js';
 import { batchRegenerate, candidateFailure, generationArgs, iterationLabel, matchingDraft } from './result-data.js';
 import { addCandidateCopyHint, markCandidateGesture } from './candidate-gesture.js';
@@ -117,6 +118,8 @@ export function liveReview(kit, model) {
         <button class="btn ghost sm" data-act="review" data-args='{"mode":"refine"}'>${t('Cancel','取消')}</button></div>`));
     } else {
       main.append(fragment(pane(title) + feedback));
+      const label = main.querySelector('label:has(#feedback)');
+      mountCandidateVoice(kit, label?.closest('[data-form]'), label, model, true);
     }
     side.replaceChildren(fragment(`<div class="t-overline">${t('Source', '来源')}</div>${pane(t('Original', '原文'), true)}`));
   } else {

@@ -1,8 +1,9 @@
-"""Private in-memory dictation for a live manual draft, owned by one Settings view."""
+"""Private in-memory dictation for a live draft or a bound candidate version."""
 from __future__ import annotations
 
 from pathlib import Path
 import threading
+from uuid import uuid4
 
 import voice_assets
 from local_voice import Dictation, VoiceError
@@ -60,7 +61,7 @@ class VoiceActions:
         # The shell, never the page, supplies a path from a user-confirmed file dialog.
         ui = self.ui
         self.job = job = _PackImport()
-        self._surface = ui.surface_ids["settings"]
+        self._surface = self._owner()
         self.state = "installing"
         self._refresh()
 
@@ -114,8 +115,15 @@ class VoiceActions:
             self._refresh()
             return
 
+        self._record()
+
+    def _owner(self):
+        return self.ui.surface_ids.get("settings")
+
+    def _record(self):
+        ui = self.ui
         self.job = job = Dictation()
-        self._surface = ui.surface_ids["settings"]
+        self._surface = self._owner()
         self.state = "opening"
         self._refresh()
 
@@ -156,13 +164,224 @@ class VoiceActions:
                 self.leave()
             return
         self.job, self._surface = None, None
-        if status == "added":
-            old = self.ui.manual_draft
-            if not text or not text.strip():
-                status = "quiet"
-            else:
-                joined = old + ("\n" if old and not old.endswith(("\n", "\r")) else "") + text.strip()
-                if len(joined) > self.ui._manual_bounds()[1] or not self.ui._set_manual_draft(joined):
-                    status = "full"
-        self.state = status
+        self.state = self._add_transcript(text) if status == "added" else status
         self._refresh()
+
+    def _add_transcript(self, text):
+        if not text or not text.strip():
+            return "quiet"
+        joined = _join(self.ui.manual_draft, text.strip())
+        if len(joined) > self.ui._manual_bounds()[1] or not self.ui._set_manual_draft(joined):
+            return "full"
+        return "added"
+
+
+def _join(first, second):
+    return first + ("\n" if first and not first.endswith(("\n", "\r")) else "") + second
+
+
+
+class CandidateVoiceActions(VoiceActions):
+    MAX_FEEDBACK = 4000
+    MAX_TRANSCRIPT = 12000
+
+    def __init__(self, ui):
+        super().__init__(ui)
+        self.leave()
+
+    def leave(self):
+        super().leave()
+        self.scope = None
+        self.open = False
+        self.token = uuid4().hex
+        self.transcript = ""
+        self.editor_text = ""
+        self.edit_token = None
+        self.submitted = None
+
+    @staticmethod
+    def _scope(picker, card, mode=None):
+        # The version token includes the session ID, slot ID and version ID.
+        return mode or picker.mode, picker.selected, card["candidate_token"], card["generation_token"]
+
+    @staticmethod
+    def _ready(ui, picker, card):
+        return card["status"] == "ready" and ui._visible(picker, card)
+
+    def _binding(self):
+        _, index, candidate, generation = self.scope
+        return dict(index=index, candidate_token=candidate, generation_token=generation, token=self.token)
+
+    def view(self, picker, card, mode):
+        scope = self._scope(picker, card, mode)
+        if scope != self.scope:
+            if self.scope and scope[1:] == self.scope[1:]:
+                self.interrupt()
+                self.token = uuid4().hex
+            else:
+                self.leave()
+            self.scope = scope
+        if picker.editing or mode not in {"compact", "refine"}:
+            self.interrupt()
+            return None
+        ready = self._ready(self.ui, picker, card)
+        updating = card.get("iteration") == "updating"
+        state = self.state
+        if updating:
+            state = "sending"
+        elif not ready:
+            state = "unavailable"
+        elif self.open and state in {"idle", "uninstalled", "cancelled", "installed"}:
+            state = self.display_state
+        view = dict(binding=self._binding(), open=self.open, can_start=ready and not updating, state=state)
+        if self.transcript:
+            view["transcript"] = self.transcript
+        if self.edit_token:
+            view.update(editor_text=self.editor_text, edit_token=self.edit_token)
+        return view
+
+    def _owner(self):
+        ui = self.ui
+        picker = ui.picker
+        if (self.scope is None or picker is None or not picker.session or picker.editing
+                or ui.settings_return is picker or ui.pending_confirm):
+            return None
+        surface = "result" if self.scope[0] == "compact" else "review"
+        identifier = ui.surface_ids.get(surface)
+        if not identifier:
+            return None
+        card = ui._current_candidates(picker)[picker.selected]
+        if (self.scope != self._scope(picker, card) or not self._ready(ui, picker, card)
+                or card.get("iteration") == "updating"):
+            return None
+        return identifier
+
+    def _current(self, job):
+        return (self.job is job and self.ui.ready and not self.ui.closed
+                and self._surface is not None and self._surface == self._owner())
+
+    def _refresh(self):
+        self.token = uuid4().hex
+        self.ui._render_picker()
+
+    def _add_transcript(self, text):
+        if not text or not text.strip():
+            return "quiet"
+        text = text.strip()
+        if len(text) > self.MAX_TRANSCRIPT:
+            return "full"
+        self.transcript = text
+        self.submitted = None
+        return "full" if len(text) > self.MAX_FEEDBACK else "ready"
+
+    def model_changed(self, picker):
+        if self.scope is None:
+            return
+        cards = self.ui._current_candidates(picker)
+        scope = self._scope(picker, cards[picker.selected])
+        if scope[:3] != self.scope[:3]:
+            return
+        self.interrupt()
+        self.scope = scope
+        self.token = uuid4().hex
+
+    def interrupt(self):
+        if self.job is None:
+            return False
+        job, self.job = self.job, None
+        self._surface = None
+        job.cancel()
+        self.state = "ready" if self.transcript else "cancelled"
+        self.token = uuid4().hex
+        return True
+
+    def _request_started(self, picker, scope, request):
+        # Keep this recording available if this exact submission fails. A completed
+        # replacement version, selection change or unrelated generation invalidates it.
+        if self.scope == scope and request.ids.candidate_id == picker.session.candidate_ids[scope[1]]:
+            self.scope = (*scope[:3], picker.generation_tokens[request.ids.candidate_id])
+            self.token = uuid4().hex
+            self.state = "ready"
+            self.submitted = request.ids
+
+    def retry_callback(self, picker, previous):
+        if self.scope is None or self.submitted != previous.ids or self.busy:
+            return None
+        scope = self.scope
+        return lambda request: self._request_started(picker, scope, request)
+
+    def act(self, picker, surface, card, args, *, source_window, focus_deadline):
+        ui = self.ui
+        mode = "compact" if surface == "result" else picker.mode
+        if (ui.closed or not ui.ready or mode not in {"compact", "refine"} or self.scope is None
+                or self.scope != self._scope(picker, card, mode)):
+            return
+        if any(args.get(key) != value for key, value in self._binding().items()):
+            return
+        command = args["command"]
+        if command == "open":
+            self.open = True
+            self._refresh()
+            return
+        if not self.open:
+            return
+        if command in {"close", "cancel"}:
+            self.interrupt()
+            if command == "close":
+                self.open = False
+            self._refresh()
+            return
+        if command == "draft" and not self._ready(ui, picker, card):
+            ui._dismiss_picker("back_to_draft")
+            ui._manual_request = None
+            ui._open_settings("draft", source_window=source_window)
+            return
+        if not self._owner():
+            return
+        if command == "stop":
+            if self.state == "recording" and self.job is not None:
+                self.job.stop()
+                self.state = "transcribing"
+                self._refresh()
+            return
+        if self.busy:
+            return
+        if command == "start":
+            availability = voice_assets.status()
+            if availability != "idle":
+                self.state = availability
+                self._refresh()
+            else:
+                self._record()
+            return
+        if command == "install":
+            if args.get("source") and self.display_state in {"uninstalled", "incompatible", "install_failed"}:
+                self._install(args["source"])
+            return
+        if command not in {"edit", "send"} or not self.transcript:
+            return
+
+        feedback = _join(args.get("feedback", "") if surface == "review" else "", self.transcript)
+        if len(feedback) > self.MAX_FEEDBACK:
+            self.state = "full"
+            self._refresh()
+            return
+        if command == "edit":
+            picker.mode = "refine"
+            self.scope = self._scope(picker, card)
+            self.editor_text, self.edit_token = feedback, uuid4().hex
+            self.transcript, self.state, self.open = "", "idle", False
+            self.submitted = None
+            self.token = uuid4().hex
+            if surface == "result":
+                ui._show_review_from_result(picker, picker.selected, card["candidate_token"], source_window,
+                                            focus_deadline)
+            else:
+                ui._render_picker()
+            return
+
+        scope = self.scope
+        self._refresh()
+        ui._iterate(picker, picker.selected, card, feedback=feedback,
+                    depth=args.get("depth") if surface == "review" else None, source_window=source_window,
+                    on_started=lambda request: self._request_started(picker, scope, request))

@@ -7,7 +7,7 @@ let previousVoiceState;
 
 const providerName = id => PROVIDERS[id] ?? String(id ?? '');
 
-function voiceMessage(kit, state) {
+export function voiceMessage(kit, state) {
   const { t } = kit;
   return ({
     recording: [t('Recording · Stops at 60 s', '录音中 · 满 60 秒自动停止'), 'busy'],
@@ -30,29 +30,54 @@ function voiceMessage(kit, state) {
   })[state] ?? ['', ''];
 }
 
-function voiceMarkup(kit, data) {
+export function recordingControls(kit, state, button, startLabel) {
   const { t, I } = kit;
+  const cancel = () => button('cancel', t('Cancel', '取消'), 'ghost');
+  const busy = label => `<span class="fb-voice-busy t-caption" role="status"><span class="spinner"></span>${label}</span>`;
+  if (state === 'recording') {
+    return button('stop', `<span class="fb-rec-dot" aria-hidden="true"></span>${t('Stop & transcribe', '停止并转写')}`,
+      'secondary', 'fb-voice-stop') + cancel();
+  }
+  if (state === 'opening') return busy(t('Opening microphone…', '正在打开麦克风…')) + cancel();
+  if (state === 'transcribing') return busy(t('Transcribing on this PC…', '正在本机转写…')) + cancel();
+  if (state === 'installing') return busy(t('Verifying on this PC…', '正在本机校验…'));
+  if (state === 'missing') return '';
+  if (INSTALL_STATES.has(state)) {
+    return button('install', t('Choose voice pack', '选择语音包'), 'secondary', 'fb-voice-install');
+  }
+  return button('start', I('mic') + (startLabel ?? t('Start recording', '开始录音')), 'secondary', 'fb-voice-start');
+}
+
+export function wireVoiceStatus(kit, status, state, message = voiceMessage(kit, state)) {
+  const [text, tone] = message;
+  status.textContent = text;
+  if (state === 'recording') {
+    const started = performance.now();
+    const elapsed = status.ownerDocument.createElement('span');
+    elapsed.setAttribute('aria-hidden', 'true');
+    elapsed.className = 'fb-record-time';
+    status.prepend(elapsed);
+    const tick = () => {
+      if (!elapsed.isConnected) return;
+      const seconds = Math.min(60, Math.floor((performance.now() - started) / 1000));
+      elapsed.textContent = seconds === 60 ? '01:00' : '00:' + String(seconds).padStart(2, '0');
+      if (seconds < 60) setTimeout(tick, 500);
+    };
+    requestAnimationFrame(tick);
+  }
+  if (tone) status.dataset.tone = tone;
+  else delete status.dataset.tone;
+}
+
+function voiceMarkup(kit, data) {
+  const { t } = kit;
   const state = data.voice_state;
   if (typeof state !== 'string') return '';
   const token = String(data.manual_token ?? '');
   const args = command => escape(JSON.stringify({ command, token }));
-  let controls;
-  if (state === 'recording') {
-    controls = `<button type="button" class="btn secondary sm fb-voice-stop" data-act="voice_input" data-args="${args('stop')}"><span class="fb-rec-dot" aria-hidden="true"></span>${t('Stop & transcribe', '停止并转写')}</button>
-      <button type="button" class="btn ghost sm" data-act="voice_input" data-args="${args('cancel')}">${t('Cancel', '取消')}</button>`;
-  } else if (state === 'opening' || state === 'transcribing') {
-    controls = `<span class="fb-voice-busy t-caption" role="status"><span class="spinner"></span>${state === 'opening'
-      ? t('Opening microphone…', '正在打开麦克风…') : t('Transcribing on this PC…', '正在本机转写…')}</span>
-      <button type="button" class="btn ghost sm" data-act="voice_input" data-args="${args('cancel')}">${t('Cancel', '取消')}</button>`;
-  } else if (state === 'installing') {
-    controls = `<span class="fb-voice-busy t-caption" role="status"><span class="spinner"></span>${t('Verifying on this PC…', '正在本机校验…')}</span>`;
-  } else if (state === 'missing') {
-    controls = '';
-  } else if (INSTALL_STATES.has(state)) {
-    controls = `<button type="button" class="btn secondary sm fb-voice-install" data-act="voice_input" data-args="${args('install')}">${t('Choose voice pack', '选择语音包')}</button>`;
-  } else {
-    controls = `<button type="button" class="btn secondary sm fb-voice-start" data-act="voice_input" data-args="${args('start')}">${I('mic')}${t('Start recording', '开始录音')}</button>`;
-  }
+  const button = (command, label, style, css = '') =>
+    `<button type="button" class="btn ${style} sm ${css}" data-act="voice_input" data-args="${args(command)}">${label}</button>`;
+  const controls = recordingControls(kit, state, button);
   return `<div class="fb-draft-voice">
       ${controls}
       ${state === 'idle' ? `<span class="t-caption fb-draft-voice-hint">${t('Up to 60 s · Model checked locally. Audio stays on this PC.', '最长 60 秒 · 开始前校验模型，录音只在本机转写。')}</span>` : ''}
@@ -127,26 +152,7 @@ export function wireDraft(kit, root, model) {
   area.readOnly = busy;
   if (busy) area.setAttribute('aria-readonly', 'true');
   else area.removeAttribute('aria-readonly');
-  if (status) {
-    const [text, tone] = voiceMessage(kit, state);
-    status.textContent = text;
-    if (state === 'recording') {
-      const started = performance.now();
-      const elapsed = status.ownerDocument.createElement('span');
-      elapsed.setAttribute('aria-hidden', 'true');
-      elapsed.className = 'fb-record-time';
-      status.prepend(elapsed);
-      const tick = () => {
-        if (!elapsed.isConnected) return;
-        const seconds = Math.min(60, Math.floor((performance.now() - started) / 1000));
-        elapsed.textContent = seconds === 60 ? '01:00' : '00:' + String(seconds).padStart(2, '0');
-        if (seconds < 60) setTimeout(tick, 500);
-      };
-      requestAnimationFrame(tick);
-    }
-    if (tone) status.dataset.tone = tone;
-    else delete status.dataset.tone;
-  }
+  if (status) wireVoiceStatus(kit, status, state);
   const length = () => [...area.value].length;
   const refresh = (warnOver = true) => {
     const total = length();
