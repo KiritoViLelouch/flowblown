@@ -29,9 +29,13 @@ export function failureText(kit, reason) {
     invalid_credential: t('Check the API key format in Settings.', '请在设置中检查 API 密钥格式。'),
     credential_store: t('Check that Windows Credential Manager can read the saved key.', '请检查 Windows 凭据管理器能否读取已保存的密钥。'),
     authentication: t('The provider denied access. Check your key and account permissions.', '供应商拒绝访问，请检查密钥和账户权限。'),
-    network: t('Couldn’t connect. Check the network or proxy before retrying.', '无法连接供应商。请检查网络或代理后重试。'),
-    timeout: t('The model timed out. Retry when the connection is stable.', '模型响应超时。请在连接稳定后重试。'),
+    network: t('Couldn’t reach the provider. You can retry manually.', '无法连接供应商，可手动重试。'),
+    connection_failed: t('Couldn’t establish a connection to the provider. You can retry manually.', '未能建立与供应商的连接，可手动重试。'),
+    connection_interrupted: t('The request connection ended before the response was complete. You can retry manually.', '回复完整返回前请求连接已中断，可手动重试。'),
+    transport_error: t('The request encountered a transport error. You can retry manually.', '请求传输发生错误，可手动重试。'),
+    timeout: t('The response did not arrive within the time limit. You can retry manually.', '回复未在时限内返回，可手动重试。'),
     rate_limit: t('The provider reached its request limit. Wait before retrying.', '供应商返回限流，请稍后再试。'),
+    quota_exhausted: t('The provider reported insufficient usage quota or balance. Check your account before retrying.', '供应商报告用量额度或余额不足，请检查账户后再试。'),
     model_unavailable: t('The model or endpoint is unavailable. Check access with the provider.', '模型或请求地址不可用，请核对供应商的访问权限。'),
     endpoint_unavailable: t('Check the saved provider key and connection in Settings.', '请在设置中检查供应商的密钥和连接。'),
     request_parameters: t('The provider rejected the request parameters. Check the selected model or simplify the request before retrying.', '供应商拒绝了请求参数。请检查所选模型，或简化要求后手动重试。'),
@@ -53,14 +57,15 @@ export function candidateFailure(kit, card, index) {
   if (!failure) return '';
   const args = escape(JSON.stringify({ index, candidate_token: card.candidate_token, attempt: failure.attempt }));
   const action = (name, icon, label) => `<button type="button" class="btn secondary sm" data-act="${name}" data-args="${args}">${I(icon)}${label}</button>`;
+  const hasProviderAction = !['cancelled', 'preferences_changed'].includes(failure.reason);
   return `<div class="fb-generation-failure" role="status" data-reason="${escape(failure.reason)}">
     <div class="t-caption mono">${t('Candidate', '候选')} ${index + 1} · ${escape(failure.model)}</div>
     ${card.status === 'ready' ? `<div class="t-caption">${t(`Showing retained version v${card.version}.`, `当前显示保留的旧稿 v${card.version}。`)}</div>` : ''}
     <div class="t-caption">${failureText(kit, failure.reason)}</div>
-    <div class="po-bar">
+    ${failure.can_retry || hasProviderAction ? `<div class="po-bar">
       ${failure.can_retry ? action('retry', 'refresh', t('Retry this model', '重试此模型')) : ''}
-      ${action('providers', 'providers', t('Provider settings', '供应商设置'))}
-    </div></div>`;
+      ${hasProviderAction ? action('providers', 'providers', t('Provider settings', '供应商设置')) : ''}
+    </div>` : ''}</div>`;
 }
 
 export function failureMarkup(kit, model) {
@@ -184,7 +189,7 @@ export function bindResult(kit, root, model) {
   const chosen = root.querySelector('.fsel b');
   if (chosen && model.styleF !== 'all') chosen.textContent = angleLabel(kit, model.styleF);
   const ready = model.candidates.some(c => c.status === 'ready');
-  const filtered = model.state === 'ready' && model.candidates.length > 1 && !root.querySelector('[data-cand]');
+  const filtered = ready && model.candidates.length > 1 && !root.querySelector('[data-cand]');
   if (!ready || filtered) {
     root.querySelector('.result-head [aria-label="Expand"]')?.remove();
     root.querySelectorAll('.actbar .copy, .actbar [aria-label="Edit"]').forEach(el => {

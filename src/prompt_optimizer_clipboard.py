@@ -99,7 +99,7 @@ except Exception:
     pass
 
 MODEL = configured_id(os.environ.get("PROMPT_OPT_MODEL", str(_cfg.get("model") or "gpt-6-luna")))
-SESSION_ID = os.environ.get("PROMPT_OPT_SESSION", _cfg.get("session", "prompt-optimizer"))
+SESSION_ID = os.environ.get("PROMPT_OPT_SESSION", _cfg.get("session"))
 _config_lock = threading.RLock()
 _legacy_candidates_default = 3 if _cfg and not PORTABLE_LIVE else 1
 
@@ -3084,11 +3084,12 @@ def cache_stats() -> dict:
 
 
 def _call_model_stream(system_prompt, user_msg, *, on_delta=None, model=None,
-                       task="quick", depth="quick", operation=None, cancelled=None):
+                       task="quick", depth="quick", operation=None, cancelled=None,
+                       request_id=None, route_session=None):
     return _model_client.generate(
         get_model() if model is None else model, task, system_prompt, user_msg, depth=depth, on_delta=on_delta,
         operation=operation if operation is not None else Operation(TIMEOUT_SEC, 2),
-        cancelled=cancelled,
+        cancelled=cancelled, request_id=request_id, route_session=route_session,
     )
 
 
@@ -3311,6 +3312,8 @@ def new_enhancement_session(original_draft, *, single=False):
 
 
 def _notify_candidate(on_event, pending, state, text=""):
+    if state in {"started", "cached", "success"}:
+        log(f"candidate_event request_id={pending.ids.request_id} state={state}")
     if on_event is None:
         return
     try:
@@ -3321,18 +3324,29 @@ def _notify_candidate(on_event, pending, state, text=""):
 
 def fail_enhancement(session, pending, stage, exc, *, on_event=None):
     code = model_failure_code(exc)
-    log(model_failure_log(stage, exc, task=pending.task))
     if session.fail(pending.ids, code):
+        state = "cancelled" if code in {"cancelled", "preferences_changed"} else "failed"
+        log(f"candidate_event request_id={pending.ids.request_id} state={state} reason={code}")
+        if state == "failed":
+            log(model_failure_log(stage, exc, task=pending.task))
         _notify_candidate(on_event, pending, code)
 
 
-def run_enhancement_worker(session, pending, operation, *, stage, on_event=None):
+def cancel_enhancements(session, reason):
+    for ids in session.cancel_all():
+        log(f"candidate_event request_id={ids.request_id} state=cancelled reason={reason}")
+
+
+def run_enhancement_worker(session, pending, *, stage, on_event=None):
     """Settle a failed attempt before the worker releases its slot."""
-    try:
-        return run_enhancement(session, pending, operation, on_event=on_event)
-    except Exception as exc:
-        fail_enhancement(session, pending, stage, exc, on_event=on_event)
-        return None
+    with session.generation_slot(pending.settings.model):
+        if not session.is_active(pending.ids):
+            return None
+        try:
+            return run_enhancement(session, pending, Operation(TIMEOUT_SEC), on_event=on_event)
+        except Exception as exc:
+            fail_enhancement(session, pending, stage, exc, on_event=on_event)
+            return None
 
 
 def run_enhancement(session, pending, operation, *, on_event=None):
@@ -3348,6 +3362,7 @@ def run_enhancement(session, pending, operation, *, on_event=None):
     try:
         if not session.claim(pending):
             return None
+        emit("started")
         if settings.engineering != engineering_mode:
             raise ModelError("preferences_changed")
         model_spec = admitted(settings.model, pending.task)
@@ -3409,9 +3424,17 @@ def run_enhancement(session, pending, operation, *, on_event=None):
                 last = now
                 emit("streaming", partial)
 
-        result = _call_model_stream(system, message, model=settings.model, task=pending.task,
-                                    depth=settings.depth, operation=operation, on_delta=delta,
-                                    cancelled=lambda: not session.is_active(ids) or not memory_valid())
+        if not session.is_active(ids):
+            return None
+        try:
+            result = _call_model_stream(system, message, model=settings.model, task=pending.task,
+                                        depth=settings.depth, operation=operation, on_delta=delta,
+                                        cancelled=lambda: not session.is_active(ids) or not memory_valid(),
+                                        request_id=ids.request_id, route_session=session.route_session)
+        except ModelError as exc:
+            if exc.code == "cancelled" and session.is_active(ids) and not memory_valid():
+                raise ModelError("preferences_changed") from None
+            raise
         if not memory_valid():
             raise ModelError("preferences_changed")
         text = result.text
@@ -3448,21 +3471,23 @@ def optimize_text(text):
     """Single-result optimization for the existing direct flow."""
     session = new_enhancement_session(text, single=True)
     pending = session.start_initial(session.candidate_ids[0])
-    result = run_enhancement(session, pending, Operation(TIMEOUT_SEC, 2))
+    result = run_enhancement_worker(session, pending, stage="candidate_initial")
     if result is None:
         raise ModelError(session.status(pending.ids.candidate_id)[2] or "rewrite_error")
     return result
 
 
 def generate_candidates_streaming(text, on_ready, on_progress=None, *, on_failure=None,
-                                  session=None, on_event=None):
+                                  session=None, on_event=None, pending=None):
     """Bridge the frozen sessions to the migration baseline's callbacks."""
     from concurrent.futures import ThreadPoolExecutor
 
     session = session if session is not None else new_enhancement_session(text)
     ids = session.candidate_ids
     slots = {candidate_id: index for index, candidate_id in enumerate(ids)}
-    operation = Operation(TIMEOUT_SEC, max_attempts=2 * len(ids))
+    pending = session.start_initial_batch() if pending is None else pending
+    if not pending:
+        return []
 
     def event(request_id, state, value):
         if on_event is not None:
@@ -3475,23 +3500,22 @@ def generate_candidates_streaming(text, on_ready, on_progress=None, *, on_failur
         elif state == "streaming":
             if on_progress:
                 on_progress(index, value)
+        elif state == "started":
+            return
         elif on_failure:
             on_failure(index, "timeout" if state == "timeout" else "error")
         elif on_ready:
             on_ready(index, "", False)
 
-    try:
-        pending = [session.start_initial(candidate_id) for candidate_id in ids]
-    except ModelError as exc:
-        if exc.code == "inactive_candidate":
-            return []
-        raise
     def generate(job):
-        return run_enhancement_worker(session, job, operation, stage="candidate_initial", on_event=event)
+        return run_enhancement_worker(session, job, stage="candidate_initial", on_event=event)
 
-    with ThreadPoolExecutor(max_workers=len(ids)) as pool:
-        results = list(pool.map(generate, pending))
-    log(f"candidates done: logical_requests={operation.logical_requests} attempts={operation.attempts}")
+    with ThreadPoolExecutor(max_workers=2) as opencode_pool, ThreadPoolExecutor(max_workers=len(pending)) as pool:
+        futures = [
+            (opencode_pool if job.settings.model.partition(":")[0] == "opencode" else pool).submit(generate, job)
+            for job in pending
+        ]
+        results = [future.result() for future in futures]
     return [result for result in results if result]
 
 
@@ -4198,9 +4222,7 @@ def _run_request(draft, anchor, request, target, *, source=None, t_start=None, v
         # has switched personal learning on. Gated clipboard text has no target and is never posted.
         aoi_post(session, session.candidate_ids[0], "draft", signal="raw_only", raw=draft,
                  draft_author="user_selected_draft" if aoi_learns_selected() else None)
-    _ui_post(("picker", draft, anchor, request, target, session, source, validate_editor) if qt
-             else ("picker", draft, anchor, request, target, validate_editor))
-    log(f"popover opened in {time.time()-t_start:.2f}s (seed={len(draft)<MIN_CHARS}, anchor={anchor})")
+    pending = session.start_initial_batch()
 
     def on_ready(i, text, cached=False):
         _ui_post(("picker_update", request, i, text, "cached" if cached else "success"))
@@ -4214,13 +4236,29 @@ def _run_request(draft, anchor, request, target, *, source=None, t_start=None, v
     def on_event(ids, state, value):
         _ui_post(("session_event", ids, state))
 
-    candidates = generate_candidates_streaming(
-        draft, on_ready, on_progress, on_failure=on_failure,
-        session=session, on_event=on_event if qt else None,
-    )
-    log(f"candidates ready in {time.time()-t_start:.2f}s total ({len(candidates)} good)")
-    if not candidates and not qt:
-        show_toast(tr("no_candidates"), "warn")
+    def launch():
+        if not any(session.is_active(job.ids) for job in pending):
+            return
+        try:
+            candidates = generate_candidates_streaming(
+                draft, on_ready, on_progress, on_failure=on_failure,
+                session=session, on_event=on_event if qt else None, pending=pending,
+            )
+        except Exception as exc:
+            for job in pending:
+                fail_enhancement(session, job, "candidate_initial", exc, on_event=on_event if qt else None)
+            if not qt:
+                show_toast(tr("no_candidates"), "warn")
+            return
+        log(f"candidates ready in {time.time()-t_start:.2f}s total ({len(candidates)} good)")
+        if not candidates and not qt:
+            show_toast(tr("no_candidates"), "warn")
+
+    if qt:
+        _ui_post(("picker", draft, anchor, request, target, session, source, validate_editor, launch))
+    else:
+        _ui_post(("picker", draft, anchor, request, target, validate_editor))
+        launch()
 
 
 def _guarded_request(request, operation):

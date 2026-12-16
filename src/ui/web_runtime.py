@@ -12,7 +12,7 @@ from uuid import uuid4
 from aoi.evidence import candidate_features
 from dot_trigger import Context, MODES, trigger_mode
 from intent_guard import IntentIssue, lint_intent
-from model_client import (ADAPTERS, MODELS, ModelError, Operation, model_failure_code,
+from model_client import (ADAPTERS, MODELS, ModelError, model_failure_code,
                           model_failure_log, provider_failure_reason)
 from .web_memory import MemoryActions
 from .web_voice import VoiceActions
@@ -33,15 +33,19 @@ OUTCOME_KINDS = {
 }
 
 STYLES = ("concise", "predictive", "brief", "casual", "cautious", "action")
-PENDING = {"waiting", "streaming"}
+PENDING = {"queued", "waiting", "streaming"}
 VERSION_ACTIONS = {"copy", "replace", "refine", "commit_edit", "set_next_model", "regenerate_candidate"}
 MODEL_ACTIONS = {"refine", "set_next_model", "regenerate_candidate"}
 RESULT_ERRORS = {"timeout": "timeout", "authentication": "auth", "missing_credential": "auth",
-                 "invalid_credential": "auth", "rate_limit": "ratelimit", "connection_failed": "offline",
-                 "transport_error": "offline"}
-ITERATION_ERRORS = {"cancelled": "cancelled", "model_not_admitted": "unavailable"}
-LOCAL_FAILURES = {"input_budget", "output_budget", "preferences_changed", "cancelled"}
-UNRETRYABLE = LOCAL_FAILURES - {"cancelled"} | {"model_not_admitted", "legacy_endpoint_unverified"}
+                 "invalid_credential": "auth", "rate_limit": "ratelimit", "connection_failed": "offline"}
+CANCELLATIONS = {"cancelled", "preferences_changed"}
+INACTIVE_RESULTS = {"failed", "timeout", "cancelled"}
+ITERATION_ERRORS = {"cancelled": "cancelled", "preferences_changed": "cancelled",
+                    "model_not_admitted": "unavailable"}
+LOCAL_FAILURES = {"input_budget", "output_budget"} | CANCELLATIONS
+UNRETRYABLE = {"preferences_changed", "model_not_admitted", "legacy_endpoint_unverified"}
+DIRECT_FAILURES = LOCAL_FAILURES | {"continuation_perspective", "truncated", "quota_exhausted",
+                                    "connection_failed", "connection_interrupted", "transport_error"}
 VISIBLE_BLOCKERS = {"result", "review", "settings", "gate", "menu", "memory", "onboarding", "prediction", "confirm"}
 PAGES = {"general", "appearance", "providers", "models", "profiles", "language",
          "shortcuts", "privacy", "history", "memory", "draft"}
@@ -308,7 +312,7 @@ class WebRuntime(SettingsActions):
                 self.dots.close()
             self.dots.hide_entries()
         if self.picker:
-            self._dismiss_picker()
+            self._dismiss_picker("application_closed")
         self._clear_kept()
 
     def disconnect(self):
@@ -1051,7 +1055,7 @@ class WebRuntime(SettingsActions):
                 self._render_picker()
         elif kind == "picker_gate":
             self._dismiss_continuation()
-            self._dismiss_picker()
+            self._dismiss_picker("replaced")
             self.gate = GateState(*args)
             self._show_gate()
         elif kind == "picker_gate_failed" and self.gate and args[0] is self.gate.request:
@@ -1187,11 +1191,12 @@ class WebRuntime(SettingsActions):
             self._show_gate()
             self.submit(lambda: self.core.read_gated_selection(gate.point, gate.request, gate.target))
 
-    def _open_picker(self, draft, anchor, request, target=None, session=None, source=None, validate_editor=None):
+    def _open_picker(self, draft, anchor, request, target=None, session=None, source=None,
+                     validate_editor=None, launch=None):
         self._dismiss_continuation()
         self._dismiss("gate")
         self._dismiss("notice")
-        self._dismiss_picker()
+        self._dismiss_picker("replaced")
         self._clear_kept()
         self._dismiss("toast")
         self._hide("menu")
@@ -1211,6 +1216,17 @@ class WebRuntime(SettingsActions):
             picker.generation_tokens = {key: uuid4().hex for key in session.candidate_ids}
         self.picker = picker
         self._render_picker()
+        if launch is not None:
+            def start():
+                if self.ready and not self.closed and self.picker is picker and not picker.stopped:
+                    try:
+                        self.submit(launch)
+                    except Exception as exc:
+                        for _, slot in session.snapshot():
+                            if slot.pending is not None:
+                                self.core.fail_enhancement(session, slot.pending, "candidate_initial", exc)
+                        self._render_picker()
+            self.post(start)
 
     @staticmethod
     def _candidate(index, model, depth, token):
@@ -1220,7 +1236,7 @@ class WebRuntime(SettingsActions):
 
     @staticmethod
     def _failure_reason(code):
-        if code == "continuation_perspective" or code == "truncated" or code in LOCAL_FAILURES:
+        if code in DIRECT_FAILURES:
             return code
         return provider_failure_reason(ModelError(code))
 
@@ -1240,17 +1256,15 @@ class WebRuntime(SettingsActions):
                 card.pop("same_as", None)
         self._render_picker()
 
-    def _current_candidates(self, picker):
+    def _current_candidates(self, picker, snapshots=None):
         if not picker.session:
             return picker.candidates
         session = picker.session
         candidates = []
-        for index, key in enumerate(session.candidate_ids):
-            selected = session.selected(key)
-            settings = selected.settings if selected else session.settings(key)
-            pending, preview, _ = session.status(key)
-            error, attempt = session.failure(key)
-            versions = session.versions(key)
+        for index, (key, slot) in enumerate(session.snapshot() if snapshots is None else snapshots):
+            selected, pending, versions = slot.selected, slot.pending, slot.versions
+            settings = selected.settings if selected else pending.settings if pending else slot.settings
+            error, attempt = slot.error, slot.failed_request
             token = f"{session.id}:{key}:{selected.id if selected else ''}"
             entry = self._candidate(index, settings.model, settings.depth, token)
             entry["generation_token"] = picker.generation_tokens[key]
@@ -1265,8 +1279,13 @@ class WebRuntime(SettingsActions):
                     entry["iteration"] = "updating"
                 elif error:
                     entry["iteration"] = ITERATION_ERRORS.get(error, "failed")
-            elif pending and not picker.stopped:
-                entry.update(text=preview or "", status="streaming" if preview else "waiting")
+            elif pending:
+                state = "streaming" if slot.preview else "waiting" if slot.claimed else "queued"
+                entry.update(text=slot.preview, status=state)
+            elif error in CANCELLATIONS:
+                entry["status"] = "cancelled"
+            elif error is None:
+                entry["status"] = "queued"
             else:
                 entry["status"] = "timeout" if error == "timeout" else "failed"
             if error and not pending:
@@ -1291,7 +1310,9 @@ class WebRuntime(SettingsActions):
             return
         if self.pending_confirm and self.pending_confirm.picker is picker:
             return
-        entries = self._current_candidates(picker)
+        session = picker.session
+        snapshots = session.snapshot() if session else None
+        entries = self._current_candidates(picker, snapshots)
         ready = [index for index, card in enumerate(entries) if card["status"] == "ready"]
         visible = [index for index in ready if self._visible(picker, entries[index])]
         if visible and picker.selected not in visible:
@@ -1303,12 +1324,13 @@ class WebRuntime(SettingsActions):
         copy_selected = selected is not None and selected["candidate_token"] == picker.copy_token
         copied = copy_selected and picker.copied_until > self.clock()
         copy_failed = copy_selected and picker.copy_failed
-        pending = (bool(picker.session.pending_requests()) if picker.session else
-                   any(card["status"] in PENDING for card in entries))
+        pending = any(card["status"] in PENDING or card.get("iteration") == "updating" for card in entries)
         failed = [card for card in entries if card["status"] in {"failed", "timeout"}]
-        state = ("copyfail" if copy_failed else "generating" if pending else "partial" if ready and failed
-                 else "ready" if ready else "timeout" if failed and all(c["status"] == "timeout" for c in failed)
-                 else "provider")
+        cancelled = any(card["status"] == "cancelled" for card in entries)
+        state = ("copyfail" if copy_failed and not pending and not failed and not cancelled else
+                 "generating" if pending else "partial" if ready and (failed or cancelled) else
+                 "ready" if ready else "cancelled" if cancelled else
+                 "timeout" if failed and all(card["status"] == "timeout" for card in failed) else "provider")
         target = "none"
         if picker.manual:
             picker.target = picker.fresh = picker.failed_app = None
@@ -1323,20 +1345,18 @@ class WebRuntime(SettingsActions):
                                       and not picker.manual), "sel": picker.selected}
         if picker.manual:
             shared["manual"] = True
-        session = picker.session
         version = None
         if session:
-            key = session.candidate_ids[picker.selected]
-            if selected["version"]:
-                version = session.versions(key)[selected["version"] - 1]
-            selected_settings = version.settings if version else session.settings(key)
+            _, slot = snapshots[picker.selected]
+            version = slot.selected
+            selected_settings = version.settings if version else slot.settings
             shared["engineering"] = selected_settings.engineering
             shared["available_models"] = [dict(id=identity, title=model_name(identity))
                                           for identity, model in MODELS.items()
                                           if {"regenerate", "switch_model"}.issubset(model.tasks)]
             shared["batch_token"] = picker.batch_token
-        if not ready and not pending and session:
-            errors = [session.status(slot)[2] for slot in session.candidate_ids]
+        if state == "provider" and session:
+            errors = [slot.error for _, slot in snapshots]
             if errors and all(error == errors[0] for error in errors):
                 state = RESULT_ERRORS.get(errors[0], "provider")
         if picker.mode != "compact" and ready:
@@ -1347,8 +1367,8 @@ class WebRuntime(SettingsActions):
                           if checked and version and version.settings.engineering != "off" else [])
             if version:
                 shared.update(review_actions(picker, entries))
-            busy, _, error = session.status(key) if session else (False, "", None)
-            shared.update(editing=picker.editing, updating=bool(busy), iteration_error=bool(error),
+            shared.update(editing=picker.editing, updating=bool(session and slot.pending),
+                          iteration_error=bool(session and slot.error),
                           copied=copied, copy_failed=copy_failed)
             self._show("review", {**shared, "mode": picker.mode}, picker.anchor)
             return
@@ -1366,10 +1386,13 @@ class WebRuntime(SettingsActions):
             if picker.session:
                 picker.session.close()
 
-    def _dismiss_picker(self):
+    def _dismiss_picker(self, reason="window_closed"):
         picker, self.picker = self.picker, None
         if picker is None:
             return
+        session = picker.session
+        if session:
+            self.core.cancel_enhancements(session, reason)
         if self.pending_confirm and self.pending_confirm.picker is picker:
             self._finish_confirmation()
         if self.settings_return is picker:
@@ -1377,11 +1400,8 @@ class WebRuntime(SettingsActions):
             self._settings_return_review = False
         self._hide("result")
         self._hide("review")
-        session = picker.session
         if session:
             self.core.aoi_post(session, session.candidate_ids[0], "dismiss", action="dismiss", outcome="closed")
-            for ids in session.pending_requests():
-                session.cancel(ids)
         entries = self._current_candidates(picker)
         picker.target = picker.fresh = picker.failed_app = picker.validate_editor = picker.request = None
         if any(card["status"] == "ready" for card in entries):
@@ -1399,7 +1419,7 @@ class WebRuntime(SettingsActions):
         minutes = self._kept_minutes()
         _, picker = self.kept
         self.kept = None
-        self._dismiss_picker()
+        self._dismiss_picker("replaced")
         self._dismiss("gate")
         self._dismiss("toast")
         self._hide("menu")
@@ -1506,7 +1526,8 @@ class WebRuntime(SettingsActions):
         picker.copy_failed = not verified
         if self.picker is picker:
             self._render_picker()
-            if index != picker.selected:
+            result_state = self.models.get("result", {}).get("state")
+            if index != picker.selected or (not verified and result_state in {"generating", "partial"}):
                 self.notice(self.core.tr("copied" if verified else "clipboard_error"), "ok" if verified else "err")
         elif self.toast and verified:
             self.toast["copied"] = True
@@ -1522,7 +1543,7 @@ class WebRuntime(SettingsActions):
         evidence = self._choice_evidence(picker, cards, index, "replace", "pending")
         # A row action may not match the previously highlighted candidate.
         picker.selected = index
-        self._dismiss_picker()
+        self._dismiss_picker("replace_requested")
 
         def report(kind, app, token=None, copied=False):
             choice = (picker, index, card["candidate_token"])
@@ -1888,11 +1909,7 @@ class WebRuntime(SettingsActions):
             return
         if self.continuation is not None or self.pending_confirm is not None:
             return
-        if any(card["status"] in PENDING or card.get("iteration") == "updating"
-               for card in self._current_candidates(picker)):
-            self._stop(picker)
-        if self.picker is picker:
-            self._dismiss_picker()
+        self._dismiss_picker("back_to_draft")
         if self._manual_request is not None:
             self._manual_request = None
         self._show_settings("draft")
@@ -2086,7 +2103,7 @@ class WebRuntime(SettingsActions):
                 except Exception as exc:
                     phase = "provider_generation" if ticket.model else "provider_connection"
                     self.core.log(model_failure_log(phase, exc, task="quick" if ticket.model else None))
-                    report.update(status="connection_failed", reason=provider_failure_reason(exc))
+                    report.update(status="connection_failed", reason=self._failure_reason(model_failure_code(exc)))
             self.post(lambda: self.dispatch(("provider_result", provider, ticket, report)))
 
         self.submit(worker)
@@ -2206,12 +2223,12 @@ class WebRuntime(SettingsActions):
 
     def _stop(self, picker):
         if picker.stopped:
-            self._dismiss_picker()
             return
         picker.stopped = True
         if picker.session:
-            for request in picker.session.pending_requests():
-                picker.session.cancel(request)
+            self.core.cancel_enhancements(picker.session, "user_stop")
+            self._render_picker()
+            return
         else:
             picker.candidates = [dict(card, status="failed") if card["status"] in PENDING else card
                                  for card in picker.candidates]
@@ -2289,7 +2306,7 @@ class WebRuntime(SettingsActions):
         requests = [request for key in session.candidate_ids if (request := session.regenerate(key))]
         self._run_iterations(picker, requests, "regenerate")
 
-    def _run_iterations(self, picker, requests, action, *, max_attempts=2):
+    def _run_iterations(self, picker, requests, action):
         core, session = self.core, picker.session
         stage = f"candidate_{action}" if action in {"refine", "more_complete", "regenerate", "retry"} else "candidate_iteration"
         if requests:
@@ -2309,8 +2326,7 @@ class WebRuntime(SettingsActions):
             key = request.ids.candidate_id
 
             def worker(request=request):
-                core.run_enhancement_worker(session, request, Operation(core.TIMEOUT_SEC, max_attempts),
-                                            stage=stage, on_event=emit)
+                core.run_enhancement_worker(session, request, stage=stage, on_event=emit)
 
             try:
                 if action != "retry" and request.feedback:
@@ -2356,7 +2372,7 @@ class WebRuntime(SettingsActions):
                 else:
                     self._candidate_changed()
                 return
-            self._run_iterations(picker, (request,), "retry", max_attempts=1)
+            self._run_iterations(picker, (request,), "retry")
 
         retry()
 
@@ -2456,7 +2472,7 @@ class WebRuntime(SettingsActions):
                                                else (args.get("style", picker.style), args.get("detail", picker.detail)))
                 picker.style_menu = False
             self._render_picker()
-        elif name == "set_next_model" and (completed or card["status"] in {"failed", "timeout"}):
+        elif name == "set_next_model" and (completed or card["status"] in INACTIVE_RESULTS):
             model = args["model"]
             if model is not None and (model not in MODELS
                                       or not {"regenerate", "switch_model"}.issubset(MODELS[model].tasks)):
@@ -2468,7 +2484,7 @@ class WebRuntime(SettingsActions):
         elif name == "regenerate" and args.get("batch_token") == picker.batch_token:
             self._regenerate(picker)
         elif name == "regenerate_candidate" and surface == "result":
-            if completed or card["status"] in {"failed", "timeout"}:
+            if completed or card["status"] in INACTIVE_RESULTS:
                 self._iterate(picker, index, card, source_window=source_window)
         elif name == "refine" and surface == "review" and completed and index == picker.selected:
             if args.get("attempt") != card.get("failure", {}).get("attempt"):
@@ -2517,12 +2533,6 @@ class WebRuntime(SettingsActions):
         if name == "dismiss":
             if surface == "settings" and self.settings_page == "draft" and "draft" in args:
                 self._set_manual_draft(args["draft"])
-            picker = self.picker
-            if surface == "result" and picker and any(
-                    card["status"] in PENDING or card.get("iteration") == "updating"
-                    for card in self._current_candidates(picker)):
-                self._stop(picker)
-                return
             self._dismiss(surface, source_window=source_window, source_activation=source_activation)
         elif surface == "tab" and name == "move_dot" and self.dots:
             self.dots.move((args["x"], args["y"]))

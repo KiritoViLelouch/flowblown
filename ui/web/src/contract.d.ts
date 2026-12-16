@@ -16,7 +16,7 @@ export interface Candidate {
   model: string;
   next_model?: string;
   generation_token?: string;
-  status?: "waiting" | "streaming" | "ready" | "failed" | "timeout";
+  status?: "queued" | "waiting" | "streaming" | "ready" | "failed" | "timeout" | "cancelled";
   version?: number;
   versions?: number;
   guard?: "checking" | "ok" | "warn";
@@ -26,7 +26,7 @@ export interface Candidate {
 }
 
 
-export type FailureReason = "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "provider" | "request_parameters" | "provider_service" | "local_processing" | "continuation_perspective" | "input_budget" | "output_budget" | "preferences_changed" | "cancelled" | "truncated";
+export type FailureReason = "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "connection_failed" | "connection_interrupted" | "transport_error" | "timeout" | "rate_limit" | "quota_exhausted" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "provider" | "request_parameters" | "provider_service" | "local_processing" | "continuation_perspective" | "input_budget" | "output_budget" | "preferences_changed" | "cancelled" | "truncated";
 
 
 export interface CandidateFailure {
@@ -52,7 +52,7 @@ export interface Provider {
   status: "stored" | "legacy" | "missing" | "unavailable" | "connection_pending" | "connected" | "generation_verified" | "connection_unsupported" | "connection_failed";
   key_stored: boolean;
   trial?: "pending" | "connected" | "connection_unsupported" | "connection_failed";
-  reason?: "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "request_parameters" | "provider_service" | "local_processing" | "provider";
+  reason?: FailureReason;
   tested_model?: string;
   offline?: boolean;
   key_action?: "saved" | "deleted" | "invalid" | "save_failed" | "delete_failed" | "saved_untracked" | "deleted_untracked";
@@ -125,7 +125,7 @@ export interface Gate {
 
 
 export interface Result {
-  state: "ready" | "generating" | "partial" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider";
+  state: "ready" | "generating" | "partial" | "cancelled" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider";
   original: string;
   candidates: Array<Candidate>;
   available_models?: IterationModels;
@@ -937,7 +937,7 @@ export interface ViewPatch {
   width?: number;
   busy?: boolean;
   read_failed?: boolean;
-  state?: "ready" | "generating" | "partial" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider" | "prefs" | "examples" | "empty" | "auth" | "pending" | "failed" | "revoked";
+  state?: "ready" | "generating" | "partial" | "cancelled" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider" | "prefs" | "examples" | "empty" | "auth" | "pending" | "failed" | "revoked";
   original?: string;
   candidates?: Array<Candidate>;
   target?: "none" | EditorTarget;

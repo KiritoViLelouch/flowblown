@@ -108,6 +108,7 @@ _FAILURE_TYPES = (
     ModelError, RuntimeError, ValueError, TypeError, AttributeError, KeyError, IndexError,
     OSError, TimeoutError, ConnectionError, AssertionError,
 )
+_REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 _ATTEMPT_ID = re.compile(r"[0-9a-f]{32}-[012]")
 
 
@@ -678,7 +679,7 @@ class Client:
         key = validate_key(pending.strip() if isinstance(pending, str) else (
             self.credential(provider) if pending is None else pending
         ))
-        req = adapter.connection(key, self.session)
+        req = adapter.connection(key, self.session if self.session is not None else "prompt-optimizer")
         try:
             with self.open_request(req, timeout=min(max(timeout, 1), 30)) as response:
                 body = json.load(response)
@@ -703,8 +704,9 @@ class Client:
 
     def generate(self, identity, task, system, user, *, depth="quick", stream=True,
                  on_delta=None, operation=None, cancelled=None, output_limit=None, temperature=0.45,
-                 response_format=None):
-        prepared = _GenerationAttempt(uuid4().hex, 0)
+                 response_format=None, request_id=None, route_session=None):
+        correlation = request_id if type(request_id) is str and _REQUEST_ID.fullmatch(request_id) else uuid4().hex
+        prepared = _GenerationAttempt(correlation, 0)
         options = {}
         op = operation if operation is not None else Operation(max_attempts=2)
         attempt_deadline = None
@@ -734,8 +736,9 @@ class Client:
             prepared.phase("credential")
             key = validate_key(self.credential(model.provider))
             prepared.phase("request_build")
+            session = self.session if self.session is not None else (route_session or "prompt-optimizer")
             req = adapter.generation(model, system, user, prepared.output, temperature, stream,
-                                     key, self.session, **options)
+                                     key, session, **options)
         except Exception as exc:
             failure, cause = self._failure(prepared, exc)
             self._report(prepared, failure, cause)
@@ -748,6 +751,7 @@ class Client:
                 check()
                 trace.timeout = op.attempt()
                 attempt_deadline = time.monotonic() + trace.timeout
+                check()
                 trace.phase("open_request")
                 trace.wire_started = True
                 if self.open_request is open_trusted:

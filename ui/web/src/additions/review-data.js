@@ -152,7 +152,9 @@ export function liveReview(kit, model) {
       tile.dataset.act = 'select_candidate';
       tile.dataset.args = JSON.stringify({ index: i });
     } else if (entry.status !== 'ready') {
-      tile.querySelector('.txt').textContent = ['failed', 'timeout'].includes(entry.status) ? t('Failed', '失败') : t('Waiting…', '等待中…');
+      tile.querySelector('.txt').textContent = ['failed', 'timeout'].includes(entry.status) ? t('Failed', '失败')
+        : entry.status === 'cancelled' ? t('Stopped', '已停止')
+        : entry.status === 'queued' ? t('Queued', '排队中') : t('Waiting…', '等待中…');
       if (entry.failure && !editing) tile.append(fragment(candidateFailure(kit, entry, i)));
     }
   }
@@ -161,6 +163,12 @@ export function liveReview(kit, model) {
   batchRegenerate(kit, win.querySelector('[data-act="regenerate"]'), model);
   action(win, '.rwin-foot .copy', 'copy');
   action(win, '.rwin-foot .btn.ghost', 'edit');
+  const generating = candidates.some(({ status, iteration }) =>
+    ['queued', 'waiting', 'streaming'].includes(status) || iteration === 'updating');
+  if (generating) {
+    win.querySelector('.rwin-foot .grow')?.after(fragment(
+      `<button type="button" class="btn ghost sm" data-act="stop">${I('close')}${t('Stop', '停止')}</button>`));
+  }
   action(win, '[data-act="to-compact"]', 'back_compact');
   action(win, '.guard', 'review', { mode: 'guard' });
   for (const [i, tab] of ['compare', 'refine', 'guard'].entries()) {
@@ -174,8 +182,7 @@ export function liveReview(kit, model) {
   if (!model.can_replace || editing) win.querySelector('[data-act="replace"]').disabled = true;
   if (editing) win.querySelector('.copy').disabled = true;
   if (pause) win.querySelector('[data-act="edit"]').disabled = true;
-  if (editing || candidates.every(({ status, iteration }) =>
-    status === 'waiting' || status === 'streaming' || iteration === 'updating')) {
+  if (editing || generating) {
     win.querySelector('[data-act="regenerate"]').disabled = true;
   }
   if (model.manual) manualizeReview(kit, win);

@@ -1,9 +1,10 @@
 """Scenario-based rewrite instructions and in-memory candidate sessions."""
+from contextlib import nullcontext
 from dataclasses import dataclass, field, replace
 import json
 import os
 import re
-from threading import RLock
+from threading import RLock, Semaphore
 from uuid import uuid4
 
 from aoi.adaptation import Snapshot
@@ -812,12 +813,26 @@ class _Candidate:
     failed_request: Pending | None = None
 
 
+@dataclass(frozen=True)
+class CandidateSnapshot:
+    settings: Settings
+    selected: Version | None
+    versions: tuple[Version, ...]
+    pending: Pending | None
+    claimed: bool
+    preview: str
+    error: str | None
+    failed_request: Pending | None
+
+
 class Session:
     def __init__(self, draft, slot_settings):
         self._id = uuid4().hex
+        self._route_session = uuid4().hex
         self._original_draft = draft
         self._candidates = {uuid4().hex: _Candidate(settings) for settings in slot_settings}
         self._lock = RLock()
+        self._opencode_slots = Semaphore(2)
         self._closed = False
 
     @property
@@ -827,6 +842,13 @@ class Session:
     @property
     def original_draft(self):
         return self._original_draft
+
+    @property
+    def route_session(self):
+        return self._route_session
+
+    def generation_slot(self, model):
+        return self._opencode_slots if model.partition(":")[0] == "opencode" else nullcontext()
 
     @property
     def candidate_ids(self):
@@ -874,6 +896,17 @@ class Session:
             candidate = self._candidate(candidate_id)
             return candidate.error, candidate.failed_request
 
+    def snapshot(self):
+        """Read every candidate at the same point relative to worker updates."""
+        with self._lock:
+            return tuple(
+                (key, CandidateSnapshot(candidate.settings, candidate.versions.get(candidate.selected),
+                                        tuple(candidate.versions.values()), candidate.pending,
+                                        candidate.claimed, candidate.preview, candidate.error,
+                                        candidate.failed_request))
+                for key, candidate in self._candidates.items()
+            )
+
     def is_current_attempt(self, ids):
         with self._lock:
             candidate = self._candidates.get(ids.candidate_id)
@@ -912,6 +945,14 @@ class Session:
             settings = replace(candidate.settings, model=model or candidate.settings.model,
                                depth=depth or candidate.settings.depth)
             return self._start(candidate_id, settings, "initial")
+
+    def start_initial_batch(self):
+        with self._lock:
+            if self._closed:
+                return ()
+            if any(candidate.versions or candidate.pending or candidate.latest for candidate in self._candidates.values()):
+                raise ModelError("initial_already_started")
+            return tuple(self._start(key, candidate.settings, "initial") for key, candidate in self._candidates.items())
 
     def prepare(self, candidate_id, action, *, feedback="", scenario_override=None, model=None, depth=None,
                 expected_version=None):
@@ -1026,6 +1067,13 @@ class Session:
 
     def cancel(self, ids):
         return self.fail(ids, "cancelled")
+
+    def cancel_all(self):
+        with self._lock:
+            requests = self.pending_requests()
+            for ids in requests:
+                self.cancel(ids)
+            return requests
 
     def pending_requests(self):
         """Identities of requests still in flight, so a closing view can cancel them."""

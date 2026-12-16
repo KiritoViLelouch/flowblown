@@ -96,11 +96,13 @@
         "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "status": {
           "enum": [
+            "queued",
             "waiting",
             "streaming",
             "ready",
             "failed",
-            "timeout"
+            "timeout",
+            "cancelled"
           ]
         },
         "version": {
@@ -143,7 +145,8 @@
     },
     "FailureReason": {
       "enum": ["missing_credential", "invalid_credential", "credential_store", "authentication", "network",
-               "timeout", "rate_limit", "model_unavailable", "endpoint_unavailable", "invalid_response", "provider",
+               "connection_failed", "connection_interrupted", "transport_error",
+               "timeout", "rate_limit", "quota_exhausted", "model_unavailable", "endpoint_unavailable", "invalid_response", "provider",
                "request_parameters", "provider_service", "local_processing", "continuation_perspective",
                "input_budget", "output_budget", "preferences_changed", "cancelled", "truncated"]
     },
@@ -225,24 +228,7 @@
             "connection_failed"
           ]
         },
-        "reason": {
-          "enum": [
-            "missing_credential",
-            "invalid_credential",
-            "credential_store",
-            "authentication",
-            "network",
-            "timeout",
-            "rate_limit",
-            "model_unavailable",
-            "endpoint_unavailable",
-            "invalid_response",
-            "request_parameters",
-            "provider_service",
-            "local_processing",
-            "provider"
-          ]
-        },
+        "reason": { "$ref": "#/$defs/FailureReason" },
         "tested_model": {
           "type": "string",
           "minLength": 1,
@@ -566,6 +552,7 @@
             "ready",
             "generating",
             "partial",
+            "cancelled",
             "copyfail",
             "timeout",
             "auth",

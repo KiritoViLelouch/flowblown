@@ -59,12 +59,12 @@ class ManualFixture(TestCase):
         return self.runtime.models["settings"]["values"]
 
     def fake_generate(self, draft, on_ready, on_progress=None, *, on_failure=None,
-                      session=None, on_event=None):
+                      session=None, on_event=None, pending=None):
         self.sent.append(draft)
-        pending = session.start_initial(session.candidate_ids[0])
-        session.finish(pending.ids, "Synthetic manual result")
+        (request,) = pending
+        session.finish(request.ids, "Synthetic manual result")
         if on_event:
-            on_event(pending.ids, "success", "Synthetic manual result")
+            on_event(request.ids, "success", "Synthetic manual result")
         else:
             on_ready(0, "Synthetic manual result", False)
         return ["Synthetic manual result"]

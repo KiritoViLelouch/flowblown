@@ -116,6 +116,13 @@ function render(fresh = false) {
   const scroll = root.querySelector('.content-scroll');
   const top = scroll?.dataset.page === surface?.model.page ? scroll?.scrollTop : 0;
   const oldId = root.firstElementChild?.dataset.surface;
+  const resultList = oldId === surface?.id && surface?.type === 'result'
+    ? root.querySelector('.result .cands') : null;
+  const resultScroll = resultList?.scrollTop ?? 0;
+  const oldSelected = resultList?.querySelector('.cand.on[data-cand]');
+  const oldSelectedTop = oldSelected?.getBoundingClientRect().top;
+  const oldBounds = resultList?.getBoundingClientRect();
+  const selectedWasVisible = oldSelected && oldSelectedTop >= oldBounds.top && oldSelectedTop < oldBounds.bottom;
   const focusedGlassControl = oldId === surface?.id
     ? document.activeElement?.dataset?.glassControl : undefined;
   const tools = surface?.type === 'settings' && surface.model.page === 'profiles'
@@ -241,6 +248,18 @@ function render(fresh = false) {
   if (next) {
     next.dataset.page = surface.model.page;
     next.scrollTop = top || 0;
+  }
+  const nextList = surface?.type === 'result' ? root.querySelector('.result .cands') : null;
+  if (nextList) {
+    nextList.scrollTop = resultScroll;
+    const selected = nextList.querySelector('.cand.on[data-cand]');
+    if (selected && (selectedWasVisible || selected.dataset.cand !== oldSelected?.dataset.cand)) {
+      const bounds = nextList.getBoundingClientRect();
+      const selectedTop = selected.getBoundingClientRect().top;
+      if (selectedTop < bounds.top || selectedTop >= bounds.bottom) {
+        nextList.scrollTop += selectedTop - bounds.top;
+      }
+    }
   }
   if (focusedGlassControl) {
     (root.querySelector(`[data-glass-control="${CSS.escape(focusedGlassControl)}"]`) ??

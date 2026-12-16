@@ -9,6 +9,7 @@ import { models, shortcuts } from '../additions/model-controls.js';
 import { product } from '../product.js';
 import { profiles as liveProfiles, privacy, memory as liveMemory } from '../additions/data-controls.js';
 import { draftPage } from '../additions/manual-draft.js';
+import { failureText } from '../additions/result-data.js';
 
 const SCENARIO_IDS = { development: 'dev', everyday: 'everyday', learning: 'learn', writing: 'write', work: 'work' };
 const TRIGGER_INDEX = { inline: 0, docked: 1, hybrid: 2, shortcut: 3 };
@@ -47,8 +48,8 @@ export function installLivePages(PO) {
     invalid_credential: t('Check the key format and remove spaces or line breaks.', '请检查密钥格式，去掉空格和换行。'),
     credential_store: t('Check Windows Credential Manager and confirm the key is accessible.', '请检查 Windows 凭据管理器，确认密钥可读取。'),
     authentication: t('The provider denied access. Check the key and account permissions.', '供应商拒绝访问，请检查密钥和账户权限。'),
-    network: t('Could not reach the provider. Check the network and proxy settings.', '无法连接供应商，请检查网络和代理设置。'),
-    timeout: t('The provider did not respond in time. Try again when the connection is stable.', '供应商响应超时，请在网络稳定后手动重试。'),
+    network: t('Could not reach the provider. You can try the test again.', '无法连接供应商，可以手动重新测试。'),
+    timeout: t('The provider did not respond in time. You can try the test again.', '供应商响应超时，可以手动重新测试。'),
     rate_limit: t('The provider reported a rate limit. Wait before testing again.', '供应商返回限流，请稍后手动重试。'),
     model_unavailable: t('The model or endpoint is unavailable. Check model access with the provider.', '模型或请求地址不可用，请检查供应商的模型权限。'),
     endpoint_unavailable: t('The old route cannot be verified. Check your saved provider key.', '无法验证旧连接设置，请检查本机已保存的供应商密钥。'),
@@ -57,7 +58,7 @@ export function installLivePages(PO) {
     provider_service: t('The provider returned a server error. Check its service status before testing again.', '供应商返回了服务端错误，请查看服务状态后手动重试。'),
     local_processing: t('FlowBlown couldn’t complete the test locally. Retry manually or check the local log.', 'FlowBlown 未能在本地完成测试，可手动重试或查看本地日志。'),
     provider: t('The test failed without a specific cause. Check the provider’s service status and account access.', '测试失败，未返回可用的具体原因。请检查供应商服务状态和账户权限。'),
-  })[reason] ?? '';
+  })[reason] ?? (reason ? failureText(PO, reason) : '');
   const providerName = id => esc(PROVIDER_NAMES[id] ?? id);
 
   const general = (data) => {

@@ -18,7 +18,7 @@ class Candidate(TypedDict):
     model: str
     next_model: NotRequired[str]
     generation_token: NotRequired[str]
-    status: NotRequired[Literal['waiting', 'streaming', 'ready', 'failed', 'timeout']]
+    status: NotRequired[Literal['queued', 'waiting', 'streaming', 'ready', 'failed', 'timeout', 'cancelled']]
     version: NotRequired[int]
     versions: NotRequired[int]
     guard: NotRequired[Literal['checking', 'ok', 'warn']]
@@ -27,7 +27,7 @@ class Candidate(TypedDict):
     failure: NotRequired[CandidateFailure]
 
 
-type FailureReason = Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'provider', 'request_parameters', 'provider_service', 'local_processing', 'continuation_perspective', 'input_budget', 'output_budget', 'preferences_changed', 'cancelled', 'truncated']
+type FailureReason = Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'connection_failed', 'connection_interrupted', 'transport_error', 'timeout', 'rate_limit', 'quota_exhausted', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'provider', 'request_parameters', 'provider_service', 'local_processing', 'continuation_perspective', 'input_budget', 'output_budget', 'preferences_changed', 'cancelled', 'truncated']
 
 
 class CandidateFailure(TypedDict):
@@ -51,7 +51,7 @@ class Provider(TypedDict):
     status: Literal['stored', 'legacy', 'missing', 'unavailable', 'connection_pending', 'connected', 'generation_verified', 'connection_unsupported', 'connection_failed']
     key_stored: bool
     trial: NotRequired[Literal['pending', 'connected', 'connection_unsupported', 'connection_failed']]
-    reason: NotRequired[Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'request_parameters', 'provider_service', 'local_processing', 'provider']]
+    reason: NotRequired[FailureReason]
     tested_model: NotRequired[str]
     offline: NotRequired[bool]
     key_action: NotRequired[Literal['saved', 'deleted', 'invalid', 'save_failed', 'delete_failed', 'saved_untracked', 'deleted_untracked']]
@@ -119,7 +119,7 @@ class Gate(TypedDict):
 
 
 class Result(TypedDict):
-    state: Literal['ready', 'generating', 'partial', 'copyfail', 'timeout', 'auth', 'ratelimit', 'offline', 'provider']
+    state: Literal['ready', 'generating', 'partial', 'cancelled', 'copyfail', 'timeout', 'auth', 'ratelimit', 'offline', 'provider']
     original: str
     candidates: list[Candidate]
     available_models: NotRequired[IterationModels]
@@ -846,7 +846,7 @@ class ViewPatch(TypedDict):
     width: NotRequired[int]
     busy: NotRequired[bool]
     read_failed: NotRequired[bool]
-    state: NotRequired[Literal['ready', 'generating', 'partial', 'copyfail', 'timeout', 'auth', 'ratelimit', 'offline', 'provider'] | Literal['prefs', 'examples', 'empty', 'auth', 'pending', 'failed', 'revoked']]
+    state: NotRequired[Literal['ready', 'generating', 'partial', 'cancelled', 'copyfail', 'timeout', 'auth', 'ratelimit', 'offline', 'provider'] | Literal['prefs', 'examples', 'empty', 'auth', 'pending', 'failed', 'revoked']]
     original: NotRequired[str]
     candidates: NotRequired[list[Candidate]]
     target: NotRequired[Literal['none'] | EditorTarget]
