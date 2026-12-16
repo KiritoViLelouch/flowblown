@@ -113,6 +113,23 @@ class TransportTests(TestCase):
         self.assertNotIn(PRIVATE, str(caught.exception))
         return caught.exception
 
+    def test_local_rewrite_runtime_error_stays_local_without_retry_or_leak(self):
+        from model_client import provider_failure_reason
+        logs = []
+        wire = Wire(RuntimeError(PRIVATE))
+        client = Client(lambda _: PRIVATE, open_request=wire, diagnostics=logs.append)
+        with self.assertRaises(ModelError) as caught:
+            client.generate(LUNA, "quick", PRIVATE, PRIVATE)
+        failure = caught.exception
+        self.assertEqual(failure.code, "rewrite_error")
+        self.assertEqual(provider_failure_reason(failure), "local_processing")
+        self.assertEqual(len(wire.requests), 1)
+        self.assertNotIn(PRIVATE, str(failure))
+        log, = logs
+        self.assertNotIn(PRIVATE, log)
+        self.assertIn("type=RuntimeError", log)
+        self.assertIn("code=rewrite_error", log)
+
     def test_dns_tls_and_stream_disconnect_have_distinct_causes(self):
         for exception, expected in ((URLError(socket.gaierror(socket.EAI_NONAME, PRIVATE)), "connection_failed"),
                                     (URLError(ssl.SSLCertVerificationError(1, PRIVATE)), "connection_failed"),

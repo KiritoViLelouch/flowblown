@@ -656,6 +656,8 @@ def _transport_error(exc, stage):
         if exc.errno in (errno.ENETUNREACH, errno.EHOSTUNREACH, errno.ENETDOWN, errno.EADDRNOTAVAIL):
             return ModelError("connection_failed"), exc, stage
         return ModelError("transport_error"), exc, stage
+    if type(exc) is RuntimeError:
+        return ModelError("rewrite_error"), exc, stage
     if isinstance(exc, (ValueError, KeyError, TypeError, AttributeError, IndexError, RecursionError, HTTPException)):
         return ModelError("invalid_response"), exc, stage
     return ModelError("unknown_model_error"), exc, stage
