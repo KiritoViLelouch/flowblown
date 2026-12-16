@@ -82,7 +82,7 @@ export function batchRegenerate(kit, button, model, compact = false) {
     button.disabled = true;
     return;
   }
-  const full = kit.t('Regenerate all with each version’s model', '全部按各版本原模型重生成');
+  const full = kit.t('Regenerate all with each version’s model', '按各条版本模型重写全部');
   button.dataset.args = JSON.stringify({ batch_token: model.batch_token });
   button.classList.add('fb-batch-regenerate');
   if (compact) {
@@ -91,7 +91,7 @@ export function batchRegenerate(kit, button, model, compact = false) {
   }
   button.title = full;
   button.setAttribute('aria-label', full);
-  button.replaceChildren(fragment(`${kit.I('refresh', 's14')}<span>${compact ? kit.t('All · version models', '全部 · 版本模型') : full}</span>`));
+  button.replaceChildren(fragment(`${kit.I('refresh', 's14')}<span>${compact ? kit.t('Regenerate all with original models', '按原模型重写全部') : full}</span>`));
 }
 
 export function toggleModelMenu(result, index = '') {
@@ -109,19 +109,22 @@ function addModelControls(kit, result, card, index, choices, container) {
   const generated = card.status === 'ready';
   const updating = card.iteration === 'updating';
   const effective = card.next_model ?? card.model;
-  const current = generated && card.next_model
+  const sameModel = generated && card.next_model === card.model;
+  const current = generated && card.next_model && !sameModel
     ? `<span class="t-caption mono">${t('This version', '本版')} · ${escape(name(card.model))}</span>` : '';
-  const label = generated && !card.next_model ? t('This version', '本版') : t('Next', '下次');
+  let label = t('Next', '下次');
+  if (sameModel) label = t('This version and next', '本版和下次');
+  else if (generated && !card.next_model) label = t('This version', '本版');
   const args = generationArgs(card, index);
   const disabled = updating ? ' disabled' : '';
   container.append(fragment(`<div class="fb-candidate-controls">${current}
     <button type="button" class="btn ghost sm mono fb-next-model" data-model-menu-toggle="${index}"
       aria-controls="fb-next-model-${index}" aria-expanded="false"
-      title="${t('Choose the model for the next generation', '选择下次生成使用的模型')}"${disabled}>
+      title="${t('Choose a model for single generations in this window', '选择本窗口单条生成用的模型')}"${disabled}>
       <span>${label} · ${escape(name(effective))}</span>${I('chevron-down', 's14')}</button>
     <button type="button" class="btn ghost sm" data-act="regenerate_candidate"
       data-args="${escape(JSON.stringify(args))}"${disabled}>
-      ${I('refresh', 's14')}${t('Regenerate this', '重生成此条')}</button></div>`));
+      ${I('refresh', 's14')}${t('Regenerate this', '重写此条')}</button></div>`));
   if (updating) return;
 
   const option = (model, title) => {
@@ -130,13 +133,13 @@ function addModelControls(kit, result, card, index, choices, container) {
       aria-pressed="${selected}" data-args="${escape(JSON.stringify({ ...args, model }))}">
       <span>${escape(title)}</span>${selected ? I('check', 's14') : ''}</button>`;
   };
-  const title = t(`Next model · Candidate ${index + 1}`, `下次使用的模型 · 候选 ${index + 1}`);
+  const title = t('Model for single generations in this window', '本窗口 · 下次单条生成');
   const menu = fragment(`<section class="fb-next-model-menu" id="fb-next-model-${index}" data-next-model-menu="${index}"
     data-generation-token="${card.generation_token}" aria-labelledby="fb-next-model-title-${index}" hidden>
     <div class="fb-next-model-head"><b id="fb-next-model-title-${index}">${title}</b>
       <button type="button" class="icon-btn" data-model-menu-close aria-label="${t('Close model choices', '关闭模型列表')}">${I('close', 's14')}</button></div>
     <div class="fb-next-model-list">
-      ${option(null, t(`Follow the version · ${name(card.model)}`, `跟随版本 · ${name(card.model)}`))}
+      ${option(null, t('Follow each version’s model', '跟随各条的版本模型'))}
       ${choices.map(choice => option(choice.id, choice.title)).join('')}</div></section>`);
   const anchor = result.querySelector('.original') ?? result.querySelector('.result-head');
   anchor?.after(menu);
@@ -199,7 +202,7 @@ export function bindResult(kit, root, model) {
   root.querySelectorAll('.actbar [title]').forEach(button => { button.title = button.textContent.trim(); });
   if (ready && !filtered) {
     const button = fragment(`<button class="btn ghost sm po-model" data-act="review" data-args='{"mode":"refine"}'
-      title="${t('Change model or detail for the next revision', '调整下次生成的模型与详略')}">${kit.I('models')}${t('Refine', '调整')}</button>`);
+      title="${t('Give feedback or change the model and detail for single generations', '反馈要求，或调整单条生成的模型和详略')}">${kit.I('models')}${t('Refine', '调整')}</button>`);
     root.querySelector('.result-head .grow')?.after(button);
   }
   root.querySelectorAll('[data-cand] .body .meta .chip').forEach(chip => {

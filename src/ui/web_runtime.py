@@ -98,6 +98,13 @@ class ProviderTest:
     unsaved_key: bool
 
 
+@dataclass(frozen=True, repr=False)
+class Confirmation:
+    deadline: float
+    accept: Callable[[], None]
+    picker: PickerState | None
+
+
 @dataclass(frozen=True)
 class WindowFocus:
     surface: str
@@ -210,7 +217,7 @@ class WebRuntime(SettingsActions):
         except (ConnectionError, OSError):
             self.disconnect()
 
-    def _show(self, surface, model, anchor=None):
+    def _show(self, surface, model, anchor=None, *, defer_focus=False):
         if surface == "memory":
             # Memory uses a separate view contract but shares the Settings
             # sidebar. Only the capability crosses over, never the draft.
@@ -245,7 +252,7 @@ class WebRuntime(SettingsActions):
             identifier = f"{surface}-{next(self.ids)}"
             self.surface_ids[surface], self.anchors[surface] = identifier, anchor
             self.models[surface] = model.copy()
-            if self._defer_window_focus and surface in {"review", "settings", "memory", "onboarding"}:
+            if defer_focus or (self._defer_window_focus and surface in {"review", "settings", "memory", "onboarding"}):
                 transition["defer_focus"] = True
             self._send("surface.show", type=surface, id=identifier, anchor=anchor, view_model=model, **transition)
 
@@ -383,7 +390,7 @@ class WebRuntime(SettingsActions):
         if continuation and continuation.phase == "opening" and now - continuation.opened_at > 2:
             self._dismiss_continuation()
             self.notice(self.core.tr("selection_unreadable"), "warn")
-        if self.pending_confirm and now >= self.pending_confirm[0]:
+        if self.pending_confirm and now >= self.pending_confirm.deadline:
             self._dismiss("confirm")
         if "notice" in self.surface_ids and now >= self.notice_until:
             self._dismiss("notice")
@@ -937,21 +944,41 @@ class WebRuntime(SettingsActions):
                         action={"intent": "copy" if copy_only else "undo",
                                 "label": self.core.tr("undo_copy_original" if copy_only else "undo")})
 
-    def _ask(self, message, label, accepted, *, danger=False):
+    def _ask(self, message, label, accepted, *, danger=False, picker=None, source_window=0):
         # Never wait in an input or UI callback. Close, timeout and disconnect discard the action.
-        if self.pending_confirm or self.closed or not self.ready:
+        if self.pending_confirm or self.closed or not self.ready or (picker is not None and self.picker is not picker):
             return
-        self.pending_confirm = (self.clock() + 120, accepted)
-        self._show("confirm", {"message": message, "label": label, "danger": danger})
+        confirmation = Confirmation(self.clock() + 120, accepted, picker)
+        self.pending_confirm = confirmation
+        if picker is not None:
+            # Passive results are topmost. Keep their state while allowing the confirmation to receive clicks.
+            self._hide("result", "obstructed")
+        self._show("confirm", {"message": message, "label": label, "danger": danger}, defer_focus=picker is not None)
+        if picker is not None and type(source_window) is int and source_window > 0:
+            self._request_window_focus("confirm", source_window, self.clock() + WINDOW_FOCUS_TIMEOUT,
+                                       still_current=lambda: self.pending_confirm is confirmation and self.picker is picker)
 
-    def _ask_provider(self, provider, settings, accepted):
+    def _finish_confirmation(self, *, accept=False):
+        confirmation, self.pending_confirm = self.pending_confirm, None
+        self._hide("confirm")
+        if confirmation is None:
+            return
+        try:
+            if accept and self.clock() < confirmation.deadline:
+                confirmation.accept()
+        finally:
+            if (confirmation.picker is not None and self.picker is confirmation.picker
+                    and not {"result", "review"}.intersection(self.surface_ids)):
+                self._render_picker()
+
+    def _ask_provider(self, provider, settings, accepted, *, picker, source_window=0):
         tr = self.core.tr
         parts = [tr("provider_confirm", provider=PROVIDER_NAMES.get(provider, provider))]
         for key, label in (("profile", "provider_profile_data"), ("style", "provider_style_data"),
                            ("aoi", "aoi_provider_data")):
             if getattr(settings, key, None):
                 parts.append(tr(label))
-        self._ask("\n\n".join(parts), tr("generate"), accepted)
+        self._ask("\n\n".join(parts), tr("generate"), accepted, picker=picker, source_window=source_window)
 
     def _prediction_action(self, name):
         text = self.models.get("prediction", {}).get("text")
@@ -1234,6 +1261,8 @@ class WebRuntime(SettingsActions):
         picker = self.picker
         if picker is None or self.settings_return is picker:
             return
+        if picker.mode == "compact" and self.pending_confirm and self.pending_confirm.picker is picker:
+            return
         entries = self._current_candidates(picker)
         ready = [index for index, card in enumerate(entries) if card["status"] == "ready"]
         visible = [index for index in ready if self._visible(picker, entries[index])]
@@ -1313,6 +1342,8 @@ class WebRuntime(SettingsActions):
         picker, self.picker = self.picker, None
         if picker is None:
             return
+        if self.pending_confirm and self.pending_confirm.picker is picker:
+            self._finish_confirmation()
         if self.settings_return is picker:
             self.settings_return = None
             self._settings_return_review = False
@@ -1498,7 +1529,8 @@ class WebRuntime(SettingsActions):
             self._dismiss_picker()
             return
         if surface == "confirm":
-            self.pending_confirm = None
+            self._finish_confirmation()
+            return
         if surface == "notice":
             self.notice_token = None
         if surface == "prediction":
@@ -2165,7 +2197,7 @@ class WebRuntime(SettingsActions):
         self._render_picker()
         self.notice(self.core.tr("web_candidate_changed"), "warn")
 
-    def _iterate(self, picker, index, card, *, feedback="", depth=None):
+    def _iterate(self, picker, index, card, *, feedback="", depth=None, source_window=0):
         session = picker.session
         if session is None:
             return
@@ -2186,7 +2218,8 @@ class WebRuntime(SettingsActions):
                     return session.begin(plan, confirm_provider=plan.target_provider if plan.requires_confirmation else None)
                 if plan.requires_confirmation:
                     self._ask_provider(plan.target_provider, plan.settings,
-                                       lambda: self._begin_iteration(picker, action, begin))
+                                       lambda: self._begin_iteration(picker, action, begin),
+                                       picker=picker, source_window=source_window)
                     return
             else:
                 provider = model.partition(":")[0]
@@ -2194,7 +2227,8 @@ class WebRuntime(SettingsActions):
                     return session.start_initial(key, model=model, depth=depth)
                 if provider != settings.model.partition(":")[0]:
                     self._ask_provider(provider, settings,
-                                       lambda: self._begin_iteration(picker, action, begin))
+                                       lambda: self._begin_iteration(picker, action, begin),
+                                       picker=picker, source_window=source_window)
                     return
         except ModelError as exc:
             if exc.code == "stale_iteration":
@@ -2289,7 +2323,8 @@ class WebRuntime(SettingsActions):
                 request = session.retry_failed(key, failed.ids.request_id, confirm_provider=confirmed)
             except ModelError as exc:
                 if exc.code == "provider_confirmation_required":
-                    self._ask_provider(provider, failed.settings, lambda: retry(provider))
+                    self._ask_provider(provider, failed.settings, lambda: retry(provider),
+                                       picker=picker, source_window=source_window)
                 else:
                     self._candidate_changed()
                 return
@@ -2406,12 +2441,12 @@ class WebRuntime(SettingsActions):
             self._regenerate(picker)
         elif name == "regenerate_candidate" and surface == "result":
             if completed or card["status"] in {"failed", "timeout"}:
-                self._iterate(picker, index, card)
+                self._iterate(picker, index, card, source_window=source_window)
         elif name == "refine" and surface == "review" and completed and index == picker.selected:
             if args.get("attempt") != card.get("failure", {}).get("attempt"):
                 self._candidate_changed()
                 return
-            self._iterate(picker, index, card, feedback=args["feedback"], depth=args.get("depth"))
+            self._iterate(picker, index, card, feedback=args["feedback"], depth=args.get("depth"), source_window=source_window)
         elif name == "commit_edit" and completed and picker.session:
             if args["text"].strip():
                 try:
@@ -2449,10 +2484,7 @@ class WebRuntime(SettingsActions):
             return
         if self.pending_confirm:
             if surface == "confirm" and name in {"dismiss", "accept"}:
-                deadline, action = self.pending_confirm
-                self._dismiss("confirm")
-                if name == "accept" and self.clock() < deadline:
-                    action()
+                self._finish_confirmation(accept=name == "accept")
             return
         if name == "dismiss":
             if surface == "settings" and self.settings_page == "draft" and "draft" in args:

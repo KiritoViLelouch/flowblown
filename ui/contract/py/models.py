@@ -1592,6 +1592,7 @@ class Params_surface_show_11(TypedDict):
 class Params_surface_show_12(TypedDict):
     id: str
     type: Literal['confirm']
+    defer_focus: NotRequired[bool]
     anchor: Anchor | None
     view_model: Confirm
 

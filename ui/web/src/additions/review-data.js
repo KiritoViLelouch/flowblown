@@ -42,8 +42,9 @@ export function liveReview(kit, model) {
   const pause = updating || editing ? ' disabled' : '';
   const choices = model.available_models ?? [];
   const versionModel = choices.find(choice => choice.id === card.model)?.title ?? card.model;
+  const sharedVersion = mode === 'refine' && !editing && card.next_model === card.model;
   const bar = `<div class="main-bar"><span class="t-subtitle">${title}</span>
-    <span class="t-caption mono">${t('This version', '本版')} · ${escape(versionModel)}</span><span class="grow"></span>
+    ${sharedVersion ? '' : `<span class="t-caption mono">${t('This version', '本版')} · ${escape(versionModel)}</span>`}<span class="grow"></span>
     <button class="icon-btn" data-act="version" data-args='{"index":${index},"change":-1}' aria-label="${t('Earlier version','上一版本')}"${card.version > 1 ? pause : ' disabled'}>‹</button>
     <span class="t-caption">${version}</span>
     <button class="icon-btn" data-act="version" data-args='{"index":${index},"change":1}' aria-label="${t('Later version','下一版本')}"${card.version < card.versions ? pause : ' disabled'}>›</button></div>`;
@@ -57,10 +58,12 @@ export function liveReview(kit, model) {
   const options = choices.map(entry =>
     `<option value="${escape(entry.id)}" ${entry.id === card.next_model ? 'selected' : ''}>${escape(entry.title)}</option>`).join('');
   const nextArgs = escape(JSON.stringify(generationArgs(card, index)));
+  const modelLabel = sharedVersion ? t('This version and single generations in this window', '本版及本窗口单条生成用的模型')
+    : t('Model for single generations in this window', '本窗口单条生成用的模型');
   const inputs = !options ? '' : `<div class="po-bar po-options">
-    <label>${t('Next model', '下次使用的模型')}<select name="model" class="field" data-next-model-choice
+    <label>${modelLabel}<select name="model" class="field" data-next-model-choice
       data-args="${nextArgs}"${pause}>
-      <option value=""${card.next_model ? '' : ' selected'}>${t('Follow the version', '跟随版本')} · ${escape(versionModel)}</option>
+      <option value=""${card.next_model ? '' : ' selected'}>${t('Follow each version’s model', '跟随各条的版本模型')}</option>
       ${options}</select></label>
     <label>${t('Detail', '详略')}<select name="depth" class="field"${pause}>
     <option value="quick">${kit.vT('Concise')}</option>

@@ -302,6 +302,7 @@ internal sealed class ShellHost
         string? action = intent.GetProperty("name").GetString();
         string id = intent.GetProperty("surface_id").GetString()!;
         bool opensReview = (action is "review" or "edit") && Manager.IsPassiveResult(id);
+        bool mayConfirmModel = action is "regenerate_candidate" or "refine" or "retry";
         bool opensProviders = action == "providers" ||
             (action == "continuation_action" && intent.TryGetProperty("args", out var args) &&
              args.ValueKind == JsonValueKind.Object && args.TryGetProperty("action", out var continuation) &&
@@ -309,7 +310,7 @@ internal sealed class ShellHost
         (long window, string? activation) = opensProviders || action == "dismiss"
             ? Manager.CaptureWindowHandoff(id, action == "dismiss")
             : default;
-        if (activation is not null || opensProviders || opensReview || action == "settings")
+        if (activation is not null || opensProviders || opensReview || mayConfirmModel || action == "settings")
         {
             var envelope = JsonNode.Parse(message.GetRawText())!.AsObject();
             envelope["source_window"] = Math.Max(0, activation is null ? Native.GetForegroundWindow().ToInt64() : window);

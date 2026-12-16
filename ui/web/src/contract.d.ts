@@ -1789,6 +1789,7 @@ export interface Params_surface_show_11 {
 export interface Params_surface_show_12 {
   id: string;
   type: "confirm";
+  defer_focus?: boolean;
   anchor: Anchor | null;
   view_model: Confirm;
 }

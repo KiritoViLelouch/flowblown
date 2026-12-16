@@ -21,10 +21,11 @@ class ResultModelTests(TestCase):
         self.core = fixture.app
         self.core.aoi_post = Mock()
         self.core.run_enhancement = Mock()
+        self.now = 400.0
         self.jobs = []
         self.shell = FakeShell()
         self.runtime = WebRuntime(self.core, self.shell, submit=self.jobs.append, post=lambda callback: callback(),
-                                  clock=lambda: 400.0)
+                                  clock=lambda: self.now)
         self.shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
 
     def open_result(self, *models, failed=()):
@@ -99,12 +100,25 @@ class ResultModelTests(TestCase):
     def test_cross_provider_regenerate_asks_and_failure_retry_uses_failed_route(self):
         self.open_result(LUNA)
         self.select_model(GEMINI)
+        baseline = self.shell.model("result")
+        original_id = self.runtime.surface_ids["result"]
+        offset = len(self.shell.messages)
         self.intent("result", "regenerate_candidate", **self.args())
         self.assertIsNotNone(self.shell.model("confirm"))
+        self.assertIsNone(self.shell.model("result"))
+        hide, show = self.shell.messages[offset:]
+        self.assertEqual((hide["method"], hide["params"]["id"]), ("surface.hide", original_id))
+        self.assertEqual(show["method"], "surface.show")
+        self.assertTrue(show["params"]["defer_focus"])
         self.intent("confirm", "dismiss")
+        self.assertEqual(self.shell.model("result"), baseline)
+        self.assertNotEqual(self.runtime.surface_ids["result"], original_id)
         self.assertEqual(self.payloads(), [])
         self.intent("result", "regenerate_candidate", **self.args())
+        confirm_id = self.runtime.surface_ids["confirm"]
         self.intent("confirm", "accept")
+        self.shell.emit("intent", surface_id=confirm_id, name="accept", args={})
+        self.assertEqual(self.shell.model("result")["candidates"][0]["iteration"], "updating")
         (request,) = self.payloads()
         self.assertEqual(request.settings.model, GEMINI)
         self.session.fail(request.ids, "timeout")
@@ -116,6 +130,66 @@ class ResultModelTests(TestCase):
                     attempt=card["failure"]["attempt"])
         self.intent("confirm", "accept")
         self.assertEqual([request.settings.model for request in self.payloads()], [GEMINI, GEMINI])
+
+    def test_pending_results_stay_hidden_until_native_close_or_expiry(self):
+        self.open_result(LUNA, LUNA)
+        self.select_model(GEMINI, index=1)
+        ongoing = self.session.regenerate(self.session.candidate_ids[0])
+        self.runtime.dispatch(("session_event", ongoing.ids, "streaming"))
+        self.intent("result", "select_candidate", index=1)
+        self.intent("result", "regenerate_candidate", **self.args(1))
+        self.session.finish(ongoing.ids, "Updated candidate while waiting.")
+        self.runtime.dispatch(("session_event", ongoing.ids, "success"))
+        self.assertIsNone(self.shell.model("result"))
+        self.shell.emit("surface.closed", id=self.runtime.surface_ids["confirm"])
+        result = self.shell.model("result")
+        self.assertEqual(result["sel"], 1)
+        self.assertEqual(result["candidates"][0]["text"], "Updated candidate while waiting.")
+        self.assertEqual(result["candidates"][1]["next_model"], GEMINI)
+        self.intent("result", "regenerate_candidate", **self.args(1))
+        confirm_id = self.runtime.surface_ids["confirm"]
+        self.now += 120
+        self.shell.emit("intent", surface_id=confirm_id, name="accept", args={})
+        self.assertIsNone(self.shell.model("confirm"))
+        self.assertEqual(self.shell.model("result"), result)
+        self.assertEqual(self.payloads(), [])
+
+    def test_picker_replacement_retires_confirmation_and_its_late_accept(self):
+        self.open_result(LUNA)
+        self.select_model(GEMINI)
+        self.intent("result", "regenerate_candidate", **self.args())
+        confirm_id = self.runtime.surface_ids["confirm"]
+        self.open_result(FLASH)
+        self.assertIsNone(self.shell.model("confirm"))
+        self.shell.emit("intent", surface_id=confirm_id, name="accept", args={})
+        self.assertEqual(self.shell.model("result")["candidates"][0]["model"], FLASH)
+        self.assertEqual(self.payloads(), [])
+
+    def test_confirmation_focus_is_guarded_by_the_foreground_at_the_click(self):
+        self.open_result(LUNA)
+        self.select_model(GEMINI)
+        self.core._is_visible_shell_window = Mock(return_value=True)
+        self.core._restore_focus = Mock()
+        for current in (912, 711):
+            with self.subTest(foreground=current):
+                request = notification("intent", {
+                    "surface_id": self.runtime.surface_ids["result"], "name": "regenerate_candidate", "args": self.args(),
+                }, "from_shell")
+                self.runtime.receive({**request, "source_window": 711})
+                activate = self.shell.messages[-1]
+                self.assertEqual(activate["method"], "surface.activate")
+                self.assertEqual(activate["params"]["source_window"], 711)
+                self.core.user32.GetForegroundWindow.return_value = current
+                self.shell.emit("surface.focus_changed", id=self.runtime.surface_ids["confirm"], focused=False,
+                                window=817, activation=activate["params"]["activation"])
+                if current == 711:
+                    self.core._restore_focus.assert_called_once()
+                    self.assertEqual(self.core._restore_focus.call_args.args, (817,))
+                    self.assertEqual(self.core._restore_focus.call_args.kwargs["source"], 711)
+                else:
+                    self.core._restore_focus.assert_not_called()
+                self.intent("confirm", "dismiss")
+        self.assertEqual(self.payloads(), [])
 
     def test_batch_keeps_each_slots_route_including_failed_candidates(self):
         self.open_result(LUNA, GEMINI, failed=(1,))
