@@ -1,7 +1,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mountCandidateVoice } from '../src/additions/candidate-voice.js';
+import * as candidateVoice from '../src/additions/candidate-voice.js';
 import { draftPage } from '../src/additions/manual-draft.js';
 
 const kit = { t: (en, zh) => zh, I: () => '' };
@@ -13,7 +13,7 @@ const view = state => ({
 });
 
 function render(model, review = false) {
-  let toggle, panel;
+  let toggle, panel, togglePlacement;
   const status = { dataset: {}, prepend() {}, ownerDocument: {
     createElement: () => ({ setAttribute() {}, isConnected: false }),
   } };
@@ -28,9 +28,10 @@ function render(model, review = false) {
     }),
   };
   const mount = { after: element => { panel = element; }, append: element => { panel = element; } };
-  const anchor = { before: element => { toggle = element; }, after: element => { toggle = element; } };
-  mountCandidateVoice(kit, mount, anchor, model, review);
-  return { toggle: toggle.html, panel: panel?.html, status, transcript };
+  const locate = place => element => { toggle = element; togglePlacement = place; };
+  const anchor = { before: locate('before'), after: locate('after') };
+  candidateVoice.mountCandidateVoice(kit, mount, anchor, model, review);
+  return { toggle: toggle.html, togglePlacement, panel: panel?.html, status, transcript };
 }
 
 function button(html, command) {
@@ -77,4 +78,40 @@ test('the existing manual draft still posts its own real recording action', () =
   assert.match(page, /class="btn secondary sm fb-voice-stop" data-act="voice_input"/);
   assert.match(page, /&quot;command&quot;:&quot;stop&quot;,&quot;token&quot;:&quot;draft&quot;/);
   assert.match(page, /停止并转写/);
+});
+
+test('review shares a toolbar and groups ready transcript actions after the preview', () => {
+  const model = view('ready');
+  model.candidate_voice.transcript = 'Spoken requirement.';
+  const review = render(model, true);
+  assert.equal(review.togglePlacement, 'before');
+  assert.match(review.panel, /fb-candidate-voice-transcript[\s\S]*data-voice-command="send"[\s\S]*data-voice-command="edit"[\s\S]*data-voice-command="start"/);
+});
+
+test('advancing review voice states reveal the panel in its own column without repeat scrolling', () => {
+  const main = {
+    scrollTop: 110, clientTop: 0, clientHeight: 240,
+    getBoundingClientRect: () => ({ top: 50 }),
+  };
+  const status = { dataset: { state: 'recording' } };
+  const panel = {
+    closest: () => main,
+    querySelector: () => status,
+    getBoundingClientRect: () => ({ top: 250, bottom: 330, height: 80 }),
+  };
+  const root = { querySelector: () => panel };
+
+  candidateVoice.revealReviewVoice(root, 'opening');
+  assert.equal(main.scrollTop, 158);
+  candidateVoice.revealReviewVoice(root, 'recording');
+  assert.equal(main.scrollTop, 158);
+
+  status.dataset.state = 'ready';
+  panel.getBoundingClientRect = () => ({ top: 240, bottom: 450, height: 210 });
+  candidateVoice.revealReviewVoice(root, 'transcribing');
+  assert.equal(main.scrollTop, 326);
+
+  const entry = { closest: () => main, getBoundingClientRect: () => ({ top: -20, bottom: 75, height: 95 }) };
+  candidateVoice.revealReviewFeedback(entry);
+  assert.equal(main.scrollTop, 248);
 });

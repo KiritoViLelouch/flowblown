@@ -336,7 +336,8 @@ html:not([data-contrast="high"]) .result.po-live {
 .result.po-live .result-head:has(.fb-result-voice-toggle) { flex-wrap: wrap; }
 .result.po-live .result-head:has(.fb-result-voice-toggle) .grow { min-width: 0; }
 .fb-result-voice-toggle { flex-shrink: 0; white-space: nowrap; }
-.rwin.po-live .fb-result-voice-toggle { align-self: flex-start; }
+.rwin.po-live .fb-refine-actions .fb-result-voice-toggle { margin-inline-end: auto; }
+.rwin.po-live .fb-refine-actions [hidden] { display: none; }
 .fb-candidate-voice {
   display: grid;
   gap: 5px;

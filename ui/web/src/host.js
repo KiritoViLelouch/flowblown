@@ -4,6 +4,7 @@ import { listenForBinding } from './additions/shortcut-controls.js';
 import { mountPromptTools } from './additions/prompt-tools.js';
 import { mountEntry } from './additions/entry.js';
 import { toggleModelMenu } from './additions/result-data.js';
+import { revealReviewFeedback, revealReviewVoice } from './additions/candidate-voice.js';
 import { listenForCandidateGesture } from './additions/candidate-gesture.js';
 import { observeAppearancePreview } from './surfaces/appearance-preview.js';
 
@@ -145,7 +146,7 @@ function render(fresh = false) {
   const previousFeedback = oldId === surface?.id ? root.querySelector('#feedback') : null;
   const voiceEdit = surface?.model.candidate_voice;
   const reviewScroll = previousFeedback?.closest('.main')?.scrollTop;
-  const revealVoice = previousFeedback && voiceEdit?.open && !root.querySelector('.fb-candidate-voice');
+  const oldVoiceState = previousFeedback && root.querySelector('.fb-candidate-voice-status')?.dataset.state;
   const activeCard = surface?.model.candidates?.[surface.model.sel ?? 0];
   const revision = activeCard?.candidate_token ?? activeCard?.version;
   const fields = oldId === surface?.id ? [...root.querySelectorAll(editable)] : [];
@@ -217,7 +218,7 @@ function render(fresh = false) {
           if (!field.isConnected || field.disabled) return;
           field.focus({ preventScroll: true });
           field.setSelectionRange(field.value.length, field.value.length);
-          field.scrollIntoView({ block: 'nearest' });
+          revealReviewFeedback(field.closest('.fb-feedback-entry'));
         });
         continue;
       }
@@ -231,7 +232,7 @@ function render(fresh = false) {
     const main = root.querySelector('.rwin.po-live .main');
     if (main) main.scrollTop = reviewScroll;
   }
-  if (revealVoice) root.querySelector('.fb-candidate-voice-controls')?.scrollIntoView({ block: 'nearest' });
+  if (surface?.type === 'review' && voiceEdit?.open) revealReviewVoice(root, oldVoiceState);
   if (focusedModel) root.querySelector('[data-next-model-choice]:not([disabled])')?.focus({ preventScroll: true });
   if (openModelMenu) {
     const token = CSS.escape(openModelMenu.dataset.generationToken);
