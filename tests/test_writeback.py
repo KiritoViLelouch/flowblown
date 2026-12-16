@@ -1,0 +1,403 @@
+"""Writeback tests use strict UIA ranges, synthetic text and no system I/O."""
+from contextlib import nullcontext
+import ctypes
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock
+
+from ui_fixture import UIFixture
+from ui.contract.py.transport import FakeShell
+from ui.web_runtime import WebRuntime
+from undo_replacement import utf16
+from windows_paste import CF_UNICODETEXT, WindowsPaste
+
+
+FRAME, CHILD, OTHER = 501, 502, 503
+DRAFT = "中😀 text"
+VALUE = f"{DRAFT}\nKeep {DRAFT}\nTail 😀"
+CHOSEN = "新😀 line\nSecond"
+EXPECTED = f"{DRAFT}\nKeep {CHOSEN}\nTail 😀"
+
+
+def units(text):
+    return len(utf16(text)) // 2
+
+
+class NativeRange:
+    def __init__(self, wrapper):
+        self.wrapper = wrapper
+
+    def Compare(self, other):
+        return self.wrapper.span == other.wrapper.span
+
+    def CompareEndpoints(self, endpoint, other, other_endpoint):
+        left, right = self.wrapper.span[endpoint], other.wrapper.span[other_endpoint]
+        return (left > right) - (left < right)
+
+
+class TextRange:
+    def __init__(self, field, start, end):
+        self.field, self.span = field, (start, end)
+        self.textRange = NativeRange(self)
+
+    def CompareEndpoints(self, endpoint, other, other_endpoint):
+        raise TypeError("The native COM argument is required")
+
+    def GetEnclosingControl(self):
+        return self.field.range_owner or self.field
+
+    def GetChildren(self):
+        return []
+
+    def GetBoundingRectangles(self):
+        return [SimpleNamespace(left=10, top=10, right=90, bottom=28)]
+
+    def GetText(self, limit):
+        data = utf16(self.field.document)
+        start, end = self.span
+        return data[start*2:min(end, start+limit)*2].decode("utf-16-le")
+
+    def Clone(self):
+        return TextRange(self.field, *self.span)
+
+    def MoveEndpointByRange(self, endpoint, other, other_endpoint, *, waitTime):
+        self.field.case.assertEqual(waitTime, 0)
+        points = list(self.span)
+        points[endpoint] = other.span[other_endpoint]
+        if points[0] > points[1]:
+            points[1-endpoint] = points[endpoint]
+        self.span = tuple(points)
+        return True
+
+
+class Field:
+    ControlTypeName = "EditControl"
+    ProcessId = 32
+    IsPassword = False
+    IsEnabled = True
+    IsOffscreen = False
+    IsReadOnly = False
+    SupportedTextSelection = 1
+    range_owner = None
+    child = None
+    virtual = ""
+    ClassName = ""
+    AriaRole = "textbox"
+
+    def __init__(self, case, runtime):
+        self.case, self.runtime = case, runtime
+        self.Value = VALUE
+        start = units(f"{DRAFT}\nKeep ")
+        self.selection = (start, start+units(DRAFT))
+        self.writes = []
+
+    @property
+    def document(self):
+        return self.Value + self.virtual
+
+    @property
+    def HasKeyboardFocus(self):
+        return self.case.focused is self
+
+    def GetRuntimeId(self):
+        return (9, self.runtime)
+
+    def GetFirstChildControl(self):
+        return self.child
+
+    def GetPattern(self, key):
+        return self if key in ("value", "text") else None
+
+    @property
+    def DocumentRange(self):
+        return TextRange(self, 0, units(self.document))
+
+    def GetSelection(self):
+        return [TextRange(self, *self.selection)]
+
+    def SetValue(self, text, *, waitTime):
+        self.case.assertEqual(waitTime, 0)
+        self.writes.append(text)
+        self.Value = text
+        self.selection = (units(text), units(text))
+        self.case.target = (FRAME, CHILD)
+        return True
+
+
+class WritebackTests(TestCase):
+    def setUp(self):
+        fixture = UIFixture(config={"scenario": "writing"}, portable_live=True)
+        self.addCleanup(fixture.close)
+        self.core = fixture.app
+        self.target = (FRAME, FRAME)
+        self.a, self.b = Field(self, 1), Field(self, 2)
+        self.focused = self.a
+        self.core.UIA_OK = True
+        self.core._native_edit = Mock(return_value=False)
+        self.core._selection_target = lambda: self.target
+        self.core._readback_pause = Mock()
+        self.core._readback_now = iter((0.0, 0.0, 1.1, 1.1, 1.1)).__next__
+        self.core._ui_post = Mock()
+        self.core.tap_ctrl = Mock(side_effect=AssertionError("Unexpected global input"))
+        self.core.log = Mock()
+        self.core.user32.GetWindowThreadProcessId.side_effect = self.pid
+        self.core.user32.IsChild.side_effect = lambda frame, child: frame == FRAME and child in (CHILD, OTHER)
+        self.core.auto = SimpleNamespace(UIAutomationInitializerInThread=lambda **_: nullcontext(),
+                                         GetFocusedControl=lambda: self.focused,
+                                         PatternId=SimpleNamespace(ValuePattern="value", TextPattern="text"),
+                                         TextPatternRangeEndpoint=SimpleNamespace(Start=0, End=1))
+
+    @staticmethod
+    def pid(hwnd, destination):
+        if destination is not None:
+            destination._obj.value = 32 if hwnd in (FRAME, CHILD) else 33
+        return 10
+
+    def bound(self):
+        return self.core._bind_selection(self.target, None)
+
+    def apply(self, guard):
+        report = Mock()
+        self.core._apply_choice(DRAFT, CHOSEN, guard.target, validate_editor=guard, report_outcome=report)
+        report.assert_called_once()
+        return report.call_args.args
+
+    def test_precise_duplicate_occurrence_with_frame_to_child_readback_and_undo(self):
+        guard = self.bound()
+        result = self.apply(guard)
+        self.assertEqual(result[0], "verified")
+        self.assertEqual((self.a.Value, self.b.Value), (EXPECTED, VALUE))
+        self.assertEqual(self.a.writes, [EXPECTED])
+        self.assertEqual(self.apply(guard)[0], "copy_only")
+        self.core.undo_optimization(result[2])
+        self.assertEqual(self.a.writes, [EXPECTED, VALUE])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.core.undo_optimization(result[2])
+        self.assertEqual(len(self.a.writes), 2)
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_same_hwnd_same_text_different_controls_and_edits_never_write(self):
+        guard = self.bound()
+        self.focused = self.b
+        self.assertEqual(self.apply(guard)[0], "copy_only")
+        self.focused = self.a
+        self.a.Value += " Changed after capture."
+        self.assertEqual(self.apply(guard)[0], "copy_only")
+        self.assertEqual(self.a.writes + self.b.writes, [])
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_plain_range_must_own_selection_and_have_no_descendants(self):
+        for change in ({"range_owner": self.b}, {"child": object()}, {"IsPassword": True}, {"IsReadOnly": True}):
+            with self.subTest(change=tuple(change)):
+                saved = {key: getattr(self.a, key) for key in change}
+                try:
+                    vars(self.a).update(change)
+                    self.assertEqual(self.apply(self.bound())[0], "copy_only")
+                    self.assertEqual(self.a.writes, [])
+                    self.core.set_clipboard_text.assert_not_called()
+                finally:
+                    vars(self.a).update(saved)
+
+    def test_undo_refuses_changed_field_or_focus_after_one_verified_write(self):
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "verified")
+        self.focused = self.b
+        self.core.undo_optimization(result[2])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_refused")
+        self.focused = self.a
+        self.core.undo_optimization(result[2])
+        self.assertEqual(self.a.writes, [EXPECTED])
+        self.assertEqual(self.b.writes, [])
+
+    def test_write_never_retries_and_other_process_cannot_verify(self):
+        original = self.a.SetValue
+
+        def set_value(value, *, waitTime):
+            original(value, waitTime=waitTime)
+            self.target = (FRAME, OTHER)
+            raise RuntimeError("synthetic-private-text")
+
+        self.a.SetValue = set_value
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "unconfirmed")
+        self.assertEqual(self.a.writes, [EXPECTED])
+        self.assertNotIn("synthetic-private-text", str(self.core.log.call_args_list))
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_repeated_rounds_support_virtual_caret_and_preserve_context(self):
+        set_value = self.a.SetValue
+
+        def at_virtual_end(text, *, waitTime):
+            set_value(text, waitTime=waitTime)
+            self.a.selection = (units(text) + 1,) * 2
+
+        self.a.SetValue = at_virtual_end
+        first = self.apply(self.bound())
+        self.assertEqual(first[0], "verified")
+        self.core.undo_optimization(first[2])
+        self.assertEqual(self.a.Value, VALUE)
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.a.virtual = "\n"
+        self.a.selection = (0, units(DRAFT))
+        second = self.apply(self.bound())
+        self.assertEqual(second[0], "verified")
+        self.assertEqual(self.a.Value, f"{CHOSEN}\nKeep {DRAFT}\nTail 😀")
+        self.assertEqual(self.b.writes, [])
+
+    def test_scope_and_unconfirmed_readback_are_distinct(self):
+        guard = self.bound()
+        self.a.Value += " synthetic edit"
+        self.assertEqual(self.apply(guard)[0], "copy_only")
+        self.a.Value = VALUE
+
+        def truncates(text, *, waitTime):
+            self.a.writes.append(text)
+            self.a.Value = "unexpected"
+            self.a.selection = (10, 10)
+
+        self.a.SetValue = truncates
+        self.assertEqual(self.apply(self.bound())[0], "unconfirmed")
+        self.assertEqual(self.a.writes, [EXPECTED])
+
+    def test_failed_handoff_shows_current_candidate_and_requires_copy_click(self):
+        self.core._ui_sink = Mock()
+        shell = FakeShell()
+        jobs = []
+        runtime = WebRuntime(self.core, shell, submit=jobs.append, post=lambda fn: fn(),
+                             restore_editor=lambda _: False)
+        self.core._ui_post = runtime.dispatch
+        shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
+        session = self.core.new_enhancement_session(DRAFT)
+        pending = session.start_initial(session.candidate_ids[0])
+        session.finish(pending.ids, CHOSEN)
+        runtime._open_picker(DRAFT, None, object(), self.target, session, None, self.bound())
+        picker = runtime.picker
+        card = shell.model("result")["candidates"][0]
+        runtime._replace(picker, runtime._current_candidates(picker), 0)
+        self.assertIsNone(shell.model("result"))
+        jobs.pop(0)()
+        recovered = shell.model("result")
+        toast = shell.model("toast")
+        self.assertEqual((recovered["candidates"][0]["candidate_token"], recovered["can_replace"]),
+                         (card["candidate_token"], False))
+        self.assertEqual((toast["kind"], toast["copied"]), ("copyonly", False))
+        self.assertEqual(self.a.writes, [])
+        self.core.set_clipboard_text.assert_not_called()
+        self.core.get_clipboard_text.return_value = CHOSEN
+        shell.emit("intent", surface_id=runtime.surface_ids["toast"], name="copy", args={})
+        self.core.set_clipboard_text.assert_called_once_with(CHOSEN)
+
+
+class FakeClipboard:
+    binary = 15
+
+    def __init__(self):
+        self.sequence, self.owner, self.window = 10, 33, 77
+        self.open = False
+        self.dirty = False
+        self.buffer = {}
+        self.formats = {}
+        self.original = {CF_UNICODETEXT: b"o\x00l\x00d\x00\0\0", self.binary: b"fixture-binary\0"}
+        self.publish(self.original, self.owner)
+        self.user = SimpleNamespace(
+            CreateWindowExW=Mock(return_value=self.window), DestroyWindow=Mock(return_value=True),
+            OpenClipboard=Mock(side_effect=self.open_clipboard), CloseClipboard=Mock(side_effect=self.close),
+            EmptyClipboard=Mock(side_effect=self.empty), EnumClipboardFormats=Mock(side_effect=self.enumerate),
+            GetClipboardFormatNameW=Mock(return_value=False), GetClipboardOwner=Mock(side_effect=lambda: self.owner),
+            GetClipboardSequenceNumber=Mock(side_effect=lambda: self.sequence),
+            GetClipboardData=Mock(side_effect=lambda fmt: self.formats.get(fmt)),
+            SetClipboardData=Mock(side_effect=self.set_data),
+        )
+        self.kernel = SimpleNamespace(
+            GlobalAlloc=Mock(side_effect=lambda flags, size: self.allocate(size)),
+            GlobalFree=Mock(side_effect=lambda handle: self.buffer.pop(handle, None)),
+            GlobalLock=Mock(side_effect=lambda handle: ctypes.addressof(self.buffer[handle])),
+            GlobalUnlock=Mock(), GlobalSize=Mock(side_effect=lambda handle: ctypes.sizeof(self.buffer[handle])),
+        )
+
+    def allocate(self, size):
+        block = ctypes.create_string_buffer(size)
+        pointer = ctypes.addressof(block)
+        self.buffer[pointer] = block
+        return pointer
+
+    def publish(self, formats, owner):
+        assert not self.open
+        self.formats = {code: self.allocate(len(data)) for code, data in formats.items()}
+        for code, data in formats.items():
+            ctypes.memmove(self.formats[code], data, len(data))
+        self.owner = owner
+        self.sequence += 1
+
+    def contents(self):
+        return {code: bytes(self.buffer[handle]) for code, handle in self.formats.items()}
+
+    def open_clipboard(self, _hwnd):
+        assert not self.open
+        self.open = True
+        return True
+
+    def close(self):
+        assert self.open
+        self.open = False
+        if self.dirty:
+            self.sequence += 1  # deferred conversion at CloseClipboard
+            self.dirty = False
+        return True
+
+    def empty(self):
+        assert self.open
+        self.owner = self.window
+        self.formats = {}
+        self.sequence += 1
+        self.dirty = True
+        return True
+
+    def enumerate(self, previous):
+        keys = sorted(self.formats)
+        return next((code for code in keys if code > previous), 0)
+
+    def set_data(self, fmt, handle):
+        assert self.open
+        self.formats[fmt] = handle
+        self.sequence += 1
+        return handle
+
+
+class ClipboardOwnershipTests(TestCase):
+    def setUp(self):
+        self.clipboard = FakeClipboard()
+        self.transaction = WindowsPaste(self.clipboard.user, self.clipboard.kernel)
+
+    def test_close_sequence_is_adopted_and_uncommitted_bytes_are_restored(self):
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.assertTrue(stage.owned())
+            self.assertEqual(self.clipboard.contents(), {CF_UNICODETEXT: utf16(CHOSEN) + b"\0\0"})
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
+    def test_outside_change_before_publication_is_never_overwritten(self):
+        external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
+
+        def changed():
+            self.clipboard.publish(external, 44)
+            return True
+
+        with self.transaction.stage(CHOSEN, changed) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.clipboard.contents(), external)
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+
+    def test_outside_owner_change_after_staging_is_never_rolled_back(self):
+        external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.clipboard.publish(external, 44)
+            self.assertFalse(stage.owned())
+        self.assertEqual(self.clipboard.contents(), external)
+        self.clipboard.user.EmptyClipboard.assert_called_once()
+
+    def test_owner_and_sequence_without_matching_bytes_do_not_authorize_rollback(self):
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            handle = self.clipboard.formats[CF_UNICODETEXT]
+            ctypes.memmove(handle, b"\x41\x00", 2)
+            self.assertFalse(stage.owned())
+        self.clipboard.user.EmptyClipboard.assert_called_once()

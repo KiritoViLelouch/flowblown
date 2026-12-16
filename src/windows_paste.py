@@ -1,7 +1,7 @@
-"""Temporary clipboard staging for confirmed, UIA-only replacements on Windows.
+"""Temporary clipboard staging for the verified UIA selection paste path.
 
 Only fully rendered, restorable memory formats can be staged. An ordinary Edit
-control uses its own selection operation and never enters this path.
+control uses its own operation and never enters this path.
 """
 from contextlib import contextmanager
 import ctypes as c
@@ -25,12 +25,14 @@ def _bind(fn, result, *args):
 class WindowsPaste:
     """One owner window, one candidate write, rollback only while still the owner."""
 
-    def __init__(self, user, kernel):
+    def __init__(self, user, kernel, *, log=lambda _line: None):
         self.user, self.kernel = user, kernel
+        self.log = log
         self.window = None
         self.pending = None
         self.originals = {}
         self.sequence = None
+        self.data = None
         self.committed = False
         _bind(user.CreateWindowExW, w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
               c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, c.c_void_p)
@@ -104,9 +106,32 @@ class WindowsPaste:
         if self.originals:
             raise RuntimeError("Incomplete clipboard restoration")
 
+    def _same_owner(self):
+        return bool(self.sequence and self.user.GetClipboardOwner() == self.window
+                    and self.user.GetClipboardSequenceNumber() == self.sequence)
+
+    def _owned_open(self):
+        if not self._same_owner():
+            return False
+        handle = self.user.GetClipboardData(CF_UNICODETEXT)
+        if not handle or self.kernel.GlobalSize(handle) < len(self.data):
+            return False
+        address = self.kernel.GlobalLock(handle)
+        if not address:
+            return False
+        try:
+            return c.string_at(address, len(self.data)) == self.data and self._same_owner()
+        finally:
+            self.kernel.GlobalUnlock(handle)
+
     def owned(self):
-        return (self.sequence and self.user.GetClipboardOwner() == self.window
-                and self.user.GetClipboardSequenceNumber() == self.sequence)
+        if not self._same_owner() or not self.user.OpenClipboard(self.window):
+            return False
+        try:
+            owned = self._owned_open()
+        finally:
+            self.user.CloseClipboard()
+        return owned and self._same_owner()
 
     def commit(self):
         self.committed = True
@@ -119,10 +144,11 @@ class WindowsPaste:
         self.window = self.user.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, -3, None, None, None)
         if not self.window:
             return False
-        data = text.encode("utf-16-le") + b"\0\0"
-        self.pending = self._allocate(data, len(data))
+        self.data = text.encode("utf-16-le") + b"\0\0"
+        self.pending = self._allocate(self.data, len(self.data))
         with self._open():
             if before != self.user.GetClipboardSequenceNumber() or not self._snapshot():
+                self.log("writeback stage=clipboard_snapshot code=unavailable")
                 return False
         # Never call an external UIA provider while holding the clipboard lock.
         if not check():
@@ -132,18 +158,22 @@ class WindowsPaste:
             return False
         try:
             if before != self.user.GetClipboardSequenceNumber() or not self.user.EmptyClipboard():
+                self.log("writeback stage=clipboard_publish code=conflict")
                 return False
             if not self.user.SetClipboardData(CF_UNICODETEXT, self.pending):
                 self._restore_open()
                 raise RuntimeError("Cannot stage clipboard")
             self.pending = None
-            self.sequence = self.user.GetClipboardSequenceNumber()
-            if not self.sequence:
-                self._restore_open()
-                return False
-            return True
         finally:
             self.user.CloseClipboard()
+        # Closing can synthesize other text formats and advance the sequence.
+        # Adopt the published generation only if its HWND and actual staged
+        # Unicode bytes are still ours. Do not restore over an external writer.
+        self.sequence = self.user.GetClipboardSequenceNumber()
+        if not self.owned():
+            self.log("writeback stage=clipboard_verify code=ownership_lost")
+            return False
+        return True
 
     @contextmanager
     def stage(self, text, check):
@@ -151,9 +181,9 @@ class WindowsPaste:
             yield self if self._stage(text, check) else None
         finally:
             try:
-                if not self.committed and self.owned():
+                if not self.committed and self._same_owner():
                     with self._open():
-                        if self.owned():
+                        if self._owned_open():
                             self._restore_open()
             finally:
                 for handle in self.originals.values():

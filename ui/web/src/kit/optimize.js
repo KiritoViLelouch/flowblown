@@ -83,9 +83,7 @@ export default function install(PO) {
     <div class="target" style="border-top:0">${I('info')}<span>${t('Results can be copied. Replace needs a fresh selection.', '结果可复制；替换需要重新选中文本。')}</span></div>
     <div class="result-foot"><button class="btn ghost sm" data-act="retry-copy">${I('refresh')}${t('Read selection again', '重新读取选区')}</button><span class="grow"></span><button class="btn secondary sm" data-act="gate-cancel">${t('Cancel', '取消')}</button><button class="btn primary sm" data-act="gate-send">${I('sparkle-solo')}${t('Optimize this text', '优化此文本')}</button></div></div>`;
 
-  /* P1 · Replace outcome toasts. Readback decides: verified (log `applied`) · not replaced (editor unchanged after the
-     bounded readback window) · unconfirmed (readback unavailable or inconclusive, log `paste_unconfirmed`).
-     "Result copied" only when the clipboard check confirms it (copied=false → Reopen to copy). */
+  /* Replace outcomes are based on editor readback. Copy is confirmed separately. */
   PO.outcome = (kind, app = 'Chrome', marks = true, copied = true) => {
     // review 3: when the clipboard check fails, the toast offers Copy directly instead of "Reopen to copy".
     const reopen = `<button class="btn ${copied ? 'secondary' : 'ghost'} sm" data-act="reopen">${I('history')}${t('Reopen', '重新打开')}</button>`;
@@ -94,10 +92,10 @@ export default function install(PO) {
     const tail = copied ? t(`Result copied; paste with ${nb('Ctrl+V')}.`, `结果已复制，可按 ${nb('Ctrl+V')} 粘贴。`) : t('The result wasn’t copied.', '结果未复制。');
     const T = {
       verified: ['success', 'check', t(`Replaced in ${app} · verified`, `已在 ${app} 中替换 · 已验证`), `<button class="btn ghost sm" data-act="undo">${I('undo')}${t('Undo', '撤销')}</button><span class="t-caption" data-undo-t>30 s</span>`],
-      notreplaced: ['warning', 'warning', t(`Not replaced — the paste didn’t reach ${app}. ${tail}`, `未替换 — 粘贴未到达 ${app}。${tail}`), acts],
-      unconfirmed: ['cyan', 'info', t(`Paste sent; result unconfirmed. Check the text in ${app}.`, `已发送粘贴；结果未确认。请在 ${app} 中检查文本。`), reopen],
+      notreplaced: ['warning', 'warning', t(`The selection in ${app} stayed unchanged. ${tail}`, `${app} 中的选区未变。${tail}`), acts],
+      unconfirmed: ['cyan', 'info', t(`Couldn’t verify the replacement. Check the text in ${app}.`, `无法确认替换结果，请在 ${app} 中检查文本。`), reopen],
       copyonly: ['warning', 'warning', t(`Not replaced — couldn’t confirm the selection in ${app}. ${tail}`, `未替换 — 无法确认 ${app} 中的选区。${tail}`), acts],
-      failed: ['danger', 'warning', t(`Couldn’t paste the result. ${tail}`, `无法粘贴结果。${tail}`), acts],
+      failed: ['danger', 'warning', t(`Couldn’t write to the editor. ${tail}`, `无法写入编辑器。${tail}`), acts],
     }[kind];
     return `<div class="float toast glass-fx ${kind === 'verified' ? 'inline' : ''} ${marks && kind !== 'verified' ? 'prop' : ''}">${marks && kind !== 'verified' ? PO.propTag() : ''}<span class="t-ico" style="color:var(--${T[0]})">${I(T[1])}</span><span class="msg">${T[2]}</span><span class="acts">${T[3]}</span></div>`;
   };

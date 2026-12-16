@@ -255,12 +255,13 @@ def run_case(app, first, other, name):
     if name.endswith("_during_prepare"):
         assert prepared
     after = (content(first), content(other))
-    kept = runtime.kept and runtime.kept[1]
+    kept = runtime.picker or (runtime.kept and runtime.kept[1])
     retained = bool(kept and kept.target is None
                     and runtime._current_candidates(kept)[kept.selected]["text"] == CHOSEN)
+    visible_copy = ("result" in runtime.surface_ids and runtime.models["result"]["can_replace"] is False)
     toast = runtime.models.get("toast") or {}
     result = {"outcomes": outcomes, "kind": toast.get("kind"), "copied": toast.get("copied"),
-              "candidate_retained": retained, "first_unchanged": after[0] == draft,
+              "candidate_retained": retained, "copy_result_visible": visible_copy, "first_unchanged": after[0] == draft,
               "second_unchanged": after[1] == OTHER, "clipboard_unchanged": board == initial,
               "writes_before_copy": list(writes), "simulated_chords": list(commands)}
     if name == "normal":
@@ -280,7 +281,7 @@ def run_case(app, first, other, name):
         if name == "frame_only":
             result["focus_unchanged"] = u.GetFocus() == first[0]
         result["manual_copy"] = explicit
-        result["pass"] = (retained and explicit and after == (draft, OTHER)
+        result["pass"] = (retained and visible_copy and explicit and after == (draft, OTHER)
                           and result.get("focus_unchanged", True)
                           and result["clipboard_unchanged"] and result["writes_before_copy"] == []
                           and not commands and outcomes == ["copy_only"]

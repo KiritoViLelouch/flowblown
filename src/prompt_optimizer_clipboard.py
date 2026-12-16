@@ -38,6 +38,7 @@ from ui_tokens import CAPSULE_SIZE, SPACE, palette
 from ui_strings import ANGLE_KEYS, DETAIL_KEYS, resolve_language, translate
 from undo_replacement import Replacement, UndoState
 from windows_edit import EditCapacityExceeded
+from windows_uia_edit import UIA_RANGE, UIA_VALUE, UIAEdit
 
 
 def _load_tk():
@@ -1357,7 +1358,7 @@ def _choose_index(index: int) -> None:
         return _picker_state.get("applying") is token and (gate is None or gate())
 
     def apply():
-        sent = _apply_choice(draft, text, target, validate_editor=current)
+        sent = _apply_choice(draft, text, target, validate_editor=current, selection_guard=gate)
         _ui_post(("picker_applied", token, sent))
 
     threading.Thread(target=apply, daemon=True).start()
@@ -3897,6 +3898,14 @@ def _replacement_editor():
     return _undo_editor
 
 
+def _uia_replacement_editor():
+    return UIAEdit(auto, user32, _selection_target) if UIA_OK else None
+
+
+def _replacement_reader(plan):
+    return _uia_replacement_editor() if plan.identity[0] in (UIA_VALUE, UIA_RANGE) else _replacement_editor()
+
+
 def continuation_selection(target, *, editor=None):
     """Read a verified writable selection without simulated input or clipboard fallback."""
     if target is None or _selection_target() != target:
@@ -3934,10 +3943,10 @@ def select_current_field(target, editor, caret, *, is_live):
 
 def _prepare_undo(target, draft, chosen):
     try:
-        editor = _replacement_editor() if _ui_sink is not None or _native_edit(target) else None
+        editor = _replacement_editor() if _native_edit(target) else None
         return Replacement.prepare(editor.read(target), draft, chosen) if editor else None
-    except Exception as exc:
-        log(f"undo preparation: {type(exc).__name__}")
+    except Exception:
+        log("writeback stage=prepare code=local_error")
         return None
 
 
@@ -3960,20 +3969,26 @@ def _confirm_undo(target, plan):
     if plan is None:
         return "inconclusive", None
     try:
-        editor = _replacement_editor()
+        editor = _replacement_reader(plan)
+        scoped_uia = plan.identity[0] in (UIA_VALUE, UIA_RANGE)
         deadline = _readback_now() + PASTE_READBACK_SECONDS
         while True:
             _readback_pause(max(0.0, min(PASTE_READBACK_POLL, deadline - _readback_now())))
-            state = editor.read(target)
-            token = undo_state.confirm(target, plan, state)
+            actual, state = (editor.read_after(target, plan.identity) if scoped_uia else
+                             (target, editor.read(target, identity=plan.identity)))
+            if state is None or _selection_target() != actual:
+                return "inconclusive", None
+            if plan.identity[0] == UIA_RANGE and plan.matches_after(state):
+                # Text readback proves the replacement, but a plain-text
+                # operation cannot undo it while preserving any inline markup.
+                return "verified", None
+            token = undo_state.confirm(actual, plan, state)
             if token:
                 return "verified", token
-            if state is None or _selection_target() != target:
-                return "inconclusive", None
             if _readback_now() >= deadline:
                 return ("unchanged" if plan.matches_before(state) else "inconclusive"), None
-    except Exception as exc:
-        log(f"undo readback: {type(exc).__name__}")
+    except Exception:
+        log("writeback stage=readback code=local_error")
     return "inconclusive", None
 
 
@@ -3981,10 +3996,9 @@ def undo_optimization(token):
     global _aoi_undo
     with _selection_lock:
         try:
-            editor = _replacement_editor()
-            result = undo_state.undo(token, editor) if editor else "undo_refused"
-        except Exception as exc:
-            log(f"undo validation: {type(exc).__name__}")
+            result = undo_state.undo(token, _replacement_reader)
+        except Exception:
+            log("writeback stage=undo code=local_error")
             result = "undo_refused"
         evidence = _aoi_undo if _aoi_undo and _aoi_undo[0] == token else None
         if evidence:
@@ -4032,7 +4046,7 @@ def _clipboard_holds(text) -> bool:
 
 
 def _report_outcome(kind, app, token=None, copied=False, *, choice=None) -> None:
-    """Post exactly one Replace outcome. Only a readback token makes a replacement verified."""
+    """Post a Replace outcome. Offer Undo only with its independent readback token."""
     if _ui_sink is not None:
         event = ("replace_outcome", kind, app, token, copied)
         _ui_post(event if choice is None else (*event, choice))
@@ -4057,58 +4071,72 @@ def _native_edit(target):
 
 
 class _SelectionGuard:
-    """Bind a choice to one occurrence. Re-selecting keeps only the original editor gate."""
+    """Bind a choice to one occurrence without retaining the surrounding text."""
 
-    def __init__(self, target, gate):
+    def __init__(self, target, gate, state):
         self.target = target
         self.gate = gate.gate if isinstance(gate, _SelectionGuard) else gate
-        self.native = _native_edit(target)
-        self.original = self.stamp()
-
-    def stamp(self):
-        try:
-            if _selection_target() != self.target:
-                return None
-            if not self.native:
-                return _uia_selected_text(self.target, stamp_only=True)
-            state = _replacement_editor().read(self.target)
-            return state.stamp() if state and state.selection[0] < state.selection[1] else None
-        except Exception:
-            return None
+        self.original = state.stamp() if state and state.selection[0] < state.selection[1] else None
 
     def __call__(self):
-        return (self.original is not None and (self.gate is None or self.gate())
-                and self.stamp() == self.original)
+        if self.original is None or (self.gate is not None and not self.gate()):
+            return False
+        state = _writeback_state(self.target, identity=self.original[0])
+        return state is not None and state.stamp() == self.original
 
 
-def _bind_selection(target, gate):
-    return _SelectionGuard(target, gate) if target else gate
+def _writeback_state(target, *, identity=None):
+    if not target or _selection_target() != target:
+        return None
+    try:
+        editor = _replacement_editor() if _native_edit(target) else _uia_replacement_editor()
+        return editor.read(target, identity=identity) if editor else None
+    except Exception:
+        log("writeback stage=bind code=local_error")
+        return None
+
+
+def _bind_selection(target, gate, *, draft=None):
+    if not target or (isinstance(gate, _SelectionGuard) and gate.target == target):
+        return gate
+    state = _writeback_state(target)
+    if draft is not None and state and state.selected_text() != draft:
+        state = None
+    return _SelectionGuard(target, gate, state)
+
+
+def _capture_selection(target, *, retry=False, validate_editor=None):
+    state = _writeback_state(target)
+    if state is not None:
+        return state.selected_text(), _SelectionGuard(target, validate_editor, state)
+    text = _read_selection(target, retry=retry, validate_editor=validate_editor)
+    # A generic capture can still generate a candidate. It cannot establish a
+    # writeback binding retrospectively after focus or selection may have moved.
+    return text, _SelectionGuard(target, validate_editor, None) if target else validate_editor
 
 
 def _paste_transaction(text, check):
     from windows_paste import WindowsPaste
-    return WindowsPaste(user32, kernel32).stage(text, check)
-
-
-def _replace_selection(target):
-    """Never synthesize Ctrl+C while confirming a replacement."""
-    return _uia_selected_text(target, single=True)
+    return WindowsPaste(user32, kernel32, log=log).stage(text, check)
 
 
 def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_editor=None,
-                  report_outcome=None, continuation=False) -> bool:
+                  report_outcome=None, continuation=False, selection_guard=None) -> bool:
     """Replace at most once. Failure to confirm never authorizes a copy."""
     global _aoi_undo
     app = _target_app(target)
     outcome = "error"
     report = report_outcome or _report_outcome
+    stage, backend = "validate", "unresolved"
+    bound = selection_guard or validate_editor
+    stamp = bound.original if isinstance(bound, _SelectionGuard) and target == bound.target else None
 
     def current():
         return (target is not None and _selection_target() == target
                 and (validate_editor is None or validate_editor()) and _selection_target() == target)
 
     def refuse(kind="copy_only"):
-        log(kind)
+        log(f"writeback stage={stage} editor={backend} code={kind}")
         report(kind, app, copied=False)
         return False
 
@@ -4117,44 +4145,53 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
             if not target or not draft or not chosen or "\0" in chosen or not current():
                 return refuse()
             native = _native_edit(target)
+            backend = "win32" if native else "uia"
             if continuation and not native:
                 return refuse()
-            if not native and _replace_selection(target) != draft:
-                return refuse()
-            plan = _prepare_undo(target, draft, chosen)
-            if not current():
-                return refuse()
             if native:
-                # Use the same narrow, target-bound EDIT operation as guarded Undo.
-                guard = {"is_live": current} if continuation else {}
-                if not plan:
-                    return refuse()
+                plan = _prepare_undo(target, draft, chosen)
+            else:
+                state = _writeback_state(target, identity=stamp[0]) if stamp else None
+                plan = Replacement.prepare(state, draft, chosen,
+                                           caret_at_field_end=bool(state and state.identity[0] == UIA_VALUE))
+            if (plan is None or (stamp and stamp != (plan.identity, plan.original_selection, plan.original_hash))
+                    or not current()):
+                return refuse()
+            stage = "write"
+            if native:
                 try:
-                    if not _replacement_editor().apply(target, plan, **guard):
+                    if not _replacement_editor().apply(target, plan, is_live=current):
                         return refuse()
                 except EditCapacityExceeded:
-                    return refuse("append_blocked" if report_outcome is not None else "copy_only")
-            else:
-                # A focused UIA range is required even if Ctrl+C worked during capture.
-                def selected():
-                    return (_selection_target() == target and _replace_selection(target) == draft
-                            and _selection_target() == target)
-
-                if not selected():
+                    return refuse("append_blocked" if continuation and report_outcome is not None else "copy_only")
+            elif plan.identity[0] == UIA_VALUE:
+                sent = _uia_replacement_editor().apply(target, plan, is_live=current)
+                if not sent:
                     return refuse()
+                if sent == "uncertain":
+                    log("writeback stage=write editor=uia code=provider_uncertain")
+            else:
+                stage = "clipboard"
+                def still_bound():
+                    return current() and plan.matches_before(_writeback_state(target, identity=plan.identity))
+
                 sent = False
-                with _paste_transaction(chosen, lambda: current() and selected()) as staged:
-                    if staged is not None:
-                        if not staged.owned() or get_clipboard_text() != chosen:
-                            raise RuntimeError("Paste clipboard changed")
-                        if current() and selected() and staged.owned() and _selection_target() == target:
+                with _paste_transaction(chosen, still_bound) as staged:
+                    if (staged is not None and still_bound() and staged.owned()
+                            and _uia_replacement_editor().has_focus(target, plan.identity)
+                            and _selection_target() == target):
+                        # The paste may be queued even if input delivery throws.
+                        # Restoring while it is queued could paste unrelated text.
+                        staged.commit()
+                        sent = True
+                        try:
                             tap_ctrl(VK_V)
-                            staged.commit()
-                            sent = True
-                # Publish the failure only after the transaction has unwound.
+                        except Exception:
+                            log("writeback stage=write editor=uia code=delivery_uncertain")
                 if not sent:
                     return refuse()
             undo_state.clear()
+            stage = "readback"
             readback, token = _confirm_undo(target, plan)
             outcome = AOI_OUTCOMES.get(readback, "paste_unconfirmed")
             _aoi_undo = (token, aoi) if aoi and token else None
@@ -4163,22 +4200,22 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 expiry.daemon = True
                 expiry.start()
         # Unsuccessful and unconfirmed results stay in History, marked so they never count as successes.
+        stage = "finish"
         if not continuation:
             record_history(draft, chosen, outcome=HISTORY_OUTCOMES.get(readback, "unconfirmed"))
         if readback == "verified":
-            log(f"applied: {len(draft)} -> {len(chosen)} chars")
+            log(f"writeback stage=readback editor={backend} code=verified")
             report("verified", app, token)
         elif readback == "unchanged":
-            log("not_replaced")
-            report("not_replaced", app, copied=not native and _clipboard_holds(chosen))
+            log(f"writeback stage=readback editor={backend} code=unchanged")
+            report("not_replaced", app, copied=False)
         else:
-            log("paste_unconfirmed")
+            log(f"writeback stage=readback editor={backend} code=inconclusive")
             report("unconfirmed", app)
         return True
-    except Exception as e:
+    except Exception:
         outcome = "error"
-        log(f"apply error: {type(e).__name__}")
-        log("paste_error")
+        log(f"writeback stage={stage} editor={backend} code=local_error")
         report("paste_error", app, copied=False)
         return False
     finally:
@@ -4209,7 +4246,7 @@ def _run_request(draft, anchor, request, target, *, source=None, t_start=None, v
     """Open the picker and generate candidates for a draft the user has committed to."""
     t_start = time.time() if t_start is None else t_start
     qt = _ui_sink is not None
-    validate_editor = _bind_selection(target, validate_editor)
+    validate_editor = _bind_selection(target, validate_editor, draft=draft)
     if not PICKER_ENABLED and not qt:
         _apply_choice(draft, optimize_text(draft), target, validate_editor=validate_editor)
         return
@@ -4286,12 +4323,12 @@ def read_gated_selection(anchor, request, gate_target) -> None:
     """Read the gated selection again. Success continues as a normal selection; nothing else is sent."""
     def read():
         with _selection_lock:
-            captured = _read_selection(gate_target, retry=True)
+            captured, bound = _capture_selection(gate_target, retry=True)
         if not (captured and captured.strip()):
             _ui_post(("picker_gate_failed", request))
             return
         if _admit_draft(captured):
-            _run_request(captured, anchor, request, gate_target)
+            _run_request(captured, anchor, request, gate_target, validate_editor=bound)
     _guarded_request(request, read)
 
 
@@ -4304,9 +4341,6 @@ def process_selection(*, retry_copy=False, expected_target=None, validate_editor
 
     def capture():
         t_start = time.time()
-        def before_fallback():
-            return validate_editor is None or validate_editor()
-
         with _selection_lock:
             target = _selection_target()
             if expected_target is not None and (target != expected_target or
@@ -4315,7 +4349,7 @@ def process_selection(*, retry_copy=False, expected_target=None, validate_editor
                 return
             # A dot must never use old clipboard content as the source of a new request.
             before = get_clipboard_text() if expected_target is None else None
-            captured = _read_selection(target, retry=retry_copy, validate_editor=before_fallback)
+            captured, bound = _capture_selection(target, retry=retry_copy, validate_editor=validate_editor)
             if expected_target is not None and (not captured or _selection_target() != expected_target or
                                                 (validate_editor is not None and not validate_editor())):
                 # Dot-first entries never fall back to the clipboard, so they never reach the gate.
@@ -4327,7 +4361,7 @@ def process_selection(*, retry_copy=False, expected_target=None, validate_editor
         if captured and captured.strip():
             if _admit_draft(captured):
                 _run_request(captured, _selection_anchor(target), request, target, t_start=t_start,
-                             validate_editor=validate_editor)
+                             validate_editor=bound)
             return
         # The selection could not be read. The clipboard may hold unrelated text, so nothing is
         # sent (no session, cache lookup, model call or prediction) until the user confirms it.

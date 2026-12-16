@@ -180,6 +180,7 @@ class WebRuntime(SettingsActions):
         self.kept = None
         self.toast = None
         self.toast_choice = None
+        self.replace_ticket = None
         self.edge_target = self.edge_dismissed = None
         self.toast_until = 0
         self.undo_token = None
@@ -1380,6 +1381,7 @@ class WebRuntime(SettingsActions):
                               "copied": copied}, picker.anchor)
 
     def _clear_kept(self):
+        self.replace_ticket = None
         if self.kept:
             _, picker = self.kept
             self.kept = None
@@ -1416,6 +1418,7 @@ class WebRuntime(SettingsActions):
     def _reopen(self):
         if self.kept is None or self.continuation is not None:
             return
+        self.replace_ticket = None
         minutes = self._kept_minutes()
         _, picker = self.kept
         self.kept = None
@@ -1440,10 +1443,9 @@ class WebRuntime(SettingsActions):
             try:
                 with self.core._selection_lock:
                     target = self.core._selection_target()
-                    text = self.core._read_selection(target, retry=True) if target else None
-                    if text:
+                    if target:
                         previous = picker.validate_editor if target == picker.target else None
-                        selection_guard = self.core._bind_selection(target, previous)
+                        text, selection_guard = self.core._capture_selection(target, retry=True, validate_editor=previous)
                 app = self.core._capture_app(target)
             except Exception:
                 text = None
@@ -1472,6 +1474,23 @@ class WebRuntime(SettingsActions):
     def _show_outcome(self, kind, app, token=None, copied=False, choice=None):
         if kind not in OUTCOME_KINDS or (token and kind != "verified"):
             raise ContractError("Invalid core Replace outcome")
+        if choice:
+            picker, index, candidate, ticket = choice
+            if (self.replace_ticket is not ticket or self.kept is None or self.kept[1] is not picker
+                    or self.picker is not None or self.continuation is not None):
+                return
+            self.replace_ticket = None
+            choice = picker, index, candidate
+        if (kind != "verified" and choice and self.picker is None and self.continuation is None
+                and not VISIBLE_BLOCKERS.intersection(self.surface_ids)):
+            # The Replace handoff hid this result. Restore it as a passive,
+            # copy-only result, while preserving any newer foreground view.
+            picker = choice[0]
+            self.kept = None
+            self.picker = picker
+            picker.mode, picker.reopened = "compact", 0
+            picker.failed_app = app or self.core.tr("app_unknown")
+            self._render_picker()
         self._dismiss("notice")
         # An outcome owns its Copy and Undo controls. Late clicks must keep their old address.
         self._dismiss("toast")
@@ -1544,29 +1563,39 @@ class WebRuntime(SettingsActions):
         # A row action may not match the previously highlighted candidate.
         picker.selected = index
         self._dismiss_picker("replace_requested")
+        ticket = self.replace_ticket = object()
 
         def report(kind, app, token=None, copied=False):
-            choice = (picker, index, card["candidate_token"])
+            choice = (picker, index, card["candidate_token"], ticket)
             self.core._report_outcome(kind, app, token, copied, choice=choice)
 
         def still_current():
             # A focus handoff and a selection re-read can each outlive the
             # shell which requested the write. Never reuse a newer connection.
-            return (self.ready and not self.closed and self.kept is not None
-                    and self.kept[1] is picker and (validator is None or validator()))
+            return pending() and (validator is None or validator())
+
+        def pending():
+            return (self.ready and not self.closed and self.replace_ticket is ticket
+                    and self.kept is not None and self.kept[1] is picker and self.picker is None
+                    and self.continuation is None)
 
         def worker():
-            if not self.ready or self.closed:
+            if not pending():
                 return
-            if not self.restore_editor(target):
-                if self.ready and not self.closed:
+            try:
+                restored = self.restore_editor(target)
+            except Exception:
+                restored = False
+            if not restored:
+                if pending():
+                    self.core.log("writeback stage=focus code=copy_only")
                     report("copy_only", self.core._target_app(target))
                     if evidence is not None:
                         self.core.aoi_evidence.finalize(evidence.namespace, evidence.source_id, "error")
                 return
-            if self.ready and not self.closed:
+            if pending():
                 self.core._apply_choice(draft, text, target, aoi=evidence, validate_editor=still_current,
-                                        report_outcome=report)
+                                        report_outcome=report, selection_guard=validator)
 
         self.submit(worker)
 
@@ -2559,6 +2588,8 @@ class WebRuntime(SettingsActions):
         elif surface in {"capsule", "menu", "toast"} and name == "reopen":
             if self.kept:
                 self._reopen()
+            elif surface == "toast" and self.toast_choice and self.picker is self.toast_choice[0]:
+                self._dismiss("toast")
             else:
                 self.notice(self.core.tr("web_no_result"), "info")
         elif surface == "prediction":
@@ -2579,10 +2610,10 @@ class WebRuntime(SettingsActions):
             self.submit(lambda: self.core.undo_optimization(token))
         elif surface == "toast" and name == "copy" and not self.toast["copied"]:
             choice = self.toast_choice
-            if choice and self.kept and self.kept[1] is choice[0]:
+            if choice and (self.picker is choice[0] or (self.kept and self.kept[1] is choice[0])):
                 picker, index, token = choice
                 cards = self._current_candidates(picker)
-                if cards[index]["candidate_token"] == token:
+                if 0 <= index < len(cards) and cards[index]["candidate_token"] == token:
                     self._copy(picker, cards, index)
                     return
             self._candidate_changed()

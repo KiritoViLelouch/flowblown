@@ -88,10 +88,11 @@ class WindowsEdit:
             return None
         return value
 
-    def read(self, target, *, selection_only=False):
-        identity = self._identity(target)
-        if identity is None:
+    def read(self, target, *, selection_only=False, identity=None):
+        actual = self._identity(target)
+        if actual is None or (identity is not None and actual != identity):
             return None
+        identity = actual
         control = target[1]
         selection = self._selection(control)
         if selection_only and selection is not None and selection[0] == selection[1]:
@@ -127,13 +128,13 @@ class WindowsEdit:
     def apply(self, target, plan, *, is_live=None):
         """Replace the verified span on this control only. Never retry an ambiguous send."""
         text = ctypes.create_unicode_buffer(plan.replacement)
-        before = self.read(target)
+        before = self.read(target, identity=plan.identity)
         if not plan.matches_before(before):
             return False
         if is_live is not None:
             limit = self._send(target[1], EM_GETLIMITTEXT)
             required = len(utf16(before.text)) // 2 + plan.replacement_span[1] - plan.original_selection[1]
-            if limit is None or not is_live():
+            if limit is None or not is_live() or not plan.matches_before(self.read(target, identity=plan.identity)):
                 return False
         if (self.current_target() != target or self._selection(target[1]) != plan.original_selection
                 or self.current_target() != target):
@@ -146,13 +147,13 @@ class WindowsEdit:
         return True
 
     def restore(self, target, plan, is_live):
-        if not plan.matches_after(self.read(target)) or not is_live():
+        if not plan.matches_after(self.read(target, identity=plan.identity)) or not is_live():
             return False
         control = target[1]
         start, end = plan.replacement_span
         if self._send(control, EM_SETSEL, start, end) is None:
             return False
-        selected = self.read(target)
+        selected = self.read(target, identity=plan.identity)
         if (selected is None or selected.identity != plan.identity or selected.selection != (start, end)
                 or fingerprint(selected.text) != plan.result_hash or not is_live()):
             if (selected is not None and selected.identity == plan.identity
@@ -162,6 +163,5 @@ class WindowsEdit:
         original = ctypes.create_unicode_buffer(plan.original)
         if self._send(control, EM_REPLACESEL, True, ctypes.addressof(original)) is None:
             return False
-        restored = self.read(target)
-        return (restored is not None and restored.identity == plan.identity
-                and fingerprint(restored.text) == plan.original_hash)
+        restored = self.read(target, identity=plan.identity)
+        return plan.matches_restored(restored, start + len(utf16(plan.original))//2)

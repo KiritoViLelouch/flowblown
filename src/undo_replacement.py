@@ -41,9 +41,10 @@ class Replacement:
     result_hash: bytes
     original_selection: tuple[int, int]
     replacement_span: tuple[int, int]
+    caret_after: int | None = None
 
     @classmethod
-    def prepare(cls, state, original, replacement):
+    def prepare(cls, state, original, replacement, *, caret_at_field_end=False):
         if state is None or not original or not replacement or original == replacement:
             return None
         value = utf16(state.text)
@@ -54,16 +55,21 @@ class Replacement:
         before, after = value[:start*2], value[end*2:]
         digest = hashlib.sha256(before+changed+after).digest()
         return cls(state.identity, original, replacement, fingerprint(state.text), digest,
-                   state.selection, (start, start+len(changed)//2))
+                   state.selection, (start, start+len(changed)//2),
+                   (len(before)+len(changed)+len(after))//2 if caret_at_field_end else None)
 
     def matches_before(self, state):
         return (state is not None and state.identity == self.identity
                 and state.selection == self.original_selection and fingerprint(state.text) == self.original_hash)
 
     def matches_after(self, state):
-        end = self.replacement_span[1]
+        end = self.replacement_span[1] if self.caret_after is None else self.caret_after
         return (state is not None and state.identity == self.identity
                 and state.selection == (end, end) and fingerprint(state.text) == self.result_hash)
+
+    def matches_restored(self, state, end):
+        return (state is not None and state.identity == self.identity
+                and state.selection == (end, end) and fingerprint(state.text) == self.original_hash)
 
 
 @dataclass(frozen=True)
@@ -106,14 +112,15 @@ class UndoState:
             record = self._live(token)
             return max(0, record.expires-self._clock()) if record else 0
 
-    def undo(self, token, editor):
+    def undo(self, token, editor_for):
         with self._lock:
             record = self._live(token)
             if record is None or record.copy_only:
                 return "undo_expired"
             self._record = replace(record, copy_only=True)
             plan = record.replacement
-            if not plan.matches_after(editor.read(record.target)):
+            editor = editor_for(plan)
+            if editor is None or not plan.matches_after(editor.read(record.target, identity=plan.identity)):
                 return "undo_refused"
             if self._live(token) is None:
                 return "undo_expired"
