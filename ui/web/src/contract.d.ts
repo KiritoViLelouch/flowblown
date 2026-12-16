@@ -14,6 +14,8 @@ export interface Candidate {
   style: "concise" | "brief" | "action" | "predictive" | "casual" | "cautious";
   detail: "Concise" | "Detailed";
   model: string;
+  next_model?: string;
+  generation_token?: string;
   status?: "waiting" | "streaming" | "ready" | "failed" | "timeout";
   version?: number;
   versions?: number;
@@ -126,6 +128,8 @@ export interface Result {
   state: "ready" | "generating" | "partial" | "copyfail" | "timeout" | "auth" | "ratelimit" | "offline" | "provider";
   original: string;
   candidates: Array<Candidate>;
+  available_models?: IterationModels;
+  batch_token?: string;
   target: "none" | EditorTarget;
   can_replace: boolean;
   sel?: number;
@@ -191,7 +195,8 @@ export interface Review {
   iteration_error?: boolean;
   copied?: boolean;
   copy_failed?: boolean;
-  available_models?: Array<Record<string, unknown>>;
+  available_models?: IterationModels;
+  batch_token?: string;
   engineering?: "off" | "assist" | "brief";
   constraints?: Array<string>;
   can_favorite?: boolean;
@@ -304,6 +309,15 @@ export interface Confirm {
 export interface Prediction {
   text: string;
   can_insert: boolean;
+}
+
+
+export type IterationModels = Array<IterationModel>;
+
+
+export interface IterationModel {
+  id: string;
+  title: string;
 }
 
 
@@ -483,6 +497,22 @@ export interface Args_back_compact {
 
 
 export interface Args_regenerate {
+  batch_token: string;
+}
+
+
+export interface Args_regenerate_candidate {
+  index: number;
+  candidate_token: string;
+  generation_token: string;
+}
+
+
+export interface Args_set_next_model {
+  index: number;
+  candidate_token: string;
+  generation_token: string;
+  model: string | null;
 }
 
 
@@ -557,12 +587,11 @@ export interface Args_review {
 
 export interface Args_refine {
   attempt?: string;
-  candidate_token?: string;
+  candidate_token: string;
+  generation_token: string;
   index: number;
   feedback: string;
-  model?: string;
   depth?: "quick" | "deep";
-  confirm_provider?: string;
 }
 
 
@@ -651,7 +680,7 @@ export interface Args_history_filter {
 }
 
 
-export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82;
+export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84;
 
 
 export interface Args_voice_input {
@@ -978,7 +1007,8 @@ export interface ViewPatch {
   manual_available?: boolean;
   voice_draft?: boolean;
   manual?: boolean;
-  available_models?: Array<Record<string, unknown>>;
+  available_models?: IterationModels;
+  batch_token?: string;
   engineering?: "off" | "assist" | "brief";
   constraints?: Array<string>;
   can_favorite?: boolean;
@@ -1161,481 +1191,495 @@ export interface Intent_13 {
 
 export interface Intent_14 {
   surface_id: string;
+  name: "regenerate_candidate";
+  args: Args_regenerate_candidate;
+}
+
+
+export interface Intent_15 {
+  surface_id: string;
+  name: "set_next_model";
+  args: Args_set_next_model;
+}
+
+
+export interface Intent_16 {
+  surface_id: string;
   name: "onboarding_next";
   args: Args_onboarding_next;
 }
 
 
-export interface Intent_15 {
+export interface Intent_17 {
   surface_id: string;
   name: "onboarding_back";
   args: Args_onboarding_back;
 }
 
 
-export interface Intent_16 {
+export interface Intent_18 {
   surface_id: string;
   name: "onboarding_skip";
   args: Args_onboarding_skip;
 }
 
 
-export interface Intent_17 {
+export interface Intent_19 {
   surface_id: string;
   name: "onboarding_finish";
   args: Args_onboarding_finish;
 }
 
 
-export interface Intent_18 {
+export interface Intent_20 {
   surface_id: string;
   name: "providers";
   args: Args_providers;
 }
 
 
-export interface Intent_19 {
+export interface Intent_21 {
   surface_id: string;
   name: "memory";
   args: Args_memory;
 }
 
 
-export interface Intent_20 {
+export interface Intent_22 {
   surface_id: string;
   name: "history_clear";
   args: Args_history_clear;
 }
 
 
-export interface Intent_21 {
+export interface Intent_23 {
   surface_id: string;
   name: "copy";
   args: Args_copy;
 }
 
 
-export interface Intent_22 {
+export interface Intent_24 {
   surface_id: string;
   name: "replace";
   args: Args_replace;
 }
 
 
-export interface Intent_23 {
+export interface Intent_25 {
   surface_id: string;
   name: "retry";
   args: Args_retry;
 }
 
 
-export interface Intent_24 {
+export interface Intent_26 {
   surface_id: string;
   name: "edit";
   args: Args_edit;
 }
 
 
-export interface Intent_25 {
+export interface Intent_27 {
   surface_id: string;
   name: "select_candidate";
   args: Args_select_candidate;
 }
 
 
-export interface Intent_26 {
+export interface Intent_28 {
   surface_id: string;
   name: "review";
   args: Args_review;
 }
 
 
-export interface Intent_27 {
+export interface Intent_29 {
   surface_id: string;
   name: "refine";
   args: Args_refine;
 }
 
 
-export interface Intent_28 {
+export interface Intent_30 {
   surface_id: string;
   name: "commit_edit";
   args: Args_commit_edit;
 }
 
 
-export interface Intent_29 {
+export interface Intent_31 {
   surface_id: string;
   name: "version";
   args: Args_version;
 }
 
 
-export interface Intent_30 {
+export interface Intent_32 {
   surface_id: string;
   name: "settings";
   args: Args_settings;
 }
 
 
-export interface Intent_31 {
+export interface Intent_33 {
   surface_id: string;
   name: "set_filter";
   args: Args_set_filter;
 }
 
 
-export interface Intent_32 {
+export interface Intent_34 {
   surface_id: string;
   name: "set_preference";
   args: Args_set_preference;
 }
 
 
-export interface Intent_33 {
+export interface Intent_35 {
   surface_id: string;
   name: "provider_test";
   args: Args_provider_test;
 }
 
 
-export interface Intent_34 {
+export interface Intent_36 {
   surface_id: string;
   name: "provider_save";
   args: Args_provider_save;
 }
 
 
-export interface Intent_35 {
+export interface Intent_37 {
   surface_id: string;
   name: "provider_delete";
   args: Args_provider_delete;
 }
 
 
-export interface Intent_36 {
+export interface Intent_38 {
   surface_id: string;
   name: "profile_select";
   args: Args_profile_select;
 }
 
 
-export interface Intent_37 {
+export interface Intent_39 {
   surface_id: string;
   name: "style_remember";
   args: Args_style_remember;
 }
 
 
-export interface Intent_38 {
+export interface Intent_40 {
   surface_id: string;
   name: "memory_view";
   args: Args_memory_view;
 }
 
 
-export interface Intent_39 {
+export interface Intent_41 {
   surface_id: string;
   name: "memory_evidence";
   args: Args_memory_evidence;
 }
 
 
-export interface Intent_40 {
+export interface Intent_42 {
   surface_id: string;
   name: "memory_local";
   args: Args_memory_local;
 }
 
 
-export interface Intent_41 {
+export interface Intent_43 {
   surface_id: string;
   name: "history_delete";
   args: Args_history_delete;
 }
 
 
-export interface Intent_42 {
+export interface Intent_44 {
   surface_id: string;
   name: "history_filter";
   args: Args_history_filter;
 }
 
 
-export interface Intent_43 {
+export interface Intent_45 {
   surface_id: string;
   name: "accept";
   args: Args_accept;
 }
 
 
-export interface Intent_44 {
+export interface Intent_46 {
   surface_id: string;
   name: "insert";
   args: Args_insert;
 }
 
 
-export interface Intent_45 {
+export interface Intent_47 {
   surface_id: string;
   name: "slot_model";
   args: Args_slot_model;
 }
 
 
-export interface Intent_46 {
+export interface Intent_48 {
   surface_id: string;
   name: "slot_detail";
   args: Args_slot_detail;
 }
 
 
-export interface Intent_47 {
+export interface Intent_49 {
   surface_id: string;
   name: "refresh_models";
   args: Args_refresh_models;
 }
 
 
-export interface Intent_48 {
+export interface Intent_50 {
   surface_id: string;
   name: "diversify";
   args: Args_diversify;
 }
 
 
-export interface Intent_49 {
+export interface Intent_51 {
   surface_id: string;
   name: "profile_clear";
   args: Args_profile_clear;
 }
 
 
-export interface Intent_50 {
+export interface Intent_52 {
   surface_id: string;
   name: "memory_learn";
   args: Args_memory_learn;
 }
 
 
-export interface Intent_51 {
+export interface Intent_53 {
   surface_id: string;
   name: "memory_clear";
   args: Args_memory_clear;
 }
 
 
-export interface Intent_52 {
+export interface Intent_54 {
   surface_id: string;
   name: "memory_pause";
   args: Args_memory_pause;
 }
 
 
-export interface Intent_53 {
+export interface Intent_55 {
   surface_id: string;
   name: "memory_run";
   args: Args_memory_run;
 }
 
 
-export interface Intent_54 {
+export interface Intent_56 {
   surface_id: string;
   name: "profile_save";
   args: Args_profile_save;
 }
 
 
-export interface Intent_55 {
+export interface Intent_57 {
   surface_id: string;
   name: "profile_delete";
   args: Args_profile_delete;
 }
 
 
-export interface Intent_56 {
+export interface Intent_58 {
   surface_id: string;
   name: "style_save";
   args: Args_style_save;
 }
 
 
-export interface Intent_57 {
+export interface Intent_59 {
   surface_id: string;
   name: "memory_policy";
   args: Args_memory_policy;
 }
 
 
-export interface Intent_58 {
+export interface Intent_60 {
   surface_id: string;
   name: "memory_authorize";
   args: Args_memory_authorize;
 }
 
 
-export interface Intent_59 {
+export interface Intent_61 {
   surface_id: string;
   name: "memory_source";
   args: Args_memory_source;
 }
 
 
-export interface Intent_60 {
+export interface Intent_62 {
   surface_id: string;
   name: "memory_rule";
   args: Args_memory_rule;
 }
 
 
-export interface Intent_61 {
+export interface Intent_63 {
   surface_id: string;
   name: "memory_edit";
   args: Args_memory_edit;
 }
 
 
-export interface Intent_62 {
+export interface Intent_64 {
   surface_id: string;
   name: "memory_preview";
   args: Args_memory_preview;
 }
 
 
-export interface Intent_63 {
+export interface Intent_65 {
   surface_id: string;
   name: "memory_example";
   args: Args_memory_example;
 }
 
 
-export interface Intent_64 {
+export interface Intent_66 {
   surface_id: string;
   name: "memory_remove";
   args: Args_memory_remove;
 }
 
 
-export interface Intent_65 {
+export interface Intent_67 {
   surface_id: string;
   name: "memory_file";
   args: Args_memory_file;
 }
 
 
-export interface Intent_66 {
+export interface Intent_68 {
   surface_id: string;
   name: "profile_edit";
   args: Args_profile_edit;
 }
 
 
-export interface Intent_67 {
+export interface Intent_69 {
   surface_id: string;
   name: "engineering_mode";
   args: Args_engineering_mode;
 }
 
 
-export interface Intent_68 {
+export interface Intent_70 {
   surface_id: string;
   name: "template_open";
   args: Args_template_open;
 }
 
 
-export interface Intent_69 {
+export interface Intent_71 {
   surface_id: string;
   name: "template_save";
   args: Args_template_save;
 }
 
 
-export interface Intent_70 {
+export interface Intent_72 {
   surface_id: string;
   name: "template_delete";
   args: Args_template_delete;
 }
 
 
-export interface Intent_71 {
+export interface Intent_73 {
   surface_id: string;
   name: "template_copy";
   args: Args_template_copy;
 }
 
 
-export interface Intent_72 {
+export interface Intent_74 {
   surface_id: string;
   name: "template_from_review";
   args: Args_template_from_review;
 }
 
 
-export interface Intent_73 {
+export interface Intent_75 {
   surface_id: string;
   name: "prompt_compare";
   args: Args_prompt_compare;
 }
 
 
-export interface Intent_74 {
+export interface Intent_76 {
   surface_id: string;
   name: "compare_from_review";
   args: Args_compare_from_review;
 }
 
 
-export interface Intent_75 {
+export interface Intent_77 {
   surface_id: string;
   name: "move_dot";
   args: Args_move_dot;
 }
 
 
-export interface Intent_76 {
+export interface Intent_78 {
   surface_id: string;
   name: "shortcut_sheet";
   args: Args_shortcut_sheet;
 }
 
 
-export interface Intent_77 {
+export interface Intent_79 {
   surface_id: string;
   name: "open_continuation";
   args: Args_open_continuation;
 }
 
 
-export interface Intent_78 {
+export interface Intent_80 {
   surface_id: string;
   name: "continuation_action";
   args: Args_continuation_action;
 }
 
 
-export interface Intent_79 {
+export interface Intent_81 {
   surface_id: string;
   name: "manual_send";
   args: Args_manual_send;
 }
 
 
-export interface Intent_80 {
+export interface Intent_82 {
   surface_id: string;
   name: "manual_back";
   args: Args_manual_back;
 }
 
 
-export interface Intent_81 {
+export interface Intent_83 {
   surface_id: string;
   name: "voice_input";
   args: Args_voice_input;
 }
 
 
-export interface Intent_82 {
+export interface Intent_84 {
   surface_id: string;
   name: "select_current_field" | "optimize_selected_field";
   args: Args_optimize;

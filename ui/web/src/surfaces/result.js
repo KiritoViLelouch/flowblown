@@ -22,7 +22,7 @@ function liveMarkup(kit, model, target) {
         ? t('This candidate couldn’t be generated — the model didn’t reply in time.', '这一条候选未能生成：模型未在时限内响应。')
         : t('This candidate could not be generated.', '此候选生成失败。');
       const failure = candidateFailure(kit, candidate, index);
-      return `<div class="cand failed"><span class="idx">${index + 1}</span><div class="body">
+      return `<div class="cand failed"><span class="idx">${index + 1}</span><div class="body" data-model-entry="${index}">
         ${failure || `<div>${detail}</div><div class="meta">${name}</div>`}</div></div>`;
     }
     const streaming = candidate.status === 'streaming';

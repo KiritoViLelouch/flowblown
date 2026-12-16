@@ -274,8 +274,30 @@ html:not([data-contrast="high"]) .result.po-live {
 .fb-continuation-status[data-reason]:not([data-reason=""]) { color: var(--text-1); }
 .fb-generation-failure .po-bar { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px 8px; }
 .fb-failed-slots .fb-generation-failure { padding: 8px 12px; }
-.fb-failed-slots .fb-generation-failure + .fb-generation-failure { border-top: 1px solid var(--divider); }
+.fb-failed-slots [data-model-entry] + [data-model-entry] { border-top: 1px solid var(--divider); }
 .rwin .rail .fb-generation-failure { margin-top: 6px; }
+.result.po-live .result-bar:has(.fb-batch-regenerate) { flex-wrap: wrap; }
+.fb-batch-regenerate { white-space: normal; }
+.fb-candidate-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 6px; min-width: 0; }
+.cand .fb-candidate-controls, .fb-failed-slots .fb-candidate-controls { width: 100%; }
+.fb-single-model { margin: 0 10px 4px; }
+.fb-failed-slots .fb-candidate-controls { padding: 0 8px 4px; }
+.fb-candidate-controls .btn { min-width: 0; height: auto; min-height: 26px; white-space: normal; text-align: left; }
+.fb-candidate-controls span { overflow-wrap: anywhere; }
+.fb-next-model[aria-expanded="true"] { background: var(--surface-hover); }
+.fb-next-model-menu { margin: 0 10px 4px; padding: 4px 6px; border: 1px solid var(--stroke);
+  border-radius: var(--r-sm); background: var(--float-text-bg, var(--float-bg)); }
+.fb-next-model-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 6px; }
+.fb-next-model-head b { font-size: 12px; }
+.fb-next-model-list { display: grid; max-height: 132px; overflow-y: auto; overscroll-behavior: contain; }
+.po-sized .fb-next-model-list { max-height: min(132px, 36vh); }
+.fb-next-model-list .btn { justify-content: space-between; min-height: 26px; height: auto;
+  white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.fb-next-model-list .btn[aria-pressed="true"] { background: var(--surface-hover); }
+.result.po-live:has(.fb-next-model-menu:not([hidden])) :is(.cands.plate, .rtext) { max-height: 120px; }
+.po-sized .result.po-live:has(.fb-next-model-menu:not([hidden])) :is(.cands.plate, .rtext) {
+  flex: none; max-height: 120px !important;
+}
 .fb-settings-return { max-width: 100%; white-space: normal; }
 .result.po-live .rtext { white-space: pre-wrap; }
 .po-live [data-candidate-text], .po-live [data-original-text] { white-space: pre-wrap; }

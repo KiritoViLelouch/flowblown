@@ -1,6 +1,6 @@
 import { action, escape, fragment, targetOf } from '../surfaces/shared.js';
 import { checkLabel } from './prompt-tools.js';
-import { candidateFailure, iterationLabel, matchingDraft } from './result-data.js';
+import { batchRegenerate, candidateFailure, generationArgs, iterationLabel, matchingDraft } from './result-data.js';
 
 // Draft-originated reviews keep copy/edit/refine/compare; no selection target or replace.
 export function manualizeReview(kit, win) {
@@ -40,8 +40,10 @@ export function liveReview(kit, model) {
   const title = t(`Candidate ${index + 1}`, `候选 ${index + 1}`);
   const version = card.version ? `v${card.version} / ${card.versions}` : '';
   const pause = updating || editing ? ' disabled' : '';
+  const choices = model.available_models ?? [];
+  const versionModel = choices.find(choice => choice.id === card.model)?.title ?? card.model;
   const bar = `<div class="main-bar"><span class="t-subtitle">${title}</span>
-    <span class="t-caption mono">${escape(card.model)}</span><span class="grow"></span>
+    <span class="t-caption mono">${t('This version', '本版')} · ${escape(versionModel)}</span><span class="grow"></span>
     <button class="icon-btn" data-act="version" data-args='{"index":${index},"change":-1}' aria-label="${t('Earlier version','上一版本')}"${card.version > 1 ? pause : ' disabled'}>‹</button>
     <span class="t-caption">${version}</span>
     <button class="icon-btn" data-act="version" data-args='{"index":${index},"change":1}' aria-label="${t('Later version','下一版本')}"${card.version < card.versions ? pause : ' disabled'}>›</button></div>`;
@@ -52,20 +54,23 @@ export function liveReview(kit, model) {
   const status = updating ? iterationLabel(kit, 'updating') : card.iteration === 'cancelled'
     ? t('Update stopped. The previous version is still selected.', '更新已停止，已保留上一个版本。') : model.iteration_error
     ? t('Generation failed. The previous version is still selected.', '生成失败，已保留上一个版本。') : '';
-  const choices = model.available_models ?? [];
   const options = choices.map(entry =>
-    `<option value="${escape(entry.id)}" ${entry.id === card.model ? 'selected' : ''}>${escape(entry.title)}</option>`).join('');
+    `<option value="${escape(entry.id)}" ${entry.id === card.next_model ? 'selected' : ''}>${escape(entry.title)}</option>`).join('');
+  const nextArgs = escape(JSON.stringify(generationArgs(card, index)));
   const inputs = !options ? '' : `<div class="po-bar po-options">
-    <label>${t('Next model', '下次使用的模型')}<select name="model" class="field"${pause}>${options}</select></label>
+    <label>${t('Next model', '下次使用的模型')}<select name="model" class="field" data-next-model-choice
+      data-args="${nextArgs}"${pause}>
+      <option value=""${card.next_model ? '' : ' selected'}>${t('Follow the version', '跟随版本')} · ${escape(versionModel)}</option>
+      ${options}</select></label>
     <label>${t('Detail', '详略')}<select name="depth" class="field"${pause}>
     <option value="quick">${kit.vT('Concise')}</option>
     <option value="deep" ${card.detail === 'Detailed' ? 'selected' : ''}>${kit.vT('Detailed')}</option></select></label></div>`;
-  const refineArgs = escape(JSON.stringify({ index, candidate_token: card.candidate_token, attempt: card.failure?.attempt }));
+  const refineArgs = escape(JSON.stringify({ ...generationArgs(card, index), attempt: card.failure?.attempt }));
   const feedback = `<div data-form class="po-label">${inputs}<label class="po-label">${t('What should change?', '哪里需要调整？')}
     <textarea id="feedback" name="feedback" class="field" rows="3" maxlength="4000"
       placeholder="${t('Leave blank to regenerate', '留空可重新生成')}"${pause}></textarea></label>
     <div class="po-bar"><button class="btn primary sm" data-act="refine" data-args="${refineArgs}"
-      data-fields${pause}>${I('sparkle-solo')}${t('Refine', '调整')}</button></div></div>`;
+      data-fields${card.generation_token ? pause : ' disabled'}>${I('sparkle-solo')}${t('Refine', '调整')}</button></div></div>`;
   main.classList.add('po-data');
   main.replaceChildren(fragment(bar));
   if (model.can_favorite && !editing && !updating) {
@@ -150,6 +155,7 @@ export function liveReview(kit, model) {
   }
   action(win, '.winctl .close', 'dismiss');
   action(win, '.rail > button', 'regenerate');
+  batchRegenerate(kit, win.querySelector('[data-act="regenerate"]'), model);
   action(win, '.rwin-foot .copy', 'copy');
   action(win, '.rwin-foot .btn.ghost', 'edit');
   action(win, '[data-act="to-compact"]', 'back_compact');

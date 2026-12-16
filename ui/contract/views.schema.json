@@ -92,6 +92,8 @@
         "model": {
           "type": "string"
         },
+        "next_model": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "status": {
           "enum": [
             "waiting",
@@ -578,6 +580,8 @@
           },
           "maxItems": 6
         },
+        "available_models": { "$ref": "#/$defs/IterationModels" },
+        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "target": {
           "anyOf": [
             {
@@ -854,30 +858,8 @@
         "copy_failed": {
           "type": "boolean"
         },
-        "available_models": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              },
-              "title": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              }
-            },
-            "required": [
-              "id",
-              "title"
-            ],
-            "additionalProperties": false
-          },
-          "maxItems": 100
-        },
+        "available_models": { "$ref": "#/$defs/IterationModels" },
+        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "engineering": {
           "enum": [
             "off",
@@ -1326,6 +1308,20 @@
         "text",
         "can_insert"
       ],
+      "additionalProperties": false
+    },
+    "IterationModels": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/IterationModel" },
+      "maxItems": 100
+    },
+    "IterationModel": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 256 }
+      },
+      "required": ["id", "title"],
       "additionalProperties": false
     },
     "ModelChoice": {

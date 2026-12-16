@@ -3,6 +3,7 @@ import { product } from './product.js';
 import { listenForBinding } from './additions/shortcut-controls.js';
 import { mountPromptTools } from './additions/prompt-tools.js';
 import { mountEntry } from './additions/entry.js';
+import { toggleModelMenu } from './additions/result-data.js';
 import { observeAppearancePreview } from './surfaces/appearance-preview.js';
 
 const root = document.querySelector('#surface');
@@ -132,13 +133,23 @@ function render(fresh = false) {
     return next && !next.offline && !acknowledged;
   }) : [];
   const oldTestModel = providerUpdate ? root.querySelector('.prov-test-model') : null;
-  const editable = '#feedback, #revision, .po-options select[name]';
+  const editable = '#feedback, #revision, .po-options select[name="depth"]';
   const activeCard = surface?.model.candidates?.[surface.model.sel ?? 0];
   const revision = activeCard?.candidate_token ?? activeCard?.version;
-  const drafts = [...root.querySelectorAll(editable)].filter(el =>
-    oldId === surface?.id && el.dataset.candidate === String(surface?.model.sel)
+  const fields = oldId === surface?.id ? [...root.querySelectorAll(editable)] : [];
+  const outgoing = fields.find(el => el.name === 'feedback');
+  if (outgoing) {
+    surface.reviewDrafts ??= new Map();
+    surface.reviewDrafts.set(outgoing.dataset.candidate, { version: outgoing.dataset.version,
+      values: Object.fromEntries(fields.filter(el => el.name).map(el => [el.name, el.value])) });
+  }
+  const saved = surface?.reviewDrafts?.get(String(surface?.model.sel));
+  const drafts = fields.filter(el => el.dataset.candidate === String(surface?.model.sel)
     && el.dataset.version === String(revision));
   const focused = drafts.find(el => el === document.activeElement);
+  const focusedModel = oldId === surface?.id && document.activeElement?.matches('[data-next-model-choice]')
+    && JSON.parse(document.activeElement.dataset.args).candidate_token === revision;
+  const openModelMenu = oldId === surface?.id ? root.querySelector('[data-next-model-menu]:not([hidden])') : null;
   // A same-page refresh (for instance, restoring settings) may carry the
   // last acknowledged value. Never overwrite live typing with that snapshot.
   // A recording or a manual send locks the old field before it posts, so
@@ -181,11 +192,20 @@ function render(fresh = false) {
     field.dataset.candidate = surface.model.sel;
     field.dataset.version = revision;
     const draft = drafts.find(el => el.id === field.id && el.name === field.name);
-    if (!draft) continue;
-    if (!field.options || [...field.options].some(op => op.value === draft.value)) field.value = draft.value;
-    if (draft === focused && !field.disabled) {
+    const value = draft?.value ?? (saved?.version === String(revision) ? saved.values[field.name] : undefined);
+    if (value !== undefined && (!field.options || [...field.options].some(op => op.value === value))) field.value = value;
+    if (draft && draft === focused && !field.disabled) {
       field.focus({ preventScroll: true });
       if (field.setSelectionRange) field.setSelectionRange(draft.selectionStart, draft.selectionEnd);
+    }
+  }
+  if (focusedModel) root.querySelector('[data-next-model-choice]:not([disabled])')?.focus({ preventScroll: true });
+  if (openModelMenu) {
+    const token = CSS.escape(openModelMenu.dataset.generationToken);
+    const menu = root.querySelector(`[data-next-model-menu][data-generation-token="${token}"]`);
+    if (menu) {
+      toggleModelMenu(menu.closest('.result'), menu.dataset.nextModelMenu);
+      menu.querySelector('.fb-next-model-list').scrollTop = openModelMenu.querySelector('.fb-next-model-list').scrollTop;
     }
   }
   for (const password of passwords) {
@@ -367,7 +387,7 @@ root.addEventListener('input', event => {
 });
 
 function post(control) {
-  if (!surface || !control || control.closest(':disabled, [aria-disabled="true"]')) return false;
+  if (!surface || !control || !root.contains(control) || control.closest(':disabled, [aria-disabled="true"]')) return false;
   const args = JSON.parse(control.dataset.args ?? '{}');
   const action = control.dataset.act;
   const draftPage = surface.type === 'settings' && surface.model.page === 'draft';
@@ -417,6 +437,7 @@ function post(control) {
   }
   if (control.hasAttribute('data-fields')) {
     for (const field of control.closest('[data-form]').querySelectorAll('[name]')) {
+      if (field.hasAttribute('data-next-model-choice')) continue;
       if (!control.hasAttribute('data-fields-unvalidated') && !field.reportValidity()) return false;
       args[field.name] = field.type === 'checkbox' ? field.checked
         : field.type === 'number' ? field.valueAsNumber : field.value;
@@ -468,6 +489,11 @@ function post(control) {
 }
 
 root.addEventListener('change', event => {
+  const modelChoice = event.target.closest('select[data-next-model-choice]:not([disabled])');
+  if (modelChoice && surface?.type === 'review' && root.contains(modelChoice)) {
+    intent('set_next_model', { ...JSON.parse(modelChoice.dataset.args), model: modelChoice.value || null });
+    return;
+  }
   const select = event.target.closest('select[data-change]');
   if (select && surface?.model.page === 'models') {
     intent(select.dataset.change, { index: Number(select.dataset.index), value: select.value });
@@ -505,6 +531,12 @@ document.addEventListener('keydown', event => {
     return;
   }
   if (!key) return;
+  const openModelMenu = key === 'escape' && root.querySelector('[data-next-model-menu]:not([hidden])');
+  if (openModelMenu) {
+    toggleModelMenu(openModelMenu.closest('.result'));
+    event.preventDefault();
+    return;
+  }
   if (key === 'enter' && event.target.matches?.('.prov-key')) {
     event.preventDefault();
     post(event.target.closest('.provider')?.querySelector('.prov-save'));

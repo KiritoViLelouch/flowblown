@@ -79,8 +79,31 @@
     },
     "Args_regenerate": {
       "type": "object",
-      "properties": {},
-      "required": [],
+      "properties": {
+        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["batch_token"],
+      "additionalProperties": false
+    },
+    "Args_regenerate_candidate": {
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["index", "candidate_token", "generation_token"],
+      "additionalProperties": false
+    },
+    "Args_set_next_model": {
+      "type": "object",
+      "properties": {
+        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "model": { "type": ["string", "null"], "minLength": 1, "maxLength": 128 }
+      },
+      "required": ["index", "candidate_token", "generation_token", "model"],
       "additionalProperties": false
     },
     "Args_onboarding_next": {
@@ -233,33 +256,30 @@
         "attempt": { "type": "string", "minLength": 1, "maxLength": 128 },
         "candidate_token": {
           "type": "string",
+          "minLength": 1,
           "maxLength": 128
         },
+        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "index": {
           "type": "integer",
           "minimum": 0,
           "maximum": 5
         },
         "feedback": {
-          "type": "string"
-        },
-        "model": {
-          "type": "string"
+          "type": "string",
+          "maxLength": 4000
         },
         "depth": {
           "enum": [
             "quick",
             "deep"
           ]
-        },
-        "confirm_provider": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128
         }
       },
       "required": [
         "index",
+        "candidate_token",
+        "generation_token",
         "feedback"
       ],
       "additionalProperties": false
@@ -826,6 +846,26 @@
             "name",
             "args"
           ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "regenerate_candidate" },
+            "args": { "$ref": "#/$defs/Args_regenerate_candidate" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "set_next_model" },
+            "args": { "$ref": "#/$defs/Args_set_next_model" }
+          },
+          "required": ["surface_id", "name", "args"],
           "additionalProperties": false
         },
         {

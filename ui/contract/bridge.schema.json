@@ -467,30 +467,8 @@
         "manual": {
           "type": "boolean"
         },
-        "available_models": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "id": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              },
-              "title": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 256
-              }
-            },
-            "required": [
-              "id",
-              "title"
-            ],
-            "additionalProperties": false
-          },
-          "maxItems": 100
-        },
+        "available_models": { "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/IterationModels" },
+        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "engineering": {
           "enum": [
             "off",

@@ -61,12 +61,85 @@ export function candidateFailure(kit, card, index) {
 
 export function failureMarkup(kit, model) {
   const { t, liveResult: { frame, errBlock } } = kit;
-  const rows = model.candidates.map((card, index) => candidateFailure(kit, card, index)).filter(Boolean);
+  const rows = model.candidates.flatMap((card, index) => {
+    const failure = candidateFailure(kit, card, index);
+    return failure ? [`<div data-model-entry="${index}">${failure}</div>`] : [];
+  });
   const fallbackReason = { auth: 'authentication', ratelimit: 'rate_limit', offline: 'network',
     timeout: 'timeout', provider: 'provider' }[model.state];
   const body = rows.length ? `<div class="cands plate fb-failed-slots">${rows.join('')}</div>`
     : errBlock('warning', 'danger', t('Generation failed', '生成失败'), failureText(kit, fallbackReason), '');
   return frame(t('Optimization failed', '优化失败'), false, body, '', model.width ?? 456);
+}
+
+export function generationArgs(card, index) {
+  return { index, candidate_token: card.candidate_token, generation_token: card.generation_token };
+}
+
+export function batchRegenerate(kit, button, model, compact = false) {
+  if (!button) return;
+  if (!model.batch_token) {
+    button.disabled = true;
+    return;
+  }
+  const full = kit.t('Regenerate all with each version’s model', '全部按各版本原模型重生成');
+  button.dataset.args = JSON.stringify({ batch_token: model.batch_token });
+  button.classList.add('fb-batch-regenerate');
+  if (compact) {
+    button.classList.replace('icon-btn', 'btn');
+    button.classList.add('ghost', 'sm');
+  }
+  button.title = full;
+  button.setAttribute('aria-label', full);
+  button.replaceChildren(fragment(`${kit.I('refresh', 's14')}<span>${compact ? kit.t('All · version models', '全部 · 版本模型') : full}</span>`));
+}
+
+export function toggleModelMenu(result, index = '') {
+  for (const menu of result.querySelectorAll('[data-next-model-menu]')) {
+    menu.hidden = menu.dataset.nextModelMenu !== index;
+  }
+  for (const button of result.querySelectorAll('[data-model-menu-toggle]')) {
+    button.setAttribute('aria-expanded', String(button.dataset.modelMenuToggle === index));
+  }
+}
+
+function addModelControls(kit, result, card, index, choices, container) {
+  const { t, I } = kit;
+  const name = id => choices.find(choice => choice.id === id)?.title ?? id;
+  const generated = card.status === 'ready';
+  const updating = card.iteration === 'updating';
+  const effective = card.next_model ?? card.model;
+  const current = generated && card.next_model
+    ? `<span class="t-caption mono">${t('This version', '本版')} · ${escape(name(card.model))}</span>` : '';
+  const label = generated && !card.next_model ? t('This version', '本版') : t('Next', '下次');
+  const args = generationArgs(card, index);
+  const disabled = updating ? ' disabled' : '';
+  container.append(fragment(`<div class="fb-candidate-controls">${current}
+    <button type="button" class="btn ghost sm mono fb-next-model" data-model-menu-toggle="${index}"
+      aria-controls="fb-next-model-${index}" aria-expanded="false"
+      title="${t('Choose the model for the next generation', '选择下次生成使用的模型')}"${disabled}>
+      <span>${label} · ${escape(name(effective))}</span>${I('chevron-down', 's14')}</button>
+    <button type="button" class="btn ghost sm" data-act="regenerate_candidate"
+      data-args="${escape(JSON.stringify(args))}"${disabled}>
+      ${I('refresh', 's14')}${t('Regenerate this', '重生成此条')}</button></div>`));
+  if (updating) return;
+
+  const option = (model, title) => {
+    const selected = model === (card.next_model ?? null);
+    return `<button type="button" class="btn ghost sm" data-act="set_next_model"
+      aria-pressed="${selected}" data-args="${escape(JSON.stringify({ ...args, model }))}">
+      <span>${escape(title)}</span>${selected ? I('check', 's14') : ''}</button>`;
+  };
+  const title = t(`Next model · Candidate ${index + 1}`, `下次使用的模型 · 候选 ${index + 1}`);
+  const menu = fragment(`<section class="fb-next-model-menu" id="fb-next-model-${index}" data-next-model-menu="${index}"
+    data-generation-token="${card.generation_token}" aria-labelledby="fb-next-model-title-${index}" hidden>
+    <div class="fb-next-model-head"><b id="fb-next-model-title-${index}">${title}</b>
+      <button type="button" class="icon-btn" data-model-menu-close aria-label="${t('Close model choices', '关闭模型列表')}">${I('close', 's14')}</button></div>
+    <div class="fb-next-model-list">
+      ${option(null, t(`Follow the version · ${name(card.model)}`, `跟随版本 · ${name(card.model)}`))}
+      ${choices.map(choice => option(choice.id, choice.title)).join('')}</div></section>`);
+  const anchor = result.querySelector('.original') ?? result.querySelector('.result-head');
+  anchor?.after(menu);
 }
 
 // Live controls have already been translated from kit names to bridge intents.
@@ -98,7 +171,9 @@ export function manualizeResult(kit, root) {
 
 export function bindResult(kit, root, model) {
   const { t } = kit;
-  root.querySelector('.result')?.classList.add('po-live');
+  const result = root.querySelector('.result');
+  result?.classList.add('po-live');
+  batchRegenerate(kit, root.querySelector('[data-act="regenerate"]'), model, true);
   const chosen = root.querySelector('.fsel b');
   if (chosen && model.styleF !== 'all') chosen.textContent = angleLabel(kit, model.styleF);
   const ready = model.candidates.some(c => c.status === 'ready');
@@ -126,11 +201,6 @@ export function bindResult(kit, root, model) {
     const button = fragment(`<button class="btn ghost sm po-model" data-act="review" data-args='{"mode":"refine"}'
       title="${t('Change model or detail for the next revision', '调整下次生成的模型与详略')}">${kit.I('models')}${t('Refine', '调整')}</button>`);
     root.querySelector('.result-head .grow')?.after(button);
-    for (const label of root.querySelectorAll('[data-cand] .meta .mono')) {
-      label.dataset.act = 'review';
-      label.dataset.args = JSON.stringify({ mode: 'refine', index: Number(label.closest('[data-cand]').dataset.cand) });
-      label.title = t('Choose model and detail', '选择模型与详略');
-    }
   }
   root.querySelectorAll('[data-cand] .body .meta .chip').forEach(chip => {
     const entry = model.candidates[Number(chip.closest('[data-cand]').dataset.cand)];
@@ -145,6 +215,20 @@ export function bindResult(kit, root, model) {
       text.setAttribute('data-candidate-text', '');
       if (candidate.same_as) text.after(fragment(matchingDraft(kit, candidate)));
     }
+    if (candidate.generation_token && model.available_models?.length) {
+      const meta = row?.querySelector('.meta');
+      const failed = root.querySelector(`[data-model-entry="${index}"]`);
+      const container = meta ?? failed;
+      if (container) {
+        meta?.querySelector('.mono')?.remove();
+        addModelControls(kit, result, candidate, index, model.available_models, container);
+      } else if (candidate.status === 'ready' && model.candidates.length === 1 && text) {
+        const single = document.createElement('div');
+        single.className = 'fb-single-model';
+        text.after(single);
+        addModelControls(kit, result, candidate, index, model.available_models, single);
+      }
+    }
     if (!candidate.iteration) continue;
     const message = candidate.iteration === 'updating' ? '' : candidateFailure(kit, candidate, index);
     const status = fragment(message || `<span class="t-caption" role="status">${iterationLabel(kit, candidate.iteration)}</span>`);
@@ -152,4 +236,17 @@ export function bindResult(kit, root, model) {
     if (meta) meta.append(status);
     else if (model.candidates.length === 1) root.querySelector('.rtext')?.after(status);
   }
+  result?.addEventListener('click', event => {
+    const toggle = event.target.closest('[data-model-menu-toggle]');
+    const open = toggle?.getAttribute('aria-expanded') === 'true';
+    if (toggle && !toggle.disabled) {
+      toggleModelMenu(result, open ? undefined : toggle.dataset.modelMenuToggle);
+      event.stopPropagation();
+    } else if (event.target.closest('[data-model-menu-close]')) {
+      toggleModelMenu(result);
+      event.stopPropagation();
+    } else if (!event.target.closest('[data-next-model-menu]')) {
+      toggleModelMenu(result);
+    }
+  });
 }

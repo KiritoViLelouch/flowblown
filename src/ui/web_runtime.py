@@ -33,7 +33,8 @@ OUTCOME_KINDS = {
 
 STYLES = ("concise", "predictive", "brief", "casual", "cautious", "action")
 PENDING = {"waiting", "streaming"}
-VERSION_ACTIONS = {"copy", "replace", "refine", "commit_edit"}
+VERSION_ACTIONS = {"copy", "replace", "refine", "commit_edit", "set_next_model", "regenerate_candidate"}
+MODEL_ACTIONS = {"refine", "set_next_model", "regenerate_candidate"}
 RESULT_ERRORS = {"timeout": "timeout", "authentication": "auth", "missing_credential": "auth",
                  "invalid_credential": "auth", "rate_limit": "ratelimit", "connection_failed": "offline",
                  "transport_error": "offline"}
@@ -74,6 +75,9 @@ class PickerState:
     editing: bool = False
     manual: bool = False
     guard_check: tuple[str, tuple[IntentIssue, ...]] | None = field(default=None, repr=False)
+    next_model: str | None = None
+    generation_tokens: dict[str, str] = field(default_factory=dict, repr=False)
+    batch_token: str = field(default_factory=lambda: uuid4().hex, repr=False)
 
 
 @dataclass(repr=False)
@@ -1150,6 +1154,8 @@ class WebRuntime(SettingsActions):
                                 uuid4().hex)
                 for index in range(self.core.active_slots())
             ]
+        else:
+            picker.generation_tokens = {key: uuid4().hex for key in session.candidate_ids}
         self.picker = picker
         self._render_picker()
 
@@ -1192,6 +1198,9 @@ class WebRuntime(SettingsActions):
             versions = session.versions(key)
             token = f"{session.id}:{key}:{selected.id if selected else ''}"
             entry = self._candidate(index, settings.model, settings.depth, token)
+            entry["generation_token"] = picker.generation_tokens[key]
+            if picker.next_model is not None:
+                entry["next_model"] = picker.next_model
             if selected is not None:
                 entry.update(text=selected.text, status="ready", version=versions.index(selected) + 1,
                              versions=len(versions))
@@ -1265,6 +1274,10 @@ class WebRuntime(SettingsActions):
                 version = session.versions(key)[selected["version"] - 1]
             selected_settings = version.settings if version else session.settings(key)
             shared["engineering"] = selected_settings.engineering
+            shared["available_models"] = [dict(id=identity, title=model_name(identity))
+                                          for identity, model in MODELS.items()
+                                          if {"regenerate", "switch_model"}.issubset(model.tasks)]
+            shared["batch_token"] = picker.batch_token
         if not ready and not pending and session:
             errors = [session.status(slot)[2] for slot in session.candidate_ids]
             if errors and all(error == errors[0] for error in errors):
@@ -1278,8 +1291,7 @@ class WebRuntime(SettingsActions):
             if version:
                 shared.update(review_actions(picker, entries))
             busy, _, error = session.status(key) if session else (False, "", None)
-            shared.update(available_models=[dict(id=key, title=model_name(key)) for key in MODELS],
-                          editing=picker.editing, updating=bool(busy), iteration_error=bool(error),
+            shared.update(editing=picker.editing, updating=bool(busy), iteration_error=bool(error),
                           copied=copied, copy_failed=copy_failed)
             self._show("review", {**shared, "mode": picker.mode}, picker.anchor)
             return
@@ -2153,7 +2165,7 @@ class WebRuntime(SettingsActions):
         self._render_picker()
         self.notice(self.core.tr("web_candidate_changed"), "warn")
 
-    def _iterate(self, picker, index, card, *, feedback="", model=None, depth=None):
+    def _iterate(self, picker, index, card, *, feedback="", depth=None):
         session = picker.session
         if session is None:
             return
@@ -2164,9 +2176,7 @@ class WebRuntime(SettingsActions):
         if pending:
             return
         action = "refine" if feedback.strip() else "more_complete" if depth == "deep" else "regenerate"
-        if model and model not in MODELS:
-            return
-        model, depth = model or settings.model, depth or settings.depth
+        model, depth = picker.next_model or settings.model, depth or settings.depth
         core = self.core
         try:
             if version:
@@ -2223,6 +2233,9 @@ class WebRuntime(SettingsActions):
         if requests:
             picker.stopped = False
             picker.copy_failed, picker.copied_until = False, 0
+            picker.batch_token = uuid4().hex
+            for request in requests:
+                picker.generation_tokens[request.ids.candidate_id] = uuid4().hex
         self._render_picker()
         if self.closed or self.picker is not picker:
             return
@@ -2319,6 +2332,15 @@ class WebRuntime(SettingsActions):
             self._candidate_changed()
             return
         completed = card["status"] == "ready" and self._visible(picker, card)
+        if name in MODEL_ACTIONS:
+            if not picker.session or picker.editing or not self._visible(picker, card):
+                return
+            key = picker.session.candidate_ids[index]
+            if picker.session.status(key)[0] or args.get("generation_token") != card["generation_token"]:
+                self._candidate_changed()
+                return
+            if surface == "review" and (picker.mode != "refine" or index != picker.selected):
+                return
         if name == "use_selection":
             self._use_selection()
         elif completed and name == "copy":
@@ -2371,13 +2393,25 @@ class WebRuntime(SettingsActions):
                                                else (args.get("style", picker.style), args.get("detail", picker.detail)))
                 picker.style_menu = False
             self._render_picker()
-        elif name == "regenerate":
+        elif name == "set_next_model" and (completed or card["status"] in {"failed", "timeout"}):
+            model = args["model"]
+            if model is not None and (model not in MODELS
+                                      or not {"regenerate", "switch_model"}.issubset(MODELS[model].tasks)):
+                self._candidate_changed()
+                return
+            picker.next_model = model
+            picker.generation_tokens = {key: uuid4().hex for key in picker.session.candidate_ids}
+            self._render_picker()
+        elif name == "regenerate" and args.get("batch_token") == picker.batch_token:
             self._regenerate(picker)
-        elif name == "refine" and completed:
+        elif name == "regenerate_candidate" and surface == "result":
+            if completed or card["status"] in {"failed", "timeout"}:
+                self._iterate(picker, index, card)
+        elif name == "refine" and surface == "review" and completed and index == picker.selected:
             if args.get("attempt") != card.get("failure", {}).get("attempt"):
                 self._candidate_changed()
                 return
-            self._iterate(picker, index, card, **{k: v for k, v in args.items() if k in {"feedback", "model", "depth"}})
+            self._iterate(picker, index, card, feedback=args["feedback"], depth=args.get("depth"))
         elif name == "commit_edit" and completed and picker.session:
             if args["text"].strip():
                 try:
@@ -2396,6 +2430,8 @@ class WebRuntime(SettingsActions):
             position = versions.index(session.selected(key)) + args["change"]
             if 0 <= position < len(versions):
                 session.select(key, versions[position].id)
+                picker.generation_tokens[key] = uuid4().hex
+                picker.batch_token = uuid4().hex
                 picker.copy_failed, picker.copied_until = False, 0
                 self._render_picker()
 

@@ -16,6 +16,8 @@ class Candidate(TypedDict):
     style: Literal['concise', 'brief', 'action', 'predictive', 'casual', 'cautious']
     detail: Literal['Concise', 'Detailed']
     model: str
+    next_model: NotRequired[str]
+    generation_token: NotRequired[str]
     status: NotRequired[Literal['waiting', 'streaming', 'ready', 'failed', 'timeout']]
     version: NotRequired[int]
     versions: NotRequired[int]
@@ -120,6 +122,8 @@ class Result(TypedDict):
     state: Literal['ready', 'generating', 'partial', 'copyfail', 'timeout', 'auth', 'ratelimit', 'offline', 'provider']
     original: str
     candidates: list[Candidate]
+    available_models: NotRequired[IterationModels]
+    batch_token: NotRequired[str]
     target: Literal['none'] | EditorTarget
     can_replace: bool
     sel: NotRequired[int]
@@ -181,7 +185,8 @@ class Review(TypedDict):
     iteration_error: NotRequired[bool]
     copied: NotRequired[bool]
     copy_failed: NotRequired[bool]
-    available_models: NotRequired[list[Mapping[str, object]]]
+    available_models: NotRequired[IterationModels]
+    batch_token: NotRequired[str]
     engineering: NotRequired[Literal['off', 'assist', 'brief']]
     constraints: NotRequired[list[str]]
     can_favorite: NotRequired[bool]
@@ -284,6 +289,14 @@ class Confirm(TypedDict):
 class Prediction(TypedDict):
     text: str
     can_insert: bool
+
+
+type IterationModels = list[IterationModel]
+
+
+class IterationModel(TypedDict):
+    id: str
+    title: str
 
 
 class ModelChoice(TypedDict):
@@ -448,7 +461,20 @@ class Args_back_compact(TypedDict):
 
 
 class Args_regenerate(TypedDict):
-    pass
+    batch_token: str
+
+
+class Args_regenerate_candidate(TypedDict):
+    index: int
+    candidate_token: str
+    generation_token: str
+
+
+class Args_set_next_model(TypedDict):
+    index: int
+    candidate_token: str
+    generation_token: str
+    model: str | None
 
 
 class Args_onboarding_next(TypedDict):
@@ -514,12 +540,11 @@ class Args_review(TypedDict):
 
 class Args_refine(TypedDict):
     attempt: NotRequired[str]
-    candidate_token: NotRequired[str]
+    candidate_token: str
+    generation_token: str
     index: int
     feedback: str
-    model: NotRequired[str]
     depth: NotRequired[Literal['quick', 'deep']]
-    confirm_provider: NotRequired[str]
 
 
 class Args_commit_edit(TypedDict):
@@ -592,7 +617,7 @@ class Args_history_filter(TypedDict):
     outcome: Literal['all', 'verified', 'not_replaced', 'unconfirmed']
 
 
-type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82
+type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84
 
 
 class Args_voice_input(TypedDict):
@@ -891,7 +916,8 @@ class ViewPatch(TypedDict):
     manual_available: NotRequired[bool]
     voice_draft: NotRequired[bool]
     manual: NotRequired[bool]
-    available_models: NotRequired[list[Mapping[str, object]]]
+    available_models: NotRequired[IterationModels]
+    batch_token: NotRequired[str]
     engineering: NotRequired[Literal['off', 'assist', 'brief']]
     constraints: NotRequired[list[str]]
     can_favorite: NotRequired[bool]
@@ -1050,413 +1076,425 @@ class Intent_13(TypedDict):
 
 class Intent_14(TypedDict):
     surface_id: str
+    name: Literal['regenerate_candidate']
+    args: Args_regenerate_candidate
+
+
+class Intent_15(TypedDict):
+    surface_id: str
+    name: Literal['set_next_model']
+    args: Args_set_next_model
+
+
+class Intent_16(TypedDict):
+    surface_id: str
     name: Literal['onboarding_next']
     args: Args_onboarding_next
 
 
-class Intent_15(TypedDict):
+class Intent_17(TypedDict):
     surface_id: str
     name: Literal['onboarding_back']
     args: Args_onboarding_back
 
 
-class Intent_16(TypedDict):
+class Intent_18(TypedDict):
     surface_id: str
     name: Literal['onboarding_skip']
     args: Args_onboarding_skip
 
 
-class Intent_17(TypedDict):
+class Intent_19(TypedDict):
     surface_id: str
     name: Literal['onboarding_finish']
     args: Args_onboarding_finish
 
 
-class Intent_18(TypedDict):
+class Intent_20(TypedDict):
     surface_id: str
     name: Literal['providers']
     args: Args_providers
 
 
-class Intent_19(TypedDict):
+class Intent_21(TypedDict):
     surface_id: str
     name: Literal['memory']
     args: Args_memory
 
 
-class Intent_20(TypedDict):
+class Intent_22(TypedDict):
     surface_id: str
     name: Literal['history_clear']
     args: Args_history_clear
 
 
-class Intent_21(TypedDict):
+class Intent_23(TypedDict):
     surface_id: str
     name: Literal['copy']
     args: Args_copy
 
 
-class Intent_22(TypedDict):
+class Intent_24(TypedDict):
     surface_id: str
     name: Literal['replace']
     args: Args_replace
 
 
-class Intent_23(TypedDict):
+class Intent_25(TypedDict):
     surface_id: str
     name: Literal['retry']
     args: Args_retry
 
 
-class Intent_24(TypedDict):
+class Intent_26(TypedDict):
     surface_id: str
     name: Literal['edit']
     args: Args_edit
 
 
-class Intent_25(TypedDict):
+class Intent_27(TypedDict):
     surface_id: str
     name: Literal['select_candidate']
     args: Args_select_candidate
 
 
-class Intent_26(TypedDict):
+class Intent_28(TypedDict):
     surface_id: str
     name: Literal['review']
     args: Args_review
 
 
-class Intent_27(TypedDict):
+class Intent_29(TypedDict):
     surface_id: str
     name: Literal['refine']
     args: Args_refine
 
 
-class Intent_28(TypedDict):
+class Intent_30(TypedDict):
     surface_id: str
     name: Literal['commit_edit']
     args: Args_commit_edit
 
 
-class Intent_29(TypedDict):
+class Intent_31(TypedDict):
     surface_id: str
     name: Literal['version']
     args: Args_version
 
 
-class Intent_30(TypedDict):
+class Intent_32(TypedDict):
     surface_id: str
     name: Literal['settings']
     args: Args_settings
 
 
-class Intent_31(TypedDict):
+class Intent_33(TypedDict):
     surface_id: str
     name: Literal['set_filter']
     args: Args_set_filter
 
 
-class Intent_32(TypedDict):
+class Intent_34(TypedDict):
     surface_id: str
     name: Literal['set_preference']
     args: Args_set_preference
 
 
-class Intent_33(TypedDict):
+class Intent_35(TypedDict):
     surface_id: str
     name: Literal['provider_test']
     args: Args_provider_test
 
 
-class Intent_34(TypedDict):
+class Intent_36(TypedDict):
     surface_id: str
     name: Literal['provider_save']
     args: Args_provider_save
 
 
-class Intent_35(TypedDict):
+class Intent_37(TypedDict):
     surface_id: str
     name: Literal['provider_delete']
     args: Args_provider_delete
 
 
-class Intent_36(TypedDict):
+class Intent_38(TypedDict):
     surface_id: str
     name: Literal['profile_select']
     args: Args_profile_select
 
 
-class Intent_37(TypedDict):
+class Intent_39(TypedDict):
     surface_id: str
     name: Literal['style_remember']
     args: Args_style_remember
 
 
-class Intent_38(TypedDict):
+class Intent_40(TypedDict):
     surface_id: str
     name: Literal['memory_view']
     args: Args_memory_view
 
 
-class Intent_39(TypedDict):
+class Intent_41(TypedDict):
     surface_id: str
     name: Literal['memory_evidence']
     args: Args_memory_evidence
 
 
-class Intent_40(TypedDict):
+class Intent_42(TypedDict):
     surface_id: str
     name: Literal['memory_local']
     args: Args_memory_local
 
 
-class Intent_41(TypedDict):
+class Intent_43(TypedDict):
     surface_id: str
     name: Literal['history_delete']
     args: Args_history_delete
 
 
-class Intent_42(TypedDict):
+class Intent_44(TypedDict):
     surface_id: str
     name: Literal['history_filter']
     args: Args_history_filter
 
 
-class Intent_43(TypedDict):
+class Intent_45(TypedDict):
     surface_id: str
     name: Literal['accept']
     args: Args_accept
 
 
-class Intent_44(TypedDict):
+class Intent_46(TypedDict):
     surface_id: str
     name: Literal['insert']
     args: Args_insert
 
 
-class Intent_45(TypedDict):
+class Intent_47(TypedDict):
     surface_id: str
     name: Literal['slot_model']
     args: Args_slot_model
 
 
-class Intent_46(TypedDict):
+class Intent_48(TypedDict):
     surface_id: str
     name: Literal['slot_detail']
     args: Args_slot_detail
 
 
-class Intent_47(TypedDict):
+class Intent_49(TypedDict):
     surface_id: str
     name: Literal['refresh_models']
     args: Args_refresh_models
 
 
-class Intent_48(TypedDict):
+class Intent_50(TypedDict):
     surface_id: str
     name: Literal['diversify']
     args: Args_diversify
 
 
-class Intent_49(TypedDict):
+class Intent_51(TypedDict):
     surface_id: str
     name: Literal['profile_clear']
     args: Args_profile_clear
 
 
-class Intent_50(TypedDict):
+class Intent_52(TypedDict):
     surface_id: str
     name: Literal['memory_learn']
     args: Args_memory_learn
 
 
-class Intent_51(TypedDict):
+class Intent_53(TypedDict):
     surface_id: str
     name: Literal['memory_clear']
     args: Args_memory_clear
 
 
-class Intent_52(TypedDict):
+class Intent_54(TypedDict):
     surface_id: str
     name: Literal['memory_pause']
     args: Args_memory_pause
 
 
-class Intent_53(TypedDict):
+class Intent_55(TypedDict):
     surface_id: str
     name: Literal['memory_run']
     args: Args_memory_run
 
 
-class Intent_54(TypedDict):
+class Intent_56(TypedDict):
     surface_id: str
     name: Literal['profile_save']
     args: Args_profile_save
 
 
-class Intent_55(TypedDict):
+class Intent_57(TypedDict):
     surface_id: str
     name: Literal['profile_delete']
     args: Args_profile_delete
 
 
-class Intent_56(TypedDict):
+class Intent_58(TypedDict):
     surface_id: str
     name: Literal['style_save']
     args: Args_style_save
 
 
-class Intent_57(TypedDict):
+class Intent_59(TypedDict):
     surface_id: str
     name: Literal['memory_policy']
     args: Args_memory_policy
 
 
-class Intent_58(TypedDict):
+class Intent_60(TypedDict):
     surface_id: str
     name: Literal['memory_authorize']
     args: Args_memory_authorize
 
 
-class Intent_59(TypedDict):
+class Intent_61(TypedDict):
     surface_id: str
     name: Literal['memory_source']
     args: Args_memory_source
 
 
-class Intent_60(TypedDict):
+class Intent_62(TypedDict):
     surface_id: str
     name: Literal['memory_rule']
     args: Args_memory_rule
 
 
-class Intent_61(TypedDict):
+class Intent_63(TypedDict):
     surface_id: str
     name: Literal['memory_edit']
     args: Args_memory_edit
 
 
-class Intent_62(TypedDict):
+class Intent_64(TypedDict):
     surface_id: str
     name: Literal['memory_preview']
     args: Args_memory_preview
 
 
-class Intent_63(TypedDict):
+class Intent_65(TypedDict):
     surface_id: str
     name: Literal['memory_example']
     args: Args_memory_example
 
 
-class Intent_64(TypedDict):
+class Intent_66(TypedDict):
     surface_id: str
     name: Literal['memory_remove']
     args: Args_memory_remove
 
 
-class Intent_65(TypedDict):
+class Intent_67(TypedDict):
     surface_id: str
     name: Literal['memory_file']
     args: Args_memory_file
 
 
-class Intent_66(TypedDict):
+class Intent_68(TypedDict):
     surface_id: str
     name: Literal['profile_edit']
     args: Args_profile_edit
 
 
-class Intent_67(TypedDict):
+class Intent_69(TypedDict):
     surface_id: str
     name: Literal['engineering_mode']
     args: Args_engineering_mode
 
 
-class Intent_68(TypedDict):
+class Intent_70(TypedDict):
     surface_id: str
     name: Literal['template_open']
     args: Args_template_open
 
 
-class Intent_69(TypedDict):
+class Intent_71(TypedDict):
     surface_id: str
     name: Literal['template_save']
     args: Args_template_save
 
 
-class Intent_70(TypedDict):
+class Intent_72(TypedDict):
     surface_id: str
     name: Literal['template_delete']
     args: Args_template_delete
 
 
-class Intent_71(TypedDict):
+class Intent_73(TypedDict):
     surface_id: str
     name: Literal['template_copy']
     args: Args_template_copy
 
 
-class Intent_72(TypedDict):
+class Intent_74(TypedDict):
     surface_id: str
     name: Literal['template_from_review']
     args: Args_template_from_review
 
 
-class Intent_73(TypedDict):
+class Intent_75(TypedDict):
     surface_id: str
     name: Literal['prompt_compare']
     args: Args_prompt_compare
 
 
-class Intent_74(TypedDict):
+class Intent_76(TypedDict):
     surface_id: str
     name: Literal['compare_from_review']
     args: Args_compare_from_review
 
 
-class Intent_75(TypedDict):
+class Intent_77(TypedDict):
     surface_id: str
     name: Literal['move_dot']
     args: Args_move_dot
 
 
-class Intent_76(TypedDict):
+class Intent_78(TypedDict):
     surface_id: str
     name: Literal['shortcut_sheet']
     args: Args_shortcut_sheet
 
 
-class Intent_77(TypedDict):
+class Intent_79(TypedDict):
     surface_id: str
     name: Literal['open_continuation']
     args: Args_open_continuation
 
 
-class Intent_78(TypedDict):
+class Intent_80(TypedDict):
     surface_id: str
     name: Literal['continuation_action']
     args: Args_continuation_action
 
 
-class Intent_79(TypedDict):
+class Intent_81(TypedDict):
     surface_id: str
     name: Literal['manual_send']
     args: Args_manual_send
 
 
-class Intent_80(TypedDict):
+class Intent_82(TypedDict):
     surface_id: str
     name: Literal['manual_back']
     args: Args_manual_back
 
 
-class Intent_81(TypedDict):
+class Intent_83(TypedDict):
     surface_id: str
     name: Literal['voice_input']
     args: Args_voice_input
 
 
-class Intent_82(TypedDict):
+class Intent_84(TypedDict):
     surface_id: str
     name: Literal['select_current_field', 'optimize_selected_field']
     args: Args_optimize
