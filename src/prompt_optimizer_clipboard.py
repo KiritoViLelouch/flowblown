@@ -140,7 +140,8 @@ def _provider_key(provider):
     return credentials.get(provider)
 
 
-_model_client = Client(_provider_key, session=SESSION_ID, retry=not PORTABLE_LIVE)
+_model_client = Client(_provider_key, session=SESSION_ID, retry=not PORTABLE_LIVE,
+                       diagnostics=lambda line: log(line))
 
 
 def test_provider_connection(provider, *, pending=None):
