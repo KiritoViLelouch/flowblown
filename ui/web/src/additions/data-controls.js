@@ -61,25 +61,25 @@ export function privacy({ t, chip }, { privacy: data }) {
     ? t('Allowed','已允许')
     : p.cloud_selected ? t('Not active','未生效') : t('Off','未开启');
   const policySummary =
-    row(t('Local learning','本机学习'), `<span class='t-caption'>${policyState(memoryOn, p.learn)}</span>`, t('Needs memory and learning','需本机记忆和学习')) +
-    row(t('Used in optimization','用于优化'), `<span class='t-caption'>${policyState(applyOn, p.apply)}</span>`, t('Needs local memory and rule application.','需开启本机记忆和应用规则。')) +
+    row(t('Rule learning','规则学习'), `<span class='t-caption'>${policyState(memoryOn, p.learn)}</span>`, t('Needs memory and rule learning','需开启本机记忆和规则学习')) +
+    row(t('Rules used in optimization','优化时应用规则'), `<span class='t-caption'>${policyState(applyOn, p.apply)}</span>`, t('Needs local memory and rule application.','需开启本机记忆和应用规则。')) +
     row(t('Cloud learning for selected drafts','选中草稿的云学习'), `<span class='t-caption'>${cloudState}</span>`, t('Also needs cloud learning, source consent and budget.','还需开启云学习、授权相应来源并设置预算。'));
   const portraitLink = row(t('Self-portrait and writing habits','自画像与发言习惯'),
     button('settings', t('Memory Center','记忆中心'), {page:'memory'}),
-    t('Learning and application are separate. Only approved style preferences can accompany writing requests. The portrait and evidence stay on this PC.', '学习和应用独立授权。随写作请求发送的仅为已确认风格偏好。自画像与依据保留在本机。'));
+    t('Manage portrait learning and application separately in Memory Center.', '画像学习与应用请在记忆中心单独管理。'));
   const liveResume = data.live_revoked ? row(
     t('Recording edits and feedback is off on this PC','已停用本机编辑与反馈记录'),
     button('memory_source', t('Restore this source','恢复此来源'), { id: 'optimizer:live', operation: 'resume_local' }),
     t('Only new edits and feedback can be saved locally. Cloud learning stays off for this source.','仅在本机记录今后的编辑与反馈，不会开启云端学习。')
   ) : '';
   const permissions =
-    policyGroup(t('What stays on this PC?','在本机记住什么？'), t('Local learning looks for preferences in eligible edits and choices.','本机学习会从符合条件的编辑和选择中提取偏好。')) +
+    policyGroup(t('What stays on this PC?','在本机记住什么？'), t('Rule learning looks for preferences in eligible edits and choices.','规则学习会从符合条件的编辑和选择中提取偏好。')) +
     policyFlag('enabled', t('Remember on this PC','在本机记住'), t('Turning it off keeps saved data.','关闭不清空已存内容。')) +
     policyFlag('learn', t('Learn from my choices','从我的选择学习'), t('Needs local memory.','需先开启本机记忆。')) +
     policyFlag('learn_selected', t('Learn from selected drafts','从选中草稿学习'), t('Needs memory and learning. Eligible drafts only.','需本机记忆和学习，仅限符合条件的草稿。')) +
     policyFlag('personal_examples', t('Keep personal examples here','在本机保留个人示例'), t('Keeping examples here does not send them. Turning it off and saving deletes them and withdraws send permission.','在本机保留示例不等于发送。关闭并保存会删除所留示例并撤销其发送授权。')) +
     liveResume +
-    policyGroup(t('What is used for optimization?','优化时使用什么？'), t('Optimization can send authorized rules with your text. Continue writing also needs learning on and uses only confirmed preferences.','优化时可将已授权的规则随原文发给所选模型。接着写还需开启学习，且只使用已确认的相关偏好。')) +
+    policyGroup(t('What is used for optimization?','优化时使用什么？'), t('Optimization can send authorized rules with your text. Continue writing uses these rules only when rule learning is on and the rules are confirmed.','优化时可将已授权的规则随原文发给所选模型。接着写使用这组规则时也需开启规则学习，并且只使用已确认的规则。')) +
     policyFlag('apply', t('Apply learned rules','应用已学规则'), t('Keep using existing rules even when learning is paused.','需开启本机记忆。暂停学习后，普通优化仍可应用已有规则。')) +
     entry('target_ai', t('Preference target (optional)','偏好适用对象（可选）'), p.target_ai, 160) +
     `<div class='t-caption'>${t('For example ChatGPT. Blank matches by context and project. Used for preference learning and matching. It does not switch the optimization model.','例如 ChatGPT，留空会按场景和项目匹配。用于偏好学习和匹配，不切换实际优化模型。')}</div>` +
@@ -120,7 +120,7 @@ export function privacy({ t, chip }, { privacy: data }) {
         bar(save('memory_authorize',t('Authorize cloud learning','授权云端学习'))))));
 }
 
-function portraitPanels({t}, data, canDraft) {
+function portraitPanels({t, chip}, data, canDraft) {
   if (!data) return '';
   const {policy, samples, sources, habits, notes, latest, source_revoked: revoked} = data;
   const fields = {
@@ -160,9 +160,16 @@ function portraitPanels({t}, data, canDraft) {
     ['portrait_drafts', t('Include drafts I mark as my own', '也学习我认领的本人草稿')],
     ['portrait_apply', t('Apply approved styles to future requests', '在后续请求中应用已确认风格')],
   ].map(([key, label]) => `<label class="po-check"><input type="checkbox" name="${key}" data-field="${key}" ${policy[key] ? 'checked' : ''}>${label}</label>`).join('');
+  const status = (label, enabled) => {
+    const current = revoked ? t('Paused','已暂停') : enabled ? t('On','已开启') : t('Off','已关闭');
+    return chip(`${label} · ${current}`, !revoked && enabled ? 'success' : undefined);
+  };
   const permissions = area(t('Portrait permissions','画像权限'), stack(
+    bar(status(t('Portrait learning','画像学习'),policy.portrait_learn) +
+      status(t('Apply approved styles','应用已确认风格'),policy.portrait_apply)) +
     `<div class="t-desc">${t('These switches apply to all scenarios and projects on this PC. Summaries and approved styles are kept separate for each scenario and project.', '开关适用于此配置的所有场景与项目。画像和已确认风格按场景与项目分别保留。')}</div>` +
-    toggles + `<div class="t-caption">${t('Withdrawing draft permission removes its samples in all contexts and requires fresh approval for learned styles. Each request can use up to three approved instructions.', '撤回本人草稿许可会删除所有范围内的草稿样本，并要求重新确认习得的风格。每次请求最多应用三条已确认提示。')}</div>` +
+    toggles + `<div class="t-caption">${t('Withdrawing draft permission removes its samples in all contexts and requires fresh approval for learned styles.', '撤回本人草稿许可会删除所有范围内的草稿样本，并要求重新确认习得的风格。')}</div>` +
+    `<div class="t-desc">${t('With application on, FlowBlown can send up to three approved style instructions with each request to the model provider. Your self-description and sample evidence stay on this PC.', '开启应用后，每次请求最多向模型供应商发送三条已确认的风格提示。自述和样本依据保留在本机。')}</div>` +
     (revoked ? `<p class="t-desc">${t('The local source is revoked or unavailable for this project. Learning and application are suspended here.', '本机来源已撤回或不适用于此项目。此处的学习和应用暂停。')}</p>` : '') +
     bar(save('portrait_policy',t('Save choices','保存选择')) + (canDraft ? button('settings',t('Write draft','写草稿'),{page:'draft'}) : ''))));
   const notesRows = Object.entries(fields).map(([key, label]) => `<div data-portrait-note="${key}">` +
@@ -223,9 +230,9 @@ export function memory({t, chip}, data) {
   const shots = area(t('Personal examples','个人示例'), examples.map(e => row(esc(e.label),remove('memory_remove',t('Delete','删除'),{id:e.id}))).join('') || empty) +
     area(t('Add a safe example','添加安全示例'),stack(scope + select('template',t('Template','模板'),templates) + bar(save('memory_example',t('Add example','添加示例')))));
   return head(t('Memory Center','记忆中心'),t('Review the preferences used for optimization.','查看优化时使用的偏好。')) +
-    area(t('Learning','学习'),row(data.local ? chip(t('Local learning on','本地学习已开启'),'success') : chip(t('Local learning off','本地学习已关闭')),
+    area(t('Preference rules','偏好规则'),row(data.local ? chip(t('Rule learning is on','规则学习已开启'),'success') : chip(t('Rule learning is off','规则学习已关闭')),
       button('settings',t('Permissions','权限'),{page:'privacy'}),data.consented?t('Cloud learning authorized','已授权云端学习'):'')) +
-    portraitPanels({t}, data.portrait, data.manual_available) +
+    portraitPanels({t, chip}, data.portrait, data.manual_available) +
     (data.report ? area(t('Details','详情'),row(esc(data.report),'')) : '') + tabs + (state==='examples'?shots:rules) +
     area(t('Preview applied memory','预览应用的记忆'),stack(entry('text',t('Sample query','示例问题'),'',2000,true,true) + bar(save('memory_preview',t('Preview','预览')))));
 }
