@@ -90,17 +90,17 @@ function update(patch) {
   message('surface.update', { id: address, patch });
 }
 
-function click(target, stamp, { moved = false, word = false, ...props } = {}) {
+function click(target, stamp, { movement = 0, hold = 30, word = false, ...props } = {}) {
   const event = {
     isTrusted: true, isPrimary: true, pointerType: 'mouse', pointerId: 1, screenX: 100, screenY: 100,
     timeStamp: stamp, button: 0, buttons: 1, detail: 1, target,
     preventDefault() {}, stopImmediatePropagation() {}, ...props,
   };
   root.emit('pointerdown', event);
-  if (moved) root.emit('pointermove', { ...event, screenX: 113 });
+  if (movement) document.emit('pointermove', { ...event, screenX: event.screenX + movement });
   if (word) Object.assign(selection, { isCollapsed: false, anchorNode: target, focusNode: target });
-  root.emit('pointerup', { ...event, buttons: 0, timeStamp: stamp + 30 });
-  root.emit('click', { ...event, buttons: 0, timeStamp: stamp + 31 });
+  root.emit('pointerup', { ...event, buttons: 0, timeStamp: stamp + hold });
+  root.emit('click', { ...event, buttons: 0, timeStamp: stamp + hold + 1 });
   const last = calls.at(-1);
   if (last?.name === 'select_candidate' && last.args.index !== selected) {
     selected = last.args.index;
@@ -141,7 +141,9 @@ test('copy-only gestures show an inline hint without copying or writing', () => 
 
 test('dragged, modified, synthetic, distant and expired clicks cannot complete a gesture', () => {
   const secondClicks = [
-    [240, { moved: true, word: true }],
+    [240, { movement: 13, word: true }],
+    [240, { movement: 1, word: true }],
+    [240, { hold: 520 }],
     [240, { shiftKey: true }],
     [240, { ctrlKey: true }],
     [240, { button: 2 }],

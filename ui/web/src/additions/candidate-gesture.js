@@ -59,17 +59,19 @@ export function listenForCandidateGesture(root, currentSurface, dispatch, copyHi
     press = { candidate, event, previous: pair ? previous.candidate : undefined };
   });
 
-  root.addEventListener('pointermove', event => {
-    if (press && event.pointerId === press.event.pointerId
-        && (!mouse(event) || event.buttons !== 1 || !near(press.event, event, 2, 2))) press = undefined;
-  });
+  document.addEventListener('pointermove', event => {
+    if (!press || event.pointerId !== press.event.pointerId) return;
+    if (!mouse(event) || event.buttons !== 1 || !near(press.event, event, 2, 2)) press = undefined;
+    else if (!near(press.event, event, 0, 0)) press.moved = true;
+  }, true);
 
   root.addEventListener('pointerup', event => {
     const down = press;
     press = undefined;
     const candidate = hit(event.target);
     if (!down || !same(down.candidate, candidate) || !mouse(event) || event.pointerId !== down.event.pointerId
-        || event.button !== 0 || event.buttons !== 0 || !near(down.event, event, 2, 2)) return;
+        || event.button !== 0 || event.buttons !== 0 || !near(down.event, event, 2, 2)
+        || event.timeStamp - down.event.timeStamp > limits.time) return;
     const selection = document.getSelection();
     if (!down.previous) {
       if (selection?.isCollapsed) released = down;
@@ -77,7 +79,8 @@ export function listenForCandidateGesture(root, currentSurface, dispatch, copyHi
     }
     // The first click already selected this row. Its acknowledgement may still be in flight.
     if (candidate.selected !== candidate.index && candidate.selected !== down.previous.selected) return;
-    if (!selection || (!selection.isCollapsed && (!candidate.row.contains(selection.anchorNode)
+    if (!selection || (!selection.isCollapsed && (down.moved || !near(down.event, event, 0, 0)
+        || !candidate.row.contains(selection.anchorNode)
         || !candidate.row.contains(selection.focusNode)))) return;
     // Chromium may select a word on the second press. Real drags have already been rejected.
     if (!selection.isCollapsed) selection.removeAllRanges();
