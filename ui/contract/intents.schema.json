@@ -2263,6 +2263,16 @@
           },
           "required": ["surface_id", "name", "args"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "enum": ["select_current_field", "optimize_selected_field"] },
+            "args": { "$ref": "#/$defs/Args_optimize" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
         }
       ]
     },

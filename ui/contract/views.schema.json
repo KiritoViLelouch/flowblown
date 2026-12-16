@@ -736,7 +736,19 @@
     },
     "Capsule": {
       "type": "object",
+      "allOf": [
+        {
+          "if": { "properties": { "selection_prompt": { "const": "confirm" } }, "required": ["selection_prompt"] },
+          "then": { "required": ["selection_chars", "selection_delay_ms"] },
+          "else": {
+            "not": { "anyOf": [{ "required": ["selection_chars"] }, { "required": ["selection_delay_ms"] }] }
+          }
+        }
+      ],
       "properties": {
+        "selection_prompt": { "enum": ["choice", "confirm"] },
+        "selection_chars": { "type": "integer", "minimum": 1 },
+        "selection_delay_ms": { "type": "integer", "minimum": 600, "maximum": 5000 },
         "voice_draft": { "type": "boolean" },
         "busy": {
           "type": "boolean"

@@ -2832,13 +2832,13 @@ def _chip_dictate() -> None:
 
 
 def _begin_capsule_rewrite(hide, defer) -> None:
-    """Use the current selection, or the focused field when it has no selection."""
+    """Open optimization from the legacy Tk capsule."""
     if _chip.get("hiding") or _chip["busy"]:
         return
     try:
         hide()
         defer(150, lambda: threading.Thread(
-            target=process_selection, kwargs={"select_field": True}, daemon=True,
+            target=process_selection, daemon=True,
         ).start())
     except Exception as e:
         log(f"chip rewrite error: {e}")
@@ -3594,7 +3594,8 @@ def _copy_current_selection(target, *, retry=False):
     return value
 
 
-def _uia_selected_text(target, *, single=False, stamp_only=False, snapshot=False):
+def _uia_selected_text(target, *, single=False, stamp_only=False, snapshot=False,
+                       editor=None, select_all=None, is_live=None):
     """Read the selection of the focused field through UI Automation, never via the clipboard.
 
     Used for capture fallback and for read-only Replace checks. The field must have focus in the
@@ -3622,6 +3623,14 @@ def _uia_selected_text(target, *, single=False, stamp_only=False, snapshot=False
             if node.IsPassword is not False or node.HasKeyboardFocus is not True:
                 _last_read["uia"] = "unverified field"
                 return None
+            if snapshot and (node.ControlTypeName not in ("EditControl", "DocumentControl")
+                             or node.IsEnabled is not True or node.IsOffscreen is not False):
+                _last_read["uia"] = "unverified editor"
+                return None
+            identity = tuple(node.GetRuntimeId() or ()) if snapshot else ()
+            if snapshot and (not identity or (editor is not None and identity != editor)):
+                _last_read["uia"] = "editor changed"
+                return None
             value = node.GetPattern(auto.PatternId.ValuePattern)
             if value is not None and value.IsReadOnly is not False:
                 _last_read["uia"] = "read-only field"
@@ -3642,20 +3651,17 @@ def _uia_selected_text(target, *, single=False, stamp_only=False, snapshot=False
                     or node.HasKeyboardFocus is not True or _selection_target() != target):
                 _last_read["uia"] = "field changed"
                 return None
-            if stamp_only or snapshot:
-                # A browser can host multiple fields in the same focus HWND. Match
-                # the element and visible range, without reading surrounding text.
+            if snapshot:
+                return _uia_selection_snapshot(node, pattern, ranges[0], value, identity, target,
+                                               select_all=select_all, is_live=is_live)
+            if stamp_only:
+                # Match the element and visible range without reading surrounding text.
                 identity = tuple(node.GetRuntimeId() or ())
-                text = ranges[0].GetText(MAX_CHARS + 1) if snapshot else ""
-                bounds = tuple((r.left, r.top, r.right, r.bottom)
-                               for r in ranges[0].GetBoundingRectangles()
-                               if r.right > r.left and r.bottom > r.top)
-                if (not identity or ((stamp_only or bool(text)) and not bounds)
-                        or node.IsPassword is not False or node.HasKeyboardFocus is not True
-                        or _selection_target() != target):
+                bounds = _uia_selection_bounds(ranges[0])
+                if (not identity or not bounds or node.IsPassword is not False
+                        or node.HasKeyboardFocus is not True or _selection_target() != target):
                     return None
-                stamp = (node.ProcessId, identity, bounds)
-                return (text, stamp) if snapshot else stamp
+                return node.ProcessId, identity, bounds
             text = "".join(r.GetText(MAX_CHARS + 1) for r in ranges)
             if node.HasKeyboardFocus is not True:
                 _last_read["uia"] = "focus moved"
@@ -3668,6 +3674,70 @@ def _uia_selected_text(target, *, single=False, stamp_only=False, snapshot=False
         return None
     _last_read["uia"] = "ok" if text.strip() else "empty selection"
     return text if text.strip() else None
+
+
+def _uia_selection_bounds(text_range):
+    return tuple((r.left, r.top, r.right, r.bottom) for r in text_range.GetBoundingRectangles()
+                 if r.right > r.left and r.bottom > r.top)
+
+
+def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, *,
+                            select_all=None, is_live=None):
+    """Distinguish a proven caret from a nonempty or unverified UIA selection."""
+    pid = node.ProcessId
+
+    def same_editor():
+        if _selection_target() != target:
+            return False
+        focused = auto.GetFocusedControl()
+        return (focused is not None and focused.ProcessId == pid
+                and tuple(focused.GetRuntimeId() or ()) == identity
+                and focused.HasKeyboardFocus is True and focused.IsPassword is False
+                and focused.IsEnabled is True and focused.IsOffscreen is False
+                and (value is None or value.IsReadOnly is False)
+                and _selection_target() == target)
+
+    start, end = auto.TextPatternRangeEndpoint.Start, auto.TextPatternRangeEndpoint.End
+    collapsed = text_range.CompareEndpoints(start, text_range, end) == 0
+    bounds = _uia_selection_bounds(text_range)
+    if select_all is not None:
+        # The desktop or browser document also has a DocumentRange. Only use
+        # the range owned by this exact, writable Edit element.
+        if (not collapsed or (pid, identity, bounds) != select_all
+                or node.ControlTypeName != "EditControl" or value is None
+                or not pattern.SupportedTextSelection or not same_editor()):
+            return None
+        whole_field = pattern.DocumentRange
+        owner = whole_field.GetEnclosingControl()
+        current = pattern.GetSelection() or []
+        if (owner is None or owner.ControlTypeName != "EditControl" or owner.ProcessId != pid
+                or tuple(owner.GetRuntimeId() or ()) != identity or len(current) != 1
+                or not current[0].Compare(text_range) or not is_live() or not same_editor()
+                or whole_field.CompareEndpoints(start, whole_field, end) == 0
+                or not whole_field.Select(waitTime=0)):
+            return None
+        selected = pattern.GetSelection() or []
+        if len(selected) != 1 or not selected[0].Compare(whole_field):
+            return None
+        text_range, collapsed = selected[0], False
+        bounds = _uia_selection_bounds(text_range)
+
+    if not collapsed and not bounds:
+        return None
+    text = "" if collapsed else text_range.GetText(MAX_CHARS + 1)
+    if not collapsed and not text:
+        # A provider can publish the range before its text is available. Retry
+        # only that exact range, in the same focused editor, without simulating input.
+        current = pattern.GetSelection() or []
+        if len(current) != 1 or not current[0].Compare(text_range) or not same_editor():
+            return None
+        text = current[0].GetText(MAX_CHARS + 1)
+        if not text:
+            return None
+    current = pattern.GetSelection() or []
+    if len(current) != 1 or not current[0].Compare(text_range) or not same_editor():
+        return None
+    return text, (pid, identity, bounds)
 
 
 def _read_selection(target, *, retry=False, validate_editor=None):
@@ -3712,7 +3782,7 @@ def _replacement_editor():
     return _undo_editor
 
 
-def continuation_selection(target):
+def continuation_selection(target, *, editor=None):
     """Read a verified writable selection without simulated input or clipboard fallback."""
     if target is None or _selection_target() != target:
         return None
@@ -3724,7 +3794,26 @@ def continuation_selection(target):
         if text is None and state.selection[0] != state.selection[1]:
             return None
         return (text or "", state.stamp(), True)
-    result = _uia_selected_text(target, snapshot=True)
+    result = _uia_selected_text(target, snapshot=True, editor=editor)
+    return (*result, False) if result is not None else None
+
+
+def select_current_field(target, editor, caret, *, is_live):
+    """Select only the explicitly authorized field. A failed operation is never retried."""
+    if caret is None or caret[0] != "" or _selection_target() != target:
+        return None
+    if caret[2]:
+        if not _native_edit(target):
+            return None
+        state = _replacement_editor().select_all(target, caret[1], is_live=is_live)
+        if state is not None:
+            text = state.selected_text()
+            if text:
+                return text, state.stamp(), True
+        return None
+    if _native_edit(target):
+        return None
+    result = _uia_selected_text(target, snapshot=True, editor=editor, select_all=caret[1], is_live=is_live)
     return (*result, False) if result is not None else None
 
 
@@ -4077,7 +4166,7 @@ def read_gated_selection(anchor, request, gate_target) -> None:
     _guarded_request(request, read)
 
 
-def process_selection(*, select_field=False, retry_copy=False, expected_target=None, validate_editor=None) -> None:
+def process_selection(*, retry_copy=False, expected_target=None, validate_editor=None) -> None:
     """Capture the draft and deliver only this request's updates to its picker."""
     if _ui_sink is not None and not get_scenario():
         _ui_post(("onboarding",))
@@ -4086,12 +4175,8 @@ def process_selection(*, select_field=False, retry_copy=False, expected_target=N
 
     def capture():
         t_start = time.time()
-        denied = False
-
         def before_fallback():
-            nonlocal denied
-            denied = validate_editor is not None and not validate_editor()
-            return not denied
+            return validate_editor is None or validate_editor()
 
         with _selection_lock:
             target = _selection_target()
@@ -4102,12 +4187,6 @@ def process_selection(*, select_field=False, retry_copy=False, expected_target=N
             # A dot must never use old clipboard content as the source of a new request.
             before = get_clipboard_text() if expected_target is None else None
             captured = _read_selection(target, retry=retry_copy, validate_editor=before_fallback)
-            if (not PORTABLE_LIVE and not denied and select_field and not (captured and captured.strip()) and target
-                    and _selection_target() == target and (validate_editor is None or validate_editor())):
-                tap_ctrl(0x41)  # Preserve the capsule's whole-field action when nothing is selected.
-                time.sleep(.08)
-                if validate_editor is None or validate_editor():
-                    captured = _read_selection(target, validate_editor=before_fallback)
             if expected_target is not None and (not captured or _selection_target() != expected_target or
                                                 (validate_editor is not None and not validate_editor())):
                 # Dot-first entries never fall back to the clipboard, so they never reach the gate.

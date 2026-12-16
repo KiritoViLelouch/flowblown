@@ -200,6 +200,13 @@ html:not([data-contrast="high"]) .result.po-live {
 .capsule .fb-continue:hover { background: var(--surface-hover); }
 .capsule .fb-reopen { flex: none; }
 .capsule .fb-reopen:hover { background: var(--surface-hover); color: var(--text-1); }
+
+.capsule.fb-selection-prompt {
+  display: grid; gap: 8px; width: max-content; height: auto;
+  padding: 10px 12px; border-radius: var(--r-lg); color: var(--text-2);
+  font-size: 13px;
+}
+.fb-selection-actions { display: flex; gap: 6px; }
 .fb-entry .fb-entry-dot:hover .orb { box-shadow: 0 0 0 2px var(--accent-border); }
 [data-contrast="high"] .fb-entry .orb { background: Canvas; color: CanvasText; outline: 1px solid CanvasText; }
 .po-glass-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }

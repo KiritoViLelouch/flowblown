@@ -365,8 +365,9 @@ class WebDotController(QObject):
         if (self.placement and self.placement_mode == mode and self.same_field(old, sample)
                 and self.placement[0] in QGuiApplication.screens()
                 and self.placement[0].availableGeometry().contains(self.placement[1])):
-            if self.expanded and self.expanded.signature != sample.signature:
-                self.collapse()
+            if self.expanded:
+                # The exact same field can acquire a new caret or selection before the click.
+                self.expanded = sample
             elif explicit:
                 self.request = None
                 self.open()
@@ -641,7 +642,7 @@ class WebDotController(QObject):
         return bool(initial and self.current(latest) and latest.target == initial.target
                     and latest.editor == initial.editor)
 
-    def continuation_origin(self):
+    def capsule_origin(self):
         web = self.runtime()
         initial = self.expanded
         if initial is None and web and trigger_mode(self.core._cfg) == "legacy":
@@ -650,34 +651,8 @@ class WebDotController(QObject):
         probe = self.probe
         if not initial or not probe or not self.matches(initial):
             return None
-        return initial.target, lambda: self.probe is probe and probe.recheck(initial)
+        def check():
+            return (self.runtime() is web and web.ready and not web.closed
+                    and self.probe is probe and probe.recheck(initial) and self.matches(initial))
 
-    def optimize(self):
-        web = self.runtime()
-        if self.expanded:
-            initial = self.expanded
-            self.close()
-        elif web and web.edge_target:
-            initial = self.context
-            origin = web.edge_target
-            web._hide_entries()
-            if not initial or initial.target != origin or trigger_mode(self.core._cfg) != "legacy":
-                return True
-        else:
-            return False
-
-        if not self.context or not self.matches(initial) or self.context.signature != initial.signature:
-            self.runtime().notice(self.core.tr("dot_no_text"), "warn")
-            return True
-        probe = self.probe
-
-        def still_matches():
-            if probe and (probe is not self.probe or not probe.recheck(initial)):
-                return False
-            return self.runtime() is web and web.ready and not web.closed and self.matches(initial)
-
-        self.reserved = True
-        self.reserved_until = self.clock() + 1
-        self.runtime().submit(lambda: self.core.process_selection(
-            select_field=True, expected_target=initial.target, validate_editor=still_matches))
-        return True
+        return initial, check

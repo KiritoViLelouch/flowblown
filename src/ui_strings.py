@@ -475,6 +475,7 @@ STRINGS = {
     "optimize_this_text": ("Optimize this text", "优化此文本"),
     "replace_needs_selection": ("Select text and click Use selection first", "请先选中文本并点击“使用选中文本”"),
     "selection_unreadable": ("Couldn’t read the selection. Nothing was sent.", "无法读取选区，未发送任何内容。"),
+    "capsule_manual_selection": ("Select the text yourself, then reopen the capsule.", "请手动选中文字，再重新打开胶囊。"),
     "continuation_size": ("Select a shorter draft to continue.", "请选择更短的文本再续写。"),
     "continuation_appended": ("Continuation appended · verified", "已追加续写 · 已验证"),
     "app_unknown": ("the active app", "当前应用"),

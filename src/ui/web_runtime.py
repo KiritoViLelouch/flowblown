@@ -10,7 +10,7 @@ from typing import Callable
 from uuid import uuid4
 
 from aoi.evidence import candidate_features
-from dot_trigger import MODES, trigger_mode
+from dot_trigger import Context, MODES, trigger_mode
 from intent_guard import IntentIssue, lint_intent
 from model_client import ADAPTERS, MODELS, ModelError, Operation, provider_failure_reason
 from .web_memory import MemoryActions
@@ -20,6 +20,7 @@ from industrial import constraints
 from .web_settings import SettingsActions, build_label, is_demo, is_live
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
+from undo_replacement import fingerprint
 from .contract.py.transport import ContractError, ShellTransport, notification, validate, validate_view
 
 OUTCOME_KINDS = {
@@ -104,6 +105,17 @@ class WindowFocus:
 
 
 @dataclass(repr=False)
+class CapsuleSelectionState:
+    origin: Context
+    check: Callable[[], bool]
+    anchor: dict | None
+    expires: float
+    phase: str = "opening"
+    proof: tuple | None = None
+    armed_at: float = 0
+
+
+@dataclass(repr=False)
 class ContinuationState:
     target: tuple
     anchor: dict | None
@@ -146,6 +158,7 @@ class WebRuntime(SettingsActions):
         self.closed = False
         self.picker = None
         self.gate = None
+        self.capsule_selection = None
         self.continuation = None
         self.continuation_request = None
         self.kept = None
@@ -202,6 +215,7 @@ class WebRuntime(SettingsActions):
         if not self.ready or self.closed:
             return
         if surface in VISIBLE_BLOCKERS:
+            self._dismiss_capsule_selection()
             self._hide_entries()
         transition = {}
         if surface in ("settings", "memory"):
@@ -271,6 +285,7 @@ class WebRuntime(SettingsActions):
         self.manual_draft = ""
         self.pending_confirm = self.prediction_target = self.gate = None
         self._window_focus = None
+        self._dismiss_capsule_selection()
         self.continuation = None
         self.ready = False
         if self.edge_target:
@@ -357,6 +372,9 @@ class WebRuntime(SettingsActions):
         now = self.clock()
         if self._window_focus and now >= self._window_focus.deadline:
             self._window_focus = None
+        selection = self.capsule_selection
+        if selection and (now >= selection.expires or not self.dots.matches(selection.origin)):
+            self._dismiss_capsule_selection()
         continuation = self.continuation
         if continuation and continuation.phase == "opening" and now - continuation.opened_at > 2:
             self._dismiss_continuation()
@@ -386,6 +404,117 @@ class WebRuntime(SettingsActions):
         x, y = point
         return {"monitor": monitor, "field_rect": [x, y, x, y], "mode": "docked"}
 
+    def _dismiss_capsule_selection(self):
+        if self.capsule_selection is not None:
+            self.capsule_selection = None
+            self._hide("capsule")
+
+    def _open_capsule_selection(self, anchor, origin):
+        if self.entry_blocked():
+            return
+        if not self.core.get_scenario():
+            self._show_onboarding()
+            return
+        self._hide_entries()
+        if origin is None:
+            self.notice(self.core.tr("capsule_manual_selection"), "warn")
+            return
+        editor, check = origin
+        state = self.capsule_selection = CapsuleSelectionState(editor, check, anchor, self.clock() + 30)
+        self._read_capsule_selection(state)
+
+    def _read_capsule_selection(self, state):
+        core = self.core
+        target, editor = state.origin.target, state.origin.editor
+        phase = state.phase
+        request = object()
+
+        def live():
+            return (self.ready and not self.closed and self.capsule_selection is state
+                    and state.phase == phase and self.clock() < state.expires
+                    and core._selection_target() == target)
+
+        def capture():
+            snapshot = None
+            try:
+                with core._selection_lock:
+                    if live() and state.check() and live():
+                        if phase == "selecting":
+                            snapshot = core.select_current_field(target, editor, state.proof, is_live=live)
+                        else:
+                            snapshot = core.continuation_selection(target, editor=editor)
+                        if (snapshot is not None and
+                                (not live() or core.continuation_selection(target, editor=editor) != snapshot)):
+                            snapshot = None
+                if snapshot is not None:
+                    draft, stamp, native = snapshot
+                    if phase == "sending" and (fingerprint(draft), stamp, native) != state.proof:
+                        snapshot = None
+                    elif phase == "sending" or (phase == "opening" and draft):
+                        dispatched = False
+
+                        def generate():
+                            nonlocal dispatched
+                            core._capture_app(target)
+                            anchor = core._selection_anchor(target)
+                            with core._selection_lock:
+                                if (not live() or core.continuation_selection(target, editor=editor) != snapshot
+                                        or not live()):
+                                    return
+                            dispatched = True
+                            core._run_request(draft, anchor, request, target, validate_editor=state.check)
+
+                        admitted = core._admit_draft(draft)
+                        if admitted:
+                            core._guarded_request(request, generate)
+                        self.post(lambda: self._finish_capsule_selection(state, None,
+                                                                         finished=dispatched or not admitted))
+                        return
+            except Exception as exc:
+                core.log(f"capsule selection: {type(exc).__name__}")
+                snapshot = None
+            self.post(lambda: self._finish_capsule_selection(state, snapshot))
+
+        self.submit(capture)
+
+    def _finish_capsule_selection(self, state, snapshot, *, finished=False):
+        if self.capsule_selection is not state:
+            return
+        if finished or snapshot is None or not self.dots.matches(state.origin):
+            self._dismiss_capsule_selection()
+            if not finished:
+                self.notice(self.core.tr("capsule_manual_selection"), "warn")
+            return
+        draft, stamp, native = snapshot
+        model = {"busy": False, "settings": False}
+        if state.phase == "opening" and draft == "":
+            state.phase, state.proof = "choice", snapshot
+            model["selection_prompt"] = "choice"
+        elif (state.phase == "selecting" and self.core._admit_draft(draft)
+              and self._valid_continuation_prefix(draft)):
+            state.phase, state.proof = "confirm", (fingerprint(draft), stamp, native)
+            # A double click that survives the surface replacement is not consent to send.
+            delay_ms = max(600, min(5000, int(self.core.user32.GetDoubleClickTime())))
+            state.armed_at = self.clock() + delay_ms / 1000
+            model.update(selection_prompt="confirm", selection_chars=len(draft), selection_delay_ms=delay_ms)
+        else:
+            self._dismiss_capsule_selection()
+            return
+        self._show("capsule", model, state.anchor)
+
+    def _capsule_selection_action(self, state, name):
+        if name == "dismiss":
+            self._dismiss_capsule_selection()
+        elif name == "select_current_field" and state.phase == "choice":
+            state.phase = "selecting"
+            self._hide("capsule")
+            self._read_capsule_selection(state)
+        elif (name == "optimize_selected_field" and state.phase == "confirm"
+              and self.clock() >= state.armed_at):
+            state.phase = "sending"
+            self._hide("capsule")
+            self._read_capsule_selection(state)
+
     def _dismiss_continuation(self):
         if self.continuation is not None:
             if self.settings_return is self.continuation:
@@ -397,11 +526,12 @@ class WebRuntime(SettingsActions):
     def _open_continuation(self, anchor):
         if self.entry_blocked() or self.dots is None:
             return
-        origin = self.dots.continuation_origin()
+        origin = self.dots.capsule_origin()
         if origin is None:
             self.notice(self.core.tr("selection_unreadable"), "warn")
             return
-        target, check = origin
+        editor, check = origin
+        target = editor.target
         state = self.continuation = ContinuationState(target, anchor, self.clock())
         self._hide_entries()
         core = self.core
@@ -410,9 +540,10 @@ class WebRuntime(SettingsActions):
             selection, settings, memory = None, None, None
             try:
                 with core._selection_lock:
-                    if self.continuation is state:
-                        selection = core.continuation_selection(target)
-                    if selection is not None and (not check() or core.continuation_selection(target) != selection):
+                    if self.continuation is state and check() and self.continuation is state:
+                        selection = core.continuation_selection(target, editor=editor.editor)
+                    if (selection is not None and
+                            core.continuation_selection(target, editor=editor.editor) != selection):
                         selection = None
                 if selection is not None:
                     settings = core.continuation_settings()
@@ -432,6 +563,10 @@ class WebRuntime(SettingsActions):
             self.notice(self.core.tr("selection_unreadable"), "warn")
             return
         prefix, _stamp, _native = selection
+        if prefix and not prefix.strip():
+            self._dismiss_continuation()
+            self.notice(self.core.tr("capsule_manual_selection"), "warn")
+            return
         if not self._valid_continuation_prefix(prefix):
             self._dismiss_continuation()
             self.notice(self.core.tr("continuation_size"), "warn")
@@ -742,7 +877,8 @@ class WebRuntime(SettingsActions):
         # Only allow the exception for a fresh, independently matched external
         # editor. A consent gate, confirmation or active result always wins.
         blockers = VISIBLE_BLOCKERS.intersection(self.surface_ids)
-        if self.continuation or self.core._chip["busy"] or blockers - {"settings", "memory"}:
+        if (self.continuation or self.capsule_selection or self.core._chip["busy"]
+                or blockers - {"settings", "memory"}):
             return True
         if not blockers:
             return False
@@ -951,7 +1087,7 @@ class WebRuntime(SettingsActions):
             self._manual_finished(request)
 
     def _chip_track(self, found):
-        if trigger_mode(self.core._cfg) != "legacy":
+        if self.capsule_selection is not None or trigger_mode(self.core._cfg) != "legacy":
             return
         if not found:
             # A denial/blur ends the old dwell even when no capsule was visible.
@@ -1355,6 +1491,9 @@ class WebRuntime(SettingsActions):
             self.notice_token = None
         if surface == "prediction":
             self.prediction_target = None
+        if surface == "capsule" and self.capsule_selection is not None:
+            self._dismiss_capsule_selection()
+            return
         if surface == "capsule" and self.dots:
             if self.edge_target and self.dots.context:
                 # A close must not re-open the same edge on the very next tick.
@@ -2261,6 +2400,10 @@ class WebRuntime(SettingsActions):
                 self._render_picker()
 
     def _intent(self, surface, name, args, *, source_window=0, source_activation=None):
+        if surface == "capsule" and self.capsule_selection is not None:
+            if not self.pending_confirm:
+                self._capsule_selection_action(self.capsule_selection, name)
+            return
         if surface == "review" and self.continuation:
             if name == "dismiss":
                 self._dismiss_continuation()
@@ -2295,9 +2438,9 @@ class WebRuntime(SettingsActions):
             else:
                 self.show_entry(self.anchors[surface], capsule=True)
         elif surface == "capsule" and name == "optimize":
-            if self.dots and self.dots.optimize():
-                return
-            if self.dots is None:
+            if self.dots:
+                self._open_capsule_selection(self.anchors[surface], self.dots.capsule_origin())
+            else:
                 self.core._begin_capsule_rewrite(self._hide_entries, lambda _delay, call: self.post(call))
         elif surface == "capsule" and name == "open_continuation":
             self._open_continuation(self.anchors[surface])

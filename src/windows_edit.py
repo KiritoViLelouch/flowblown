@@ -104,6 +104,26 @@ class WindowsEdit:
             return None
         return EditorState(identity, text, selection)
 
+    def select_all(self, target, caret_stamp, *, is_live):
+        """Select a verified EDIT's contents without keyboard or clipboard input."""
+        before = self.read(target, selection_only=True)
+        if (before is None or before.stamp() != caret_stamp
+                or before.selection[0] != before.selection[1]):
+            return None
+        control = target[1]
+        length = self._send(control, WM_GETTEXTLENGTH)
+        if (length is None or not 0 < length <= MAX_READ_UNITS or not is_live()
+                or self._identity(target) != before.identity or self._selection(control) != before.selection
+                or self.current_target() != target):
+            return None
+        if self._send(control, EM_SETSEL, 0, length) is None:
+            return None
+        after = self.read(target)
+        if (after is None or after.identity != before.identity or after.selection != (0, length)
+                or len(utf16(after.text)) != length * 2):
+            return None
+        return after
+
     def apply(self, target, plan, *, is_live=None):
         """Replace the verified span on this control only. Never retry an ambiguous send."""
         text = ctypes.create_unicode_buffer(plan.replacement)

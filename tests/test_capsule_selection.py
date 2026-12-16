@@ -1,0 +1,282 @@
+"""Focused editor capture through the production capsule and isolated Win32/UIA doubles."""
+
+from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest import TestCase
+from unittest.mock import Mock
+
+from ui_fixture import UIFixture
+from dot_trigger import Context
+from ui.contract.py.transport import ContractError, FakeShell, notification, validate_view
+from ui.web_runtime import WebRuntime
+from undo_replacement import EditorState
+from windows_edit import EM_SETSEL, WM_GETTEXTLENGTH, WindowsEdit
+
+
+class CapsuleFixture(TestCase):
+    target = (501, 502)
+    identity = (42, 8)
+    draft = "Read the selected part."
+    anchor = {"monitor": "DISPLAY1", "field_rect": [360, 250, 380, 270], "mode": "field"}
+
+    def setUp(self):
+        fixture = UIFixture(config={"scenario": "development", "language": "en"}, portable_live=True)
+        self.addCleanup(fixture.close)
+        self.core = fixture.app
+        self.core.log = Mock()
+        self.core._capture_app = Mock()
+        self.core._run_request = Mock()
+        self.core._selection_target = Mock(return_value=self.target)
+        self.core.continuation_selection = Mock(return_value=("", ("caret",), True))
+        self.core.select_current_field = Mock()
+        self.core._restore_focus = Mock(side_effect=AssertionError("Unexpected focus transfer"))
+        self.core.tap_ctrl = Mock(side_effect=AssertionError("Unexpected keyboard injection"))
+        self.core.get_clipboard_text = Mock(side_effect=AssertionError("Unexpected clipboard access"))
+        self.core.run_continuation = Mock(side_effect=AssertionError("Unexpected generation"))
+        self.core.continuation_settings = Mock(return_value=SimpleNamespace(model="openai:fixture"))
+        self.core.continuation_preferences = Mock(return_value=None)
+        self.core.continuation_preferences_enabled = Mock(return_value=False)
+        self.core.user32.GetDoubleClickTime.return_value = 500
+        self.clock = 400.0
+        self.shell = FakeShell()
+        context = Context(self.target[0], self.clock, target=self.target, editor=self.identity)
+        self.check = Mock(return_value=True)
+        matches = Mock(side_effect=lambda sample: self.core._selection_target() == sample.target)
+        self.dots = SimpleNamespace(expanded=False, hide_entries=Mock(), matches=matches,
+                                    capsule_origin=Mock(return_value=(context, self.check)))
+        self.runtime = WebRuntime(self.core, self.shell, submit=lambda fn: fn(), post=lambda fn: fn(),
+                                  clock=lambda: self.clock, dots=self.dots)
+        self.core._ui_sink = self.runtime.dispatch
+        self.shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
+        self.runtime.show_entry(self.anchor, capsule=True)
+
+    def intent(self, name, identifier=None):
+        self.shell.emit("intent", surface_id=identifier or self.runtime.surface_ids["capsule"], name=name, args={})
+
+    def select_all(self):
+        selected = (self.draft, ("entire field",), True)
+
+        def apply(target, editor, caret, *, is_live):
+            self.assertEqual((target, editor, caret), (self.target, self.identity, ("", ("caret",), True)))
+            self.assertTrue(is_live())
+            self.core.continuation_selection.return_value = selected
+            return selected
+
+        self.core.select_current_field.side_effect = apply
+        self.intent("select_current_field")
+
+    def test_empty_capsule_manual_choice_never_selects_or_transfers_focus(self):
+        self.intent("optimize")
+        self.assertEqual(self.shell.model("capsule")["selection_prompt"], "choice")
+        self.intent("dismiss")
+        self.assertIsNone(self.shell.model("capsule"))
+        self.core.select_current_field.assert_not_called()
+        self.core._run_request.assert_not_called()
+        self.core._restore_focus.assert_not_called()
+
+    def test_explicit_selection_requires_a_fresh_confirmation_and_only_sends_once(self):
+        self.intent("optimize")
+        choice = self.runtime.surface_ids["capsule"]
+        self.select_all()
+        confirm = self.runtime.surface_ids["capsule"]
+        self.assertNotEqual(choice, confirm)
+        self.assertEqual(self.shell.model("capsule")["selection_chars"], len(self.draft))
+        self.assertNotIn(self.draft, str(self.shell.model("capsule")))
+        self.intent("select_current_field", choice)
+        self.intent("optimize_selected_field", confirm)
+        self.core._run_request.assert_not_called()
+        self.clock += 1
+        self.intent("optimize_selected_field", confirm)
+        self.intent("optimize_selected_field", confirm)
+        self.core.select_current_field.assert_called_once()
+        self.core._run_request.assert_called_once()
+        self.assertEqual(self.core._run_request.call_args.args[0], self.draft)
+
+    def test_changed_focus_invalidates_choice_before_select_all(self):
+        self.intent("optimize")
+        self.core._selection_target.return_value = (909, 910)
+        self.intent("select_current_field")
+        self.assertIsNone(self.shell.model("capsule"))
+        self.core.select_current_field.assert_not_called()
+        self.core._run_request.assert_not_called()
+
+    def test_same_text_at_different_selection_position_invalidates_confirmation(self):
+        self.intent("optimize")
+        self.select_all()
+        self.core.continuation_selection.return_value = (self.draft, ("different range",), True)
+        self.clock += 1
+        self.intent("optimize_selected_field")
+        self.assertIsNone(self.shell.model("capsule"))
+        self.core._run_request.assert_not_called()
+
+    def test_selected_text_continues_directly_and_is_copy_only_for_uia(self):
+        self.core.continuation_selection.return_value = (self.draft, ("range",), False)
+        self.intent("open_continuation")
+        model = self.shell.model("review")["continuation"]
+        self.assertEqual(model["prefix"], self.draft)
+        self.assertTrue(model["selected"])
+        self.assertFalse(model["can_append"])
+        self.core.select_current_field.assert_not_called()
+        self.core.run_continuation.assert_not_called()
+
+    def test_normal_optimize_sends_only_the_verified_selected_text(self):
+        self.core.continuation_selection.return_value = (self.draft, ("range",), False)
+        self.intent("optimize")
+        self.assertIsNone(self.shell.model("capsule"))
+        self.core._run_request.assert_called_once()
+        self.assertEqual(self.core._run_request.call_args.args[0], self.draft)
+        self.core.select_current_field.assert_not_called()
+
+    def test_unreadable_and_whitespace_selections_do_not_open_manual_input(self):
+        identifier = self.runtime.surface_ids["capsule"]
+        for snapshot in (None, ("  ", ("range",), False)):
+            with self.subTest(snapshot=snapshot):
+                self.core.continuation_selection.return_value = snapshot
+                self.intent("open_continuation", identifier)
+                self.assertIsNone(self.shell.model("review"))
+                self.runtime.show_entry(self.anchor, capsule=True)
+                identifier = self.runtime.surface_ids["capsule"]
+        self.core.run_continuation.assert_not_called()
+
+    def test_verified_caret_opens_manual_input_without_reading_other_text(self):
+        self.intent("open_continuation")
+        model = self.shell.model("review")["continuation"]
+        self.assertFalse(model["selected"])
+        self.assertEqual(model["prefix"], "")
+        self.core.continuation_preferences.assert_not_called()
+
+
+class TextRange:
+    def __init__(self, span, text, rectangles=()):
+        self.span, self.rectangles = span, rectangles
+        self.GetText = Mock(return_value=text)
+
+    def CompareEndpoints(self, first, other, second):
+        return self.span[first] - other.span[second]
+
+    def Compare(self, other):
+        return self.span == other.span
+
+    def GetBoundingRectangles(self):
+        return self.rectangles
+
+
+class UiaCaptureTests(TestCase):
+    target = (133, 144)
+    editor = (77, 9)
+
+    def setUp(self):
+        fixture = UIFixture(config={"scenario": "development"}, portable_live=True)
+        self.addCleanup(fixture.close)
+        self.core = fixture.app
+        self.core.UIA_OK = True
+        self.core._selection_target = Mock(return_value=self.target)
+        self.core._native_edit = Mock(return_value=False)
+        self.core.user32.GetWindowThreadProcessId.side_effect = self._pid
+        value = SimpleNamespace(IsReadOnly=False)
+        self.pattern = SimpleNamespace(SupportedTextSelection=True, GetSelection=Mock())
+        self.node = SimpleNamespace(ProcessId=8, ControlTypeName="EditControl", IsPassword=False,
+                                    IsEnabled=True, IsOffscreen=False, HasKeyboardFocus=True,
+                                    GetRuntimeId=lambda: self.editor,
+                                    GetPattern=lambda key: value if key == "value" else self.pattern)
+        self.core.auto = SimpleNamespace(UIAutomationInitializerInThread=lambda **_: nullcontext(),
+                                         GetFocusedControl=Mock(return_value=self.node),
+                                         PatternId=SimpleNamespace(ValuePattern="value", TextPattern="text"),
+                                         TextPatternRangeEndpoint=SimpleNamespace(Start=0, End=1))
+        self.bounds = (SimpleNamespace(left=110, top=120, right=220, bottom=145),)
+
+    @staticmethod
+    def _pid(_window, pid):
+        pid._obj.value = 8
+        return 32
+
+    def test_nonempty_range_with_transient_empty_text_is_read_once_more(self):
+        selection = TextRange((3, 15), "selected text", self.bounds)
+        selection.GetText.side_effect = ["", "selected text"]
+        self.pattern.GetSelection.return_value = [selection]
+        self.assertEqual(self.core.continuation_selection(self.target, editor=self.editor)[0], "selected text")
+        self.assertEqual(selection.GetText.call_count, 2)
+
+    def test_nonempty_empty_text_or_missing_bounds_never_returns_caret(self):
+        for rectangles in (self.bounds, ()):
+            with self.subTest(bounds=bool(rectangles)):
+                selection = TextRange((3, 15), "", rectangles)
+                self.pattern.GetSelection.return_value = [selection]
+                self.assertIsNone(self.core.continuation_selection(self.target, editor=self.editor))
+
+    def test_caret_can_be_proven_without_reading_text(self):
+        caret = TextRange((5, 5), "never read")
+        self.pattern.GetSelection.return_value = [caret]
+        self.assertEqual(self.core.continuation_selection(self.target, editor=self.editor)[0], "")
+        caret.GetText.assert_not_called()
+
+    def test_document_and_wrong_editor_are_never_selected_as_a_field(self):
+        caret = TextRange((5, 5), "")
+        self.pattern.GetSelection.return_value = [caret]
+        self.pattern.DocumentRange = Mock()
+        snapshot = self.core.continuation_selection(self.target, editor=self.editor)
+        self.node.ControlTypeName = "DocumentControl"
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, snapshot, is_live=lambda: True))
+        self.node.ControlTypeName = "EditControl"
+        self.assertIsNone(self.core.select_current_field(self.target, (900,), snapshot, is_live=lambda: True))
+        self.pattern.DocumentRange.Select.assert_not_called()
+
+    def test_protected_control_is_never_read_even_if_range_claims_text(self):
+        self.node.IsPassword = True
+        self.assertIsNone(self.core.continuation_selection(self.target, editor=self.editor))
+        self.pattern.GetSelection.assert_not_called()
+
+    def test_ui_automation_selects_and_reads_the_scoped_edit_range(self):
+        caret = TextRange((5, 5), "")
+        field = TextRange((0, 13), "A whole field", self.bounds)
+        field.GetEnclosingControl = Mock(return_value=self.node)
+        self.pattern.DocumentRange = field
+        self.pattern.GetSelection.return_value = [caret]
+
+        def select(**_kwargs):
+            self.pattern.GetSelection.return_value = [field]
+            return True
+
+        field.Select = Mock(side_effect=select)
+        origin = self.core.continuation_selection(self.target, editor=self.editor)
+        snapshot = self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True)
+        self.assertEqual(snapshot[0], "A whole field")
+        self.assertFalse(snapshot[2])
+        field.Select.assert_called_once_with(waitTime=0)
+
+
+class NativeCaptureTests(TestCase):
+    def test_select_all_uses_only_the_original_edit_and_checks_readback(self):
+        target, identity = (501, 502), ("native",)
+        edit = object.__new__(WindowsEdit)
+        caret = EditorState(identity, "", (3, 3))
+        full = EditorState(identity, "abc😀", (0, 5))
+        edit.read = Mock(side_effect=[caret, full])
+        edit.current_target = Mock(return_value=target)
+        edit._identity = Mock(return_value=identity)
+        edit._selection = Mock(return_value=caret.selection)
+        edit._send = Mock(side_effect=[5, 0])
+        self.assertEqual(edit.select_all(target, caret.stamp(), is_live=lambda: True), full)
+        self.assertEqual([call.args for call in edit._send.call_args_list],
+                         [(target[1], WM_GETTEXTLENGTH), (target[1], EM_SETSEL, 0, 5)])
+        edit.read.side_effect = [caret]
+        edit._send.reset_mock()
+        edit._send.side_effect = [5]
+        self.assertIsNone(edit.select_all(target, caret.stamp(), is_live=lambda: False))
+        edit._send.assert_called_once_with(target[1], WM_GETTEXTLENGTH)
+
+
+class CapsuleContractTests(TestCase):
+    def test_only_confirmation_exposes_a_count_and_no_intent_carries_text(self):
+        base = {"busy": False, "settings": False}
+        validate_view("capsule", dict(base, selection_prompt="choice"))
+        validate_view("capsule", dict(base, selection_prompt="confirm", selection_chars=7, selection_delay_ms=600))
+        for invalid in (dict(base, selection_prompt="confirm"),
+                        dict(base, selection_prompt="choice", selection_chars=7),
+                        dict(base, selection_prompt="choice", text="draft")):
+            with self.assertRaises(ContractError):
+                validate_view("capsule", invalid)
+        for name in ("select_current_field", "optimize_selected_field"):
+            with self.assertRaises(ContractError):
+                notification("intent", {"surface_id": "capsule-4", "name": name, "args": {"text": "draft"}},
+                             "from_shell")
