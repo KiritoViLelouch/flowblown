@@ -22,9 +22,26 @@
 ### 胶囊、模型与恢复
 
 1. 在可写的普通文本框里放一小段测试文字，留一个光标。点胶囊上的「优化」后，先试「让我自己选」。再试「全选当前输入框」，核对选区和字数后可取消。只有点「优化所选文字」才发送整段。选区或焦点改变后不应继续发送。密码框、只读框和不能确认归属的网页区域不能作为全选目标。
-2. 选中局部文字后点「接着写」，检查开头是否原样出现。确认只有光标时可手填。若无法核实选区，回到原框重新选择。可用进度陈述测试续写，留意是否替对方答话、承诺额外工作或捏造检查结果。预览通过后再决定是否追加。
+2. 在多行文本框里分别将光标停在末尾、放在中间、只选中一部分、全部选中。逐次打开「接着写」，检查首屏包含整个输入框，原框和剪贴板没有变化。先检查全文，再决定是否生成。生成后检查口吻和衔接，只有确认追加才应把新内容接到末尾。改过待续写草稿、切换目标或修改原文时，先查看状态并手动复制。
 3. 在结果窗点模型名，选择新模型。选择本身不发送，旧稿仍显示实际生成它的模型。本窗口切换候选或进入「调整」后，单条生成沿用新选择。「跟随版本」恢复各条自己的模型，新一轮独立优化使用设置中的默认值。重写全部按各条原模型生成，重试使用该次失败的模型。换供应商时先试取消，确认没有额外生成。
 4. 失败时核对原因、原稿和已生成的版本。只反馈版本、操作、阶段、错误类别与状态码。请勿发送日志全文、凭据、截图中的正文或个人配置。
+
+### 从首启走到结果
+
+1. 在独立配置内检查首次引导可关闭，重启后不会反复弹出。在「设置 → 通用 → 练习中心」重开新手教程。试试上一步、下一步、开始练习与返回。只浏览说明不应算作已完成真实操作。进入教程本身不会发送草稿。
+2. 右击圆点，尝试点「打开设置」「展开胶囊」等可用行。确认未注册和不可用的动作能说明原因。检查不同缩放下的圆点、悬停、拖动和再展开。把「退出」留到最后。
+3. 在两个可写的普通文本框中分别写入相同的「前言。请整理会议记录。结尾。」。仅在第一个框选中中间一句，试用不同模型的三个候选。生成中应显示进度。有结果时立即可选，失败只出现在对应条目。重试前核对失败原因和目标模型。再用稍长的合成草稿试一次。
+4. 单击各候选只切换预览。双击准备采用的一条，检查只替换一次，首尾保留，第二框未改。核对整框后点撤销。再试单条重写、换模型后双击、普通替换和撤销。换到第二个框或手动改了原文后不应错写。遇到无法核实的编辑器，使用保留的结果手动复制。
+5. 已安装语音包时，在候选里点「语音补充」并说出一条修改要求。先看转写，分别试取消、编辑和「发送并调整」。确认后检查新版本和原版仍可切换。测试空录音、麦克风不可用及取消时，原文和原有修改要求都应保留。录音不上传，主动发送的文字会交给所选模型。
+
+### 画像练习
+
+在独立测试配置的「记忆中心」分别查看规则学习、画像学习、草稿授权和应用状态。画像开关对该配置所有场景与项目生效，画像内容分别归纳。只用合成材料。
+
+1. 允许画像学习和本人草稿，先不开应用。分别在「草稿与语音」输入三份自己编写的不同短稿，逐篇勾选本人原稿。只有同意向所选模型发送测试文字时才点生成。也可以用已确认的编辑和已提交的修改要求。未提交的输入不算。
+2. 查看「自画像」和「发言习惯」里的来源与计数。重复趋势要有至少三份独立样本支持，且支持比例达到三分之二。检查临时要求、重复输入或未认领的原稿不会被当成稳定习惯。
+3. 确认一条建议并允许应用。在同一场景下重开，核对风格仍在。分别试纠正、忘记、只暂停学习和只暂停应用。把已确认的简洁偏好与本次明确的详细要求对照。画像只允许随请求附带最多三条已确认的固定风格提示，画像自述和证据原文不作为画像发送。
+4. 导出当前范围到一个新的本地 JSON 文件，核对后妥善保管。只在一次性配置验证撤回和清空。撤回本人草稿会移除该配置下各范围的草稿样本，清空画像会清掉所有范围的画像和画像授权。普通规则、项目指令、历史和导出文件需要分开管理。
 
 ## English
 
@@ -45,6 +62,23 @@ Use synthetic text. Check the model and preference notice before sending. Genera
 ### Field selection, models and recovery
 
 1. Place the caret in a writable text field. Choose Optimize from the capsule and try selecting text yourself. Try selecting the entire field and cancel at the character count. Sending the whole field requires another explicit click. Move focus or change the selection before confirming and check that nothing is sent. Never use private text for these checks.
-2. Select a few words before opening Continue. Check the exact prefix. A verified caret allows manual entry. If the range cannot be verified, select again in the original field. For a progress update, check for a reply in the wrong voice, an unsolicited commitment or an invented finding. Confirm any append yourself.
+2. With the caret at the end, in the middle, with a partial selection and with all text selected, open Continue in a multiline field. Look for the full field every time. Check the editor and clipboard are unchanged. Review the entire outgoing draft. Check the author’s voice and the join. Only a confirmed append should add text at the end. If you edit the draft, change fields or change the source text, check the status and use manual copy.
 3. Choose another model on a result. The choice should make no request and leave the previous version attributed to its actual model. Switch candidates and open Refine. Check the selected model stays active for single revisions in this window. Follow the version restores per-version routing. A new optimization uses your settings. Batch actions keep individual models and retry repeats the failed route. Cancel a provider change and check no request occurs.
 4. On failure, check the reason, original and retained versions. Report only the build, steps, stage, error category and status code. Keep full logs, drafts, credentials and local settings private.
+
+### From first launch to a result
+
+1. With a disposable profile, dismiss first-run setup and restart. Open Settings → General → Practice guide. Navigate both ways, practice a step and return. Reading instructions alone should not mark an action as complete. Opening the tutorial must not send a prompt.
+2. Right-click the dot and try available rows, including Settings and the capsule. Check unavailable rows, focus, zoom, hover and dragging. Save Quit for last.
+3. Put “Intro. Please review the outline. End.” in two ordinary text fields. Select only the middle sentence of the first. Try three candidates with different models. Expect progress during generation, usable results as they arrive and slot-specific failures. Check the error and target before retrying. Try a longer synthetic draft as well.
+4. Click a candidate once to preview, twice to replace. Check a single edit, both surrounding sentences and the untouched second field. Undo. Try ordinary replacement and double-clicking a revision after changing models. Switching fields or changing the original must never redirect a write. If a target cannot be verified, copy the retained result manually.
+5. With the voice pack installed, choose **Voice feedback** on a candidate. Speak a revision, inspect the transcript and try cancel, edit and **Send & refine**. Check that the new and previous versions remain accessible. Check that silence, unavailable input and cancellation preserve your draft and typed feedback. Recording stays local. Text you send goes to the selected model.
+
+### Portrait exercise
+
+Use a disposable profile and synthetic examples. Check rule learning, portrait learning, draft permission and style application in Memory Center. Portrait switches apply across this profile. Observations and choices are scoped to the current scenario and project.
+
+1. Enable portrait learning and draft permission. Leave application off. In Draft & voice, mark three different short drafts as your own, one at a time. Only submit if you agree to send the synthetic text to the selected provider. Saved edits and submitted feedback can also contribute. Unsubmitted typing should not count.
+2. Check the portrait, writing habits and source counts. A pattern needs three independent examples covering at least two thirds of the samples. A one-time instruction, a duplicate or an unclaimed draft should not become a permanent style.
+3. Approve a style and enable application. Restart in the same context. Check correction, forgetting and pausing learning or use separately. Try an explicit request for detail with a concise preference. A request can include up to three approved fixed portrait hints. Biographical notes and source passages stay out of portrait hints.
+4. Export this context to a new local JSON file. Keep it private. Test revocation and clearing only in the disposable profile. Withdrawing draft permission removes draft observations across contexts. Clearing portraits resets all portraits and their permissions. Manage ordinary rules, project instructions, history and exported files separately.

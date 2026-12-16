@@ -29,15 +29,15 @@ You're halfway through a prompt when you remember two things: the deadline matte
 
 These are illustrative drafts. **The result is still a prompt.** You decide when and where to use it.
 
-1. **Select** the text in a supported editor. Open the floating control or press `Win + Alt + O` to optimize it with your configured model.
+1. **Select** text in a supported field. Choose **Optimize** on the capsule or press `Win + Alt + O`. With just a caret, the capsule offers to select the entire field or let you select the text yourself. Review the count and confirm before sending the whole field.
 2. **Compare** the original with up to six candidates. Try a shorter and a more detailed version from the same model, or choose different models. Edit a phrase yourself, give one candidate feedback, or revisit a previous version.
-3. **Copy or replace.** Copy leaves the editor alone. Replace checks the target and selection again. If they changed, FlowBlown stops rather than writing into the wrong field.
+3. **Copy or replace.** Click once to preview. Double-click the same candidate version or choose **Replace** to apply it. FlowBlown rechecks the field and selection. If the target cannot be verified, your result stays available to copy.
 
 After a replacement, look for **Verified**, **Not replaced**, or **Unconfirmed**. If FlowBlown can't verify the result, check the editor before retrying. Undo is available when the app can safely track the edit.
 
 ## Continue a draft
 
-Choose **Continue** to keep the opening exactly as you wrote it. Check the model and preference notice, then choose **Generate continuation**. The window separates your words from the proposed ending.
+Open **Continue** and check the draft. FlowBlown brings in the whole verified writable field even if you selected a few words or left the caret in the middle. Review the receiving model and preferences, then choose **Generate continuation**. Your words and the proposed ending appear separately.
 
 <p align="center">
   <img src="assets/flowblown/continue-after.png" width="690" alt="FlowBlown shows an original weekly report prompt above a proposed ending. A field length limit prevents appending, so the user can copy the ending or the full draft.">
@@ -46,12 +46,12 @@ Choose **Continue** to keep the opening exactly as you wrote it. Check the model
 *Windows 1.0 candidate, Chinese interface. The test draft asks for a sample weekly report. The suggested ending adds “and outline the next steps.” The original field is full, so nothing is appended.*
 
 - **Copy continuation** takes only the new words. In copy-only mode, **Copy full draft** includes the opening too.
-- **Confirm and append** is available only for a supported native Windows text field with a verifiable selection. If the target changes or the field rejects the text, the proposed ending stays available for manual copying.
+- **Confirm and append** adds the new text at the end of the original field when the target and content can be verified. If you changed the draft, changed fields or edited the original, check your text and copy manually.
 
 <details>
 <summary><b>What happens before generation?</b></summary>
 
-The panel shows the selected text, the model that will receive it and whether confirmed preferences apply. If there is no usable selection, you can type an opening in the panel. Opening this panel does not send a continuation request.
+Opening this panel sends no request and puts no text on the clipboard. If FlowBlown cannot safely read the field, the panel offers a recovery step. To send a smaller excerpt, edit the draft before generating.
 
 <p align="center">
   <img src="assets/flowblown/continue-before.png" width="620" alt="Before generation, the Chinese panel identifies the model and explains that the editor supports copying only.">
@@ -71,19 +71,23 @@ Both screenshots show the actual Windows WebView2 interface with synthetic text 
 
 ## Memory and privacy
 
-**Long-term memory is off by default.** When you opt in, FlowBlown can learn from edits and feedback you authorize. For example, you might prefer a deadline in the first sentence of a work prompt. In **Memory Center**, inspect what matches a draft, edit a preference or remove it.
+**Long-term memory is off by default.** In **Memory Center**, manage rule learning and your portrait separately. You can describe your role, field, goals and boundaries. The portrait does not scan your notes or read memory from other applications.
+
+**Teach it your style.** With portrait learning on, submitted edits and feedback can contribute local features. To contribute drafts too, opt in and mark each draft you wrote. A pattern needs at least three independent samples and support from two thirds of the samples in the same scenario and project. Review the sources, approve a suggestion, correct it or forget it. You can pause learning and application independently, export the current portrait or clear all portraits.
+
+**What travels with a request.** Enable application to include up to three approved style instructions. Your explicit instructions for this draft take priority. The portrait sends no biographical notes or source passages. The draft you submit and other context you have separately authorized still go to your model.
 
 | Control | What it changes |
 |---|---|
 | **Local memory** | Learning, applying preferences and sharing personal examples have separate controls. You can review permissions, limit retention or clear memory. |
-| **Continue** | Sends the draft to the displayed model when you ask it to generate. With permission, matching style preferences you entered or edited can travel with it. It does not use personal example pairs or add the continuation to rewrite history. |
+| **Continue** | Sends the entire displayed draft to the selected model when you ask to generate. Authorized style preferences may travel with it. Continuation does not use personal example pairs or add to rewrite history. |
 | **Rewrite history** | When enabled, stores checked outcomes after replacement attempts. Copying alone adds no history entry. You can reopen the last rewrite for ten minutes in the same session, even with history off. |
 | **Model requests** | Optimization can send the selected text and allowed context to your configured provider. Multiple candidates can mean multiple requests. Local storage does not make generation offline. |
 
 <details>
 <summary><b>Clipboard and optional context</b></summary>
 
-Some editors require the Windows clipboard to read or replace a selection. If FlowBlown can't read the selection and offers clipboard text instead, review it before confirming. The clipboard may contain something unrelated.
+Some editors need the Windows clipboard for replacement. If focus, text or clipboard ownership changes, check the editor and copy the retained candidate yourself. Web forms may hide length limits. Paste manually and review short fields with known limits.
 
 The separate context prediction tool can use recent local Codex or DSH session content in a model request. Leave it unused if that context is sensitive. You don't need it to optimize a selection or continue a draft.
 
@@ -97,11 +101,15 @@ The main ZIP supports text on its own. The optional **Voice** ZIP adds offline d
 2. In Settings, configure a provider and choose a model. The candidate includes routes for OpenCode Go, Google Gemini, DeepSeek, OpenAI and Anthropic. Availability and costs depend on your account.
 3. Start with a non-sensitive draft. Open the floating control with `Win + Alt + P` and choose **Optimize** or **Continue**. Use `Win + Alt + Z` to reopen the last rewrite.
 
+**New here?** Open **Practice guide** at the end of setup or return from **Settings → General → Practice guide**. Choose **Hide guide & practice**, try a real action, then reopen the guide to see progress. You can skip exercises that use a provider, microphone or additional permissions.
+
 **Write a draft.** Open Settings → **Draft & voice**. Type, paste, or click **Choose voice pack** and select the Voice ZIP directly. You can also import a compatible `ggml-large-v3-turbo-q5_0.bin` from a previous copy. Click **Start recording**, then **Stop & transcribe**. Edit the appended text before choosing **Send & optimize**. FlowBlown transcribes audio locally. It never downloads a model on startup.
+
+**Speak a revision.** Select a ready candidate and choose **Voice feedback**. Stop, check the transcript, then choose **Send & refine**. In Refine, you can add it to existing typed feedback and edit the combined text. Cancelling recording or transcription sends no generation request.
 
 Without a pack, try [Windows voice typing](https://support.microsoft.com/en-us/accessibility/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc) in the focused text box. **Win + H uses Microsoft Azure online.** [Voice access](https://support.microsoft.com/en-us/accessibility/windows/voice-access/set-up-voice-access) can work offline after setup on supported Windows 11 devices and languages. You start either feature yourself. See the [test notes](ACCEPTANCE.md) for unverified cases.
 
-Closing Settings leaves FlowBlown running. Right-click its icon in the notification area to check active shortcuts, reopen Settings or quit. If a shortcut conflicts, use the one shown in the shortcut guide.
+Closing Settings leaves FlowBlown running. Right-click the dot to see active shortcuts and click an available row to optimize, open the capsule, reopen a result, open Settings or quit. The notification area also provides Settings and Quit.
 
 ## Why FlowBlown?
 
@@ -109,7 +117,7 @@ My thoughts tend to jump ahead of my sentences. **Flow** is how those ideas move
 
 ## Project status
 
-**1.0 candidate · Windows 11 x64.** Targeted checks covered continuation, copying a selected candidate, and replacement safeguards in a native Windows test editor. They used synthetic text, an in-memory clipboard and no live provider calls. Independent testing and final user acceptance are pending. Compatibility with third-party editors varies.
+**1.0 candidate · Windows 11 x64.** Tests used synthetic drafts in native Windows controls and ordinary text fields in Edge, Chrome and Electron to check replacement and undo. We used controlled responses for recovery checks and separate live model requests with synthetic text. Test your own microphone and editor before relying on the candidate. Custom web editors may behave differently.
 
 - **Build & distribution** · [Windows build](BUILD.md) · [Third-party notices](NOTICE.md) · [Release assets](https://github.com/KiritoViLelouch/flowblown/releases). No installers, credentials or model weights are committed to this source tree.
 - **Feedback:** For a reproducible report, include the Windows version, editor, a made-up prompt and the expected and actual behavior. Leave out credentials, private drafts and clipboard contents.
