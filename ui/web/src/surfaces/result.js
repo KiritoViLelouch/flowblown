@@ -113,7 +113,7 @@ export function result(kit, model) {
   const head = root.querySelector('.result-head');
   mountCandidateVoice(kit, head, head?.querySelector('[data-act="review"], [data-act="dismiss"]'), model);
   if (model.manual) manualizeResult(kit, root);
-  else clarifyNoneTarget(kit, root);
+  else clarifyNoneTarget(kit, root, adaptedTarget);
   addCandidateCopyHint(root.querySelector('.actbar'), kit, model);
   if (model.style_menu) {
     const filter = fragment(kit.styleMenu(options.styleF, count));

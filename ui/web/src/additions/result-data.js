@@ -155,11 +155,17 @@ function addModelControls(kit, result, card, index, choices, container) {
 }
 
 // Live controls have already been translated from kit names to bridge intents.
-export function clarifyNoneTarget(kit, root) {
+export function clarifyNoneTarget(kit, root, adaptedTarget) {
   for (const row of root.querySelectorAll('.result .target')) {
-    if (!row.querySelector('[data-act="use_selection"]')) continue;
+    const action = row.querySelector('[data-act="use_selection"]');
+    if (!action) continue;
     const label = row.querySelector(':scope > span:not([class])');
-    if (label) label.textContent = kit.t('Select text in the original window.', '请先在原窗口选中文字。');
+    if (adaptedTarget === 'none') {
+      if (label) label.textContent = kit.t('Select text in the original window.', '请先在原窗口选中文字。');
+    } else if (adaptedTarget && !adaptedTarget.fresh && adaptedTarget.fail) {
+      if (label) label.textContent = kit.t('Could not verify the field selection; copying is still available.', '无法核实字段选区，仍可复制。');
+      action.textContent = kit.t('Recheck selection', '重新核对选区');
+    }
   }
 }
 
