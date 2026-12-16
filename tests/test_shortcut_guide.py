@@ -67,6 +67,10 @@ class ShortcutGuideTests(TestCase):
                               "params": {"surface_id": identifier, "name": "shortcut_action",
                                          "args": {"action": action, "token": token}}})
 
+    def dispatch_without_tick(self, action, token):
+        self.runtime._intent("notice", "shortcut_action", {"action": action, "token": token},
+                             source_window=self.target[0])
+
     def test_optimize_caret_uses_capsule_choice_then_explicit_confirmation(self):
         snapshot = self.open()
         self.click("optimize", snapshot)
@@ -131,7 +135,7 @@ class ShortcutGuideTests(TestCase):
             self.assertNotEqual(live, snapshot)
             self.click("capsule", live)
             self.click("capsule", live)
-            expand.assert_called_once_with()
+            expand.assert_called_once_with(guide_origin=self.sample)
 
             self.runtime.kept = self.clock, SimpleNamespace(session=None)
             snapshot = self.open()
@@ -170,3 +174,50 @@ class ShortcutGuideTests(TestCase):
             settings.assert_not_called()
         self.core.continuation_selection.assert_not_called()
         self.runtime.quit_app.assert_not_called()
+
+    def test_binding_lost_after_tick_refuses_the_painted_settings_row(self):
+        _, token = self.open()
+        self.states["settings"] = "in_use"
+        with patch.object(self.runtime, "_open_settings") as settings:
+            self.dispatch_without_tick("settings", token)
+            settings.assert_not_called()
+        guide = self.shell.model("notice")["guide"]
+        self.assertNotEqual(guide["token"], token)
+        self.assertEqual(guide["states"]["settings"], "in_use")
+
+    def test_exit_guard_lost_after_tick_refuses_the_painted_quit_row(self):
+        _, token = self.open()
+        self.core._exit_guard_ready.return_value = False
+        self.dispatch_without_tick("quit", token)
+        self.runtime.quit_app.assert_not_called()
+        guide = self.shell.model("notice")["guide"]
+        self.assertNotEqual(guide["token"], token)
+        self.assertFalse(guide["exit_ready"])
+
+    def test_guided_expand_accepts_only_a_fresh_probe_matching_the_older_dot(self):
+        screen = object()
+        self.dots.placement = (screen, object(), False)
+        self.dots.anchor = Mock(return_value=self.anchor)
+        snapshot = self.open()
+        self.clock += 1
+        latest = replace(self.sample, stamp=self.clock)
+        self.dots.probe.latest = latest
+        self.assertFalse(self.dots.current(self.dots.context))
+        with patch("ui.web_dots.QGuiApplication", SimpleNamespace(screens=lambda: [screen])):
+            self.click("capsule", snapshot)
+        self.assertIs(self.dots.context, latest)
+        self.assertIs(self.dots.expanded, latest)
+        self.assertIsNotNone(self.shell.model("capsule"))
+
+    def test_changed_probe_refuses_expand_and_ordinary_dot_still_requires_fresh_context(self):
+        snapshot = self.open()
+        self.clock += 1
+        self.dots.probe.latest = replace(self.sample, stamp=self.clock, editor=(42, 9))
+        self.click("capsule", snapshot)
+        self.assertIsNone(self.dots.expanded)
+        self.assertIsNone(self.shell.model("capsule"))
+
+        self.dots.probe.latest = replace(self.sample, stamp=self.clock)
+        self.dots.open()
+        self.assertIsNone(self.dots.expanded)
+        self.assertIsNone(self.shell.model("capsule"))

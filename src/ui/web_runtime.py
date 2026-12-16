@@ -982,8 +982,11 @@ class WebRuntime(SettingsActions):
     def _shortcut_guide_action(self, action, token, source_window):
         state = self.shortcut_guide
         guide = self.models.get("notice", {}).get("guide")
-        if (not state or not guide or token != guide["token"] or source_window != state.origin.foreground
-                or self.surface_ids.get("tab") != state.tab or not self.dots.guide_current(state.origin)):
+        if not state or not guide or token != guide["token"] or source_window != state.origin.foreground:
+            return
+        # Registration and the exit guard can change after the event's normal tick.
+        self.show_shortcut_guide()
+        if self.models.get("notice", {}).get("guide", {}).get("token") != token:
             return
         if action == "quit":
             if not guide["exit_ready"]:
@@ -1000,7 +1003,7 @@ class WebRuntime(SettingsActions):
         if action == "optimize":
             self._open_capsule_selection(anchor, origin)
         elif action == "capsule":
-            self.dots.open()
+            self.dots.open(guide_origin=state.origin)
         elif action == "reopen":
             self._reopen()
         elif action == "settings":

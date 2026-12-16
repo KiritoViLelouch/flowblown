@@ -606,12 +606,14 @@ class WebDotController(QObject):
             web._dismiss("notice")
         web.show_shortcut_guide(self.context)
 
-    def open(self):
+    def open(self, *, guide_origin=None):
         sample = self.context
         web = self.runtime()
         latest = self.probe.latest if self.probe else sample
-        if (not self.placement or self.expanded or not self.current(sample) or web.entry_blocked()
-                or not self.current(latest) or not self.same_field(sample, latest)):
+        # The guide pins the field. A matching fresh probe can precede the next dot refresh.
+        if (not self.placement or self.expanded or (guide_origin is None and not self.current(sample))
+                or web.entry_blocked() or not self.current(latest) or not self.same_field(sample, latest)
+                or (guide_origin is not None and not self.same_field(guide_origin, latest))):
             self.hide_entries()
             return
         self.context = sample = latest
