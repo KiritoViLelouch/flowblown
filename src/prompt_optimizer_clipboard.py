@@ -4617,6 +4617,10 @@ def _start_services(prev_fg, mouse_on):
 
 
 def _web_shortcut(action):
+    guide = _chip.get("dot_guide")
+    if guide and action in {"optimize", "capsule", "reopen", "settings"}:
+        _ui_post(("guide_shortcut", action, guide, user32.GetForegroundWindow() or 0))
+        return
     if action == "settings":
         _ui_post(("restore_settings", user32.GetForegroundWindow() or 0))
         return

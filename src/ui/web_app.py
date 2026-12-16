@@ -311,7 +311,7 @@ def run(core, *, open_settings=False, tray_executable=None):
     def runtime_factory(shell, runtime_closed):
         return WebRuntime(core, shell, submit=submit, post=post, dots=dots,
                           restore_editor=core._return_to_editor, monitor_at=monitor_at,
-                          on_disconnect=runtime_closed)
+                          on_disconnect=runtime_closed, quit_app=app.quit)
 
     def shell_factory(on_closed):
         return ShellProcess(on_closed=on_closed, logger=core.log)

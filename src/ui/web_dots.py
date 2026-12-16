@@ -584,6 +584,12 @@ class WebDotController(QObject):
             web._dismiss("notice")
         self.core._chip["dot_guide"] = False
 
+    def guide_current(self, initial):
+        return bool(self.probe and self._can_adjust() and self.same_field(initial, self.probe.latest))
+
+    def guide_origin(self, initial):
+        return self._editor_origin(initial) if self.guide_current(initial) else None
+
     def shortcut_sheet(self):
         if not self._can_adjust():
             self.hide_entries()
@@ -598,8 +604,7 @@ class WebDotController(QObject):
             if web.models["notice"].get("action"):
                 return
             web._dismiss("notice")
-        self.core._chip["dot_guide"] = True
-        web.show_shortcut_guide()
+        web.show_shortcut_guide(self.context)
 
     def open(self):
         sample = self.context
@@ -648,8 +653,12 @@ class WebDotController(QObject):
         if initial is None and web and trigger_mode(self.core._cfg) == "legacy":
             if self.context and self.context.target == web.edge_target:
                 initial = self.context
+        return self._editor_origin(initial)
+
+    def _editor_origin(self, initial):
+        web = self.runtime()
         probe = self.probe
-        if not initial or not probe or not self.matches(initial):
+        if not web or not initial or not probe or not self.matches(initial):
             return None
         def check():
             return (self.runtime() is web and web.ready and not web.closed

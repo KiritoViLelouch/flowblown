@@ -2313,6 +2313,16 @@
           },
           "required": ["surface_id", "name", "args"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "shortcut_action" },
+            "args": { "$ref": "#/$defs/Args_shortcut_action" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
         }
       ]
     },
@@ -3032,6 +3042,15 @@
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "Args_shortcut_action": {
+      "type": "object",
+      "properties": {
+        "action": { "enum": ["optimize", "capsule", "reopen", "settings", "quit"] },
+        "token": { "type": "string", "pattern": "^[a-f0-9]{32}$" }
+      },
+      "required": ["action", "token"],
       "additionalProperties": false
     }
   }

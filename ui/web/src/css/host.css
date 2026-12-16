@@ -60,11 +60,14 @@ html[data-host="desktop"], [data-host="desktop"] body {
 .fb-key-head, .fb-key-row, .fb-key-chord { display: flex; align-items: center; }
 .fb-key-head { justify-content: space-between; padding: 0 0 7px 1px; border-bottom: 1px solid var(--divider); }
 .fb-key-head strong { font-size: 14px; font-weight: 650; }
-.fb-key-row { min-height: 35px; gap: 8px; font-size: 12.5px; }
-.fb-key-row > svg { color: var(--text-2); }
+.fb-key-row { min-height: 35px; gap: 8px; padding: 4px 6px; border-radius: 6px; font-size: 12.5px; text-align: start; }
+.fb-key-row:enabled:hover { background: var(--accent-soft); }
+.fb-key-row:focus-visible { outline: 2px solid var(--accent-border); outline-offset: -2px; }
+.fb-key-row:disabled { cursor: default; color: var(--text-2); }
+.fb-key-row > svg { color: var(--text-2); flex-shrink: 0; }
 .fb-key-row small { font-size: 11px; color: var(--text-2); }
 .fb-key-row[data-binding-state="in_use"] small { color: var(--warning); }
-.fb-key-row:not([data-binding-state="active"]) .fb-key-chord { opacity: .62; }
+.fb-key-row:disabled .fb-key-chord { opacity: .62; }
 .fb-key-chord { margin-left: auto; gap: 3px; white-space: nowrap; }
 .fb-key-chord .kbd { font-size: 11px; padding: 0 5px; }
 .fb-key-foot { color: var(--text-2); padding-top: 9px; border-top: 1px solid var(--divider); font-size: 12px; }

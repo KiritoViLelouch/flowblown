@@ -1869,6 +1869,7 @@
     "ShortcutGuide": {
       "type": "object",
       "properties": {
+        "token": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
         "shortcuts": {
           "$ref": "#/$defs/ShortcutMap"
         },
@@ -1881,15 +1882,20 @@
         "exit_ready": {
           "type": "boolean"
         },
+        "updating": {
+          "type": "boolean"
+        },
         "has_result": {
           "type": "boolean"
         }
       },
       "required": [
+        "token",
         "shortcuts",
         "states",
         "fallback",
         "exit_ready",
+        "updating",
         "has_result"
       ],
       "additionalProperties": false

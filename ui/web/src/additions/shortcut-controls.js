@@ -17,21 +17,31 @@ export function shortcutGuide(kit, guide) {
   const rows = labels.map(([name, title, icon]) => {
     const state = name === 'quit' ? (guide.exit_ready ? 'active' : 'inactive') : guide.states[name];
     const value = name === 'quit' ? quit : guide.shortcuts[name];
-    const note = state === 'unset' ? t('Unbound', '未绑定')
+    const updating = name !== 'quit' && guide.updating;
+    const noResult = name === 'reopen' && !guide.has_result;
+    const enabled = state === 'active' && !!value && !updating && !noResult;
+    const note = updating ? t('Checking…', '正在检查…')
+      : state === 'unset' ? t('Unbound', '未绑定')
       : state === 'in_use' ? t('In use', '已占用')
       : state !== 'active' ? t('Inactive', '未注册')
-      : name === 'capsule' && guide.fallback ? t('Alternate', '备用键')
-      : name === 'reopen' && !guide.has_result ? t('No result', '暂无结果') : '';
+      : noResult ? t('No result', '暂无结果')
+      : name === 'capsule' && guide.fallback ? t('Alternate', '备用键') : '';
     const keys = value && state !== 'unset' ? kit.kbd(value.split('+').map(escape)) : '';
-    return `<div class="fb-key-row" data-binding-state="${escape(state)}" data-key="${name}">
+    const args = escape(JSON.stringify({ action: name, token: guide.token }));
+    const ariaShortcut = enabled ? `aria-keyshortcuts="${escape(value.replace('Win+', 'Meta+').replace('Ctrl+', 'Control+'))}"` : '';
+    return `<button type="button" class="fb-key-row" data-binding-state="${escape(state)}" data-key="${name}"
+      data-act="shortcut_action" data-args="${args}" ${ariaShortcut} ${enabled ? '' : 'disabled'}>
       ${I(icon, 's16')}<span>${title}</span>
-      <span class="fb-key-chord">${keys}</span>${note ? `<small>${note}</small>` : ''}</div>`;
+      <span class="fb-key-chord" aria-hidden="true">${keys}</span>${note ? `<small>${note}</small>` : ''}</button>`;
   }).join('');
   return `<div class="float toast fb-key-guide glass-fx" role="group" aria-label="${t('Shortcuts', '快捷键')}">
     <div class="fb-key-head"><strong>${t('Shortcut guide', '快捷键速查')}</strong>
     <button class="icon-btn" aria-label="${t('Dismiss', '关闭')}" data-act="dismiss">${I('close', 's16')}</button></div>
     ${rows}
-    <div class="fb-key-foot">${t('Drag the dot to move it. Right-click again to close.', '按住圆点可拖动，再次右击可收起。')}</div>
+    <div class="fb-key-foot">
+      <div>${t('Click a row or press its shortcut. The quit shortcut is for emergencies.', '点击一行或按对应的组合键。退出组合键用于紧急退出。')}</div>
+      <div>${t('Drag the dot to move it. Right-click again to close.', '按住圆点可拖动，再次右击可收起。')}</div>
+    </div>
   </div>`;
 }
 

@@ -155,11 +155,18 @@ class ContinuationState:
     returning_from_settings: bool = False
 
 
+@dataclass
+class ShortcutGuideState:
+    tab: str
+    origin: Context
+    kept: tuple | None = None
+
+
 class WebRuntime(SettingsActions):
     def __init__(self, core, transport: ShellTransport, *,
                  submit: Callable[[Callable], None], post: Callable[[Callable], None],
                  clock=time.monotonic, dots=None, restore_editor=None, monitor_at=lambda _point: None,
-                 on_disconnect=None):
+                 on_disconnect=None, quit_app=None):
         self.core = core
         self.transport = transport
         self.submit = submit
@@ -170,9 +177,11 @@ class WebRuntime(SettingsActions):
         self.notice_until = 0
         self.prediction_target = None
         self.notice_token = None
+        self.shortcut_guide = None
         self.restore_editor = restore_editor or (lambda _target, **_unused: True)
         self.monitor_at = monitor_at
         self.on_disconnect = on_disconnect
+        self.quit_app = quit_app
         self.ready = False
         self.closed = False
         self.picker = None
@@ -276,6 +285,7 @@ class WebRuntime(SettingsActions):
             self._editing_profile = None
             self._leave_provider_page()
         if surface == "notice" and self.models.get("notice", {}).get("guide"):
+            self.shortcut_guide = None
             self.core._chip["dot_guide"] = False
         if surface == "capsule" and self.edge_target is not None:
             self.edge_target = None
@@ -941,19 +951,62 @@ class WebRuntime(SettingsActions):
             self._show("tab", {"docked": anchor["mode"] == "docked",
                                "shortcut": self.core.optimize_shortcut().split("+"), **options}, anchor)
 
-    def show_shortcut_guide(self):
+    def show_shortcut_guide(self, origin=None):
         from .web_hotkeys import RECOMMENDED
+        tab = self.surface_ids.get("tab")
+        if origin is not None and tab:
+            self.shortcut_guide = ShortcutGuideState(tab, origin)
+        state = self.shortcut_guide
+        if not state:
+            return
+        if tab != state.tab or not self.dots.guide_current(state.origin):
+            self._dismiss("notice")
+            return
         keyboard = getattr(self.core, "_web_hotkeys", None)
         keys = keyboard.view() if keyboard else {}
         guide = dict(shortcuts=keys.get("shortcuts", dict(RECOMMENDED)),
                      states=keys.get("shortcut_states", dict.fromkeys(RECOMMENDED, "inactive")),
                      fallback=bool(keys.get("capsule_fallback")), has_result=bool(self.kept),
-                     exit_ready=bool(getattr(self.core, "_exit_guard_ready", lambda: False)()))
-        if "tab" not in self.surface_ids or self.models.get("notice", {}).get("guide") == guide:
+                     updating=keys.get("shortcut_result") == "pending",
+                     exit_ready=bool(self.quit_app and getattr(self.core, "_exit_guard_ready", lambda: False)()))
+        old = self.models.get("notice", {}).get("guide", {})
+        if state.kept is self.kept and all(old.get(key) == value for key, value in guide.items()):
             return
+        state.kept = self.kept
+        guide["token"] = uuid4().hex
         self.notice_until = float("inf")
         self._show("notice", {"text": self.core.tr("shortcuts"), "level": "info", "guide": guide},
                    self.anchors["tab"])
+        self.core._chip["dot_guide"] = guide["token"]
+
+    def _shortcut_guide_action(self, action, token, source_window):
+        state = self.shortcut_guide
+        guide = self.models.get("notice", {}).get("guide")
+        if (not state or not guide or token != guide["token"] or source_window != state.origin.foreground
+                or self.surface_ids.get("tab") != state.tab or not self.dots.guide_current(state.origin)):
+            return
+        if action == "quit":
+            if not guide["exit_ready"]:
+                return
+        elif guide["updating"] or guide["states"].get(action) != "active" or not guide["shortcuts"].get(action):
+            return
+        if action == "reopen" and (not self.kept or self.kept is not state.kept):
+            return
+        anchor = self.anchors["tab"]
+        origin = self.dots.guide_origin(state.origin) if action == "optimize" else None
+        if action == "optimize" and origin is None:
+            return
+        self._dismiss("notice")  # One accepted action consumes the currently painted guide.
+        if action == "optimize":
+            self._open_capsule_selection(anchor, origin)
+        elif action == "capsule":
+            self.dots.open()
+        elif action == "reopen":
+            self._reopen()
+        elif action == "settings":
+            self._open_settings(source_window=source_window)
+        elif action == "quit":
+            self.quit_app()
 
     def notice(self, text, level="info", *, action=None, duration=None, token=None):
         if not text:
@@ -1101,6 +1154,8 @@ class WebRuntime(SettingsActions):
         elif kind == "shortcuts_changed":
             if "settings" in self.surface_ids and self.settings_page == "shortcuts":
                 self._show_settings()
+        elif kind == "guide_shortcut":
+            self._shortcut_guide_action(*args)
         elif kind == "web_shortcut" and not self.pending_confirm:
             action, target = args
             if not self.core.get_scenario():
@@ -2606,6 +2661,8 @@ class WebRuntime(SettingsActions):
                 self.notice(self.core.tr("web_no_result"), "info")
         elif surface == "prediction":
             self._prediction_action(name)
+        elif surface == "notice" and name == "shortcut_action":
+            self._shortcut_guide_action(args["action"], args["token"], source_window)
         elif surface == "notice" and name == self.models["notice"].get("action", {}).get("intent"):
             token = self.notice_token
             self._dismiss("notice")

@@ -310,7 +310,7 @@ internal sealed class ShellHost
         (long window, string? activation) = opensProviders || action == "dismiss"
             ? Manager.CaptureWindowHandoff(id, action == "dismiss")
             : default;
-        if (activation is not null || opensProviders || opensReview || mayConfirmModel || action == "settings")
+        if (activation is not null || opensProviders || opensReview || mayConfirmModel || action is "settings" or "shortcut_action")
         {
             var envelope = JsonNode.Parse(message.GetRawText())!.AsObject();
             envelope["source_window"] = Math.Max(0, activation is null ? Native.GetForegroundWindow().ToInt64() : window);
