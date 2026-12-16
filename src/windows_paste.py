@@ -18,6 +18,14 @@ NAMED_FORMATS = {"HTML Format", "Rich Text Format", "Rich Text Format Without Ob
 MAX_BACKUP = 16 * 1024 * 1024
 
 
+class ClipboardStageError(RuntimeError):
+    """Report a bounded clipboard reason without exposing Windows data."""
+
+    def __init__(self, reason):
+        super().__init__(reason)
+        self.reason = reason
+
+
 def _bind(fn, result, *args):
     fn.restype, fn.argtypes = result, args
 
@@ -34,6 +42,7 @@ class WindowsPaste:
         self.sequence = None
         self.data = None
         self.committed = False
+        self.failure = None
         _bind(user.CreateWindowExW, w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
               c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, c.c_void_p)
         _bind(user.DestroyWindow, w.BOOL, w.HWND)
@@ -64,7 +73,7 @@ class WindowsPaste:
                 break
             time.sleep(.05)
         else:
-            raise RuntimeError("Clipboard busy")
+            raise ClipboardStageError("clipboard_busy")
         try:
             yield
         finally:
@@ -125,41 +134,51 @@ class WindowsPaste:
             self.kernel.GlobalUnlock(handle)
 
     def owned(self):
-        if not self._same_owner() or not self.user.OpenClipboard(self.window):
-            return False
+        if not self._same_owner():
+            return self._refuse("clipboard_changed")
+        if not self.user.OpenClipboard(self.window):
+            return self._refuse("clipboard_busy")
         try:
             owned = self._owned_open()
         finally:
             self.user.CloseClipboard()
-        return owned and self._same_owner()
+        if not owned or not self._same_owner():
+            return self._refuse("clipboard_changed")
+        return True
 
     def commit(self):
         self.committed = True
 
+    def _refuse(self, reason):
+        self.failure = reason
+        return False
+
     def _stage(self, text, check):
         before = self.user.GetClipboardSequenceNumber()
         if not before:
-            return False
+            return self._refuse("clipboard_busy")
         # HWND_MESSAGE is not visible and cannot activate or displace the editor.
         self.window = self.user.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, -3, None, None, None)
         if not self.window:
-            return False
+            return self._refuse("write_error")
         self.data = text.encode("utf-16-le") + b"\0\0"
         self.pending = self._allocate(self.data, len(self.data))
         with self._open():
-            if before != self.user.GetClipboardSequenceNumber() or not self._snapshot():
-                self.log("writeback stage=clipboard_snapshot code=unavailable")
-                return False
+            if before != self.user.GetClipboardSequenceNumber():
+                return self._refuse("clipboard_changed")
+            if not self._snapshot():
+                return self._refuse("clipboard_unsupported")
         # Never call an external UIA provider while holding the clipboard lock.
         if not check():
             return False
         # No wait between final validation and publication. Any contention aborts.
         if not self.user.OpenClipboard(self.window):
-            return False
+            return self._refuse("clipboard_busy")
         try:
-            if before != self.user.GetClipboardSequenceNumber() or not self.user.EmptyClipboard():
-                self.log("writeback stage=clipboard_publish code=conflict")
-                return False
+            if before != self.user.GetClipboardSequenceNumber():
+                return self._refuse("clipboard_changed")
+            if not self.user.EmptyClipboard():
+                return self._refuse("clipboard_busy")
             if not self.user.SetClipboardData(CF_UNICODETEXT, self.pending):
                 self._restore_open()
                 raise RuntimeError("Cannot stage clipboard")
@@ -171,8 +190,8 @@ class WindowsPaste:
         # Unicode bytes are still ours. Do not restore over an external writer.
         self.sequence = self.user.GetClipboardSequenceNumber()
         if not self.owned():
-            self.log("writeback stage=clipboard_verify code=ownership_lost")
             return False
+        self.log("writeback stage=clipboard code=owned")
         return True
 
     @contextmanager

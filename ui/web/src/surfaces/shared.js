@@ -16,7 +16,7 @@ export function action(root, selector, name, args = {}) {
 
 export function targetOf(target) {
   if (!target || target === 'none') return 'none';
-  return { app: escape(target.app), fail: target.fail, fresh: escape(target.fresh) };
+  return { app: escape(target.app), fail: target.fail, fresh: escape(target.fresh), limits_unknown: target.limits_unknown };
 }
 
 export function displayCandidates(kit, model) {

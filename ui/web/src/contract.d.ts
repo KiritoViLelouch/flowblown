@@ -4,6 +4,7 @@
 export interface EditorTarget {
   app: string;
   fresh?: string;
+  limits_unknown?: boolean;
   fail?: boolean;
 }
 
@@ -106,10 +107,14 @@ export interface SettingsValues {
 }
 
 
+export type WritebackReason = "window_unavailable" | "editor_changed" | "selection_changed" | "content_changed" | "scope_unverified" | "capacity" | "clipboard_busy" | "clipboard_changed" | "clipboard_unsupported" | "unchanged" | "readback_unavailable" | "readback_mismatch" | "write_error";
+
+
 export interface Toast {
   kind: "verified" | "notreplaced" | "unconfirmed" | "copyonly" | "failed";
   app: string;
   copied: boolean;
+  reason?: WritebackReason;
   undo_token?: string;
   dismissible?: boolean;
 }
@@ -933,6 +938,7 @@ export interface ViewPatch {
   kind?: "verified" | "notreplaced" | "unconfirmed" | "copyonly" | "failed";
   app?: string;
   copied?: boolean;
+  reason?: WritebackReason;
   undo_token?: string;
   draft?: string;
   width?: number;

@@ -54,6 +54,9 @@
         "fresh": {
           "type": "string"
         },
+        "limits_unknown": {
+          "type": "boolean"
+        },
         "fail": {
           "type": "boolean"
         }
@@ -469,6 +472,13 @@
       "required": [],
       "additionalProperties": false
     },
+    "WritebackReason": {
+      "enum": [
+        "window_unavailable", "editor_changed", "selection_changed", "content_changed", "scope_unverified",
+        "capacity", "clipboard_busy", "clipboard_changed", "clipboard_unsupported",
+        "unchanged", "readback_unavailable", "readback_mismatch", "write_error"
+      ]
+    },
     "Toast": {
       "type": "object",
       "properties": {
@@ -486,6 +496,9 @@
         },
         "copied": {
           "type": "boolean"
+        },
+        "reason": {
+          "$ref": "#/$defs/WritebackReason"
         },
         "undo_token": {
           "type": "string",

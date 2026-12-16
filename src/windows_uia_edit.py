@@ -2,6 +2,7 @@
 
 import ctypes
 from ctypes import wintypes
+from time import monotonic, sleep
 
 from undo_replacement import EditorState, utf16
 from windows_edit import EditCapacityExceeded, MAX_READ_UNITS
@@ -9,6 +10,8 @@ from windows_edit import EditCapacityExceeded, MAX_READ_UNITS
 
 UIA_VALUE = "uia_value"
 UIA_RANGE = "uia_range"
+UNDO_READBACK_SECONDS = 0.5
+UNDO_READBACK_INTERVAL = 0.025
 
 
 def range_owned_by_edit(span, pid, key, *, allow_direct_text=False):
@@ -221,6 +224,16 @@ class UIAEdit:
                 value.SetValue(original, waitTime=0)
             except Exception:
                 pass  # Only the independent readback can establish the result.
-        _, restored = self.read_after(target, plan.identity)
         end = len(utf16(original)) // 2
-        return plan.matches_restored(restored, end)
+        deadline = monotonic() + UNDO_READBACK_SECONDS
+        while is_live():
+            _, restored = self.read_after(target, plan.identity)
+            if plan.matches_restored(restored, end):
+                return True
+            # A browser can publish the old state briefly after SetValue.
+            # Any other state, including a lost binding, stops observation.
+            remaining = deadline - monotonic()
+            if remaining <= 0 or not plan.matches_after(restored):
+                return False
+            sleep(min(remaining, UNDO_READBACK_INTERVAL))
+        return False

@@ -26,12 +26,15 @@ export default function install(PO) {
   const angleT = a => ({ concise: t('Concise', '简洁'), brief: t('Complete brief', '完整需求'), action: t('Action-first', '行动优先') }[a]);
   PO.angleT = angleT; PO.vT = vT;
   PO.appliedChip = (marks = true) => `<span class="applied ${marks ? 'prop' : ''}" role="button" aria-haspopup="dialog">${I('layers')}<b>${t('Development', '日常开发')}</b>· ${t('+2 applied', '+2 项')}${I('chevron-down', 's14')}</span>`;
+  const editorLimits = target => target?.limits_unknown
+    ? `<br><small class="t-caption">${t('For field validation, copy and paste.', '如需遵循输入框校验，请复制后手动粘贴。')}</small>`
+    : '';
   PO.targetRow = (target, marks = true) => {
     const tag = marks ? PO.propTag() : '';
     if (target === 'none') return `<div class="target ${marks ? 'prop' : ''}">${tag}${I('caret')}<span>${t('No target yet — select text, then', '尚无目标 — 先选中文本，再')}</span><span class="grow"></span><button class="btn secondary sm" data-act="use-selection">${t('Use selection', '使用选中文本')}</button></div>`;
     if (target && target.fail) return `<div class="target warn ${marks ? 'prop' : ''}">${tag}<span class="lead" style="color:var(--warning)">${I('warning')}</span><span>${t(`Couldn’t read the selection in ${target.app}.`, `无法读取 ${target.app} 中的选区。`)}</span><span class="grow"></span><button class="btn secondary sm" data-act="use-selection">${t('Try again', '重试')}</button></div>`;
-    if (target && target.fresh) return `<div class="target ${marks ? 'prop' : ''}">${tag}${I('replace')}<span>${t('Replaces', '将替换')} <b>“${target.fresh}”</b> ${t('in', '于')} <b>${target.app}</b></span><span class="grow"></span><button class="btn ghost sm" data-act="use-selection">${t('Change', '更换')}</button></div>`;
-    return `<div class="target ${marks ? 'prop' : ''}">${tag}${I('replace')}<span>${t('Replaces your selection in', '将替换此处的选中文本：')} <b>${target.app}</b></span></div>`;
+    if (target && target.fresh) return `<div class="target ${marks ? 'prop' : ''}">${tag}${I('replace')}<span>${t('Replaces', '将替换')} <b>“${target.fresh}”</b> ${t('in', '于')} <b>${target.app}</b>${editorLimits(target)}</span><span class="grow"></span><button class="btn ghost sm" data-act="use-selection">${t('Change', '更换')}</button></div>`;
+    return `<div class="target ${marks ? 'prop' : ''}">${tag}${I('replace')}<span>${t('Replaces your selection in', '将替换此处的选中文本：')} <b>${target.app}</b>${editorLimits(target)}</span></div>`;
   };
   PO.filterBar = (styleF = 'all', detailF = 'all', count = 3) => {
     const list = D.cands.slice(0, count);
@@ -123,7 +126,7 @@ export default function install(PO) {
   const rTarget = (target, marks) => {
     if (!target) return '';
     const ok = target !== 'none' && !target.fail;
-    if (ok) return `<div class="target rwin-target ${marks ? 'prop' : ''}">${marks ? PO.propTag() : ''}${I('replace')}<span>${target.fresh ? `${t('Replaces', '将替换')} <b>“${target.fresh}”</b> ${t('in', '于')} <b>${target.app}</b>` : `${t('Replaces your selection in', '将替换此处的选中文本：')} <b>${target.app}</b>`}</span></div>`;
+    if (ok) return `<div class="target rwin-target ${marks ? 'prop' : ''}">${marks ? PO.propTag() : ''}${I('replace')}<span>${target.fresh ? `${t('Replaces', '将替换')} <b>“${target.fresh}”</b> ${t('in', '于')} <b>${target.app}</b>` : `${t('Replaces your selection in', '将替换此处的选中文本：')} <b>${target.app}</b>`}${editorLimits(target)}</span></div>`;
     return `<div class="target rwin-target warn ${marks ? 'prop' : ''}">${marks ? PO.propTag() : ''}<span class="lead" style="color:var(--warning)">${I('caret')}</span><span>${t('Replace needs a fresh selection. Go back to compact, select the text, then click <b>Use selection</b>.', '替换需要重新选中文本。请返回精简视图，选中文本后点击<b>使用选中文本</b>。')}</span><span class="grow"></span><button class="btn secondary sm" data-act="to-compact">${t('Back to compact', '返回精简')}</button></div>`;
   };
   const foot = (warn, target = { app: 'VS Code' }, marks = true) => { const ok = target && target !== 'none' && !target.fail;

@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 import time
-from typing import Callable
+from typing import Callable, get_args
 from uuid import uuid4
 
 from aoi.evidence import candidate_features
@@ -23,6 +23,7 @@ from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
 from undo_replacement import EditorState, fingerprint
 from windows_uia_edit import UIA_RANGE, UIA_VALUE
+from .contract.py.models import WritebackReason
 from .contract.py.transport import ContractError, ShellTransport, notification, validate, validate_view
 
 OUTCOME_KINDS = {
@@ -32,6 +33,7 @@ OUTCOME_KINDS = {
     "copy_only": "copyonly",
     "paste_error": "failed",
 }
+WRITEBACK_REASONS = frozenset(get_args(WritebackReason.__value__))
 
 STYLES = ("concise", "predictive", "brief", "casual", "cautious", "action")
 PENDING = {"queued", "waiting", "streaming"}
@@ -1341,6 +1343,8 @@ class WebRuntime(SettingsActions):
             picker.target = picker.fresh = picker.failed_app = None
         elif picker.target:
             target = {"app": self.core._target_app(picker.target) or self.core.tr("app_unknown")}
+            if getattr(picker.validate_editor, "editor_limits_unknown", False) is True:
+                target["limits_unknown"] = True
             if picker.fresh:
                 target["fresh"] = picker.fresh if len(picker.fresh) <= 48 else picker.fresh[:47] + "…"
         elif picker.failed_app:
@@ -1475,8 +1479,9 @@ class WebRuntime(SettingsActions):
             picker.target, picker.fresh, picker.failed_app = None, None, app or self.core.tr("app_unknown")
         self._render_picker()
 
-    def _show_outcome(self, kind, app, token=None, copied=False, choice=None):
-        if kind not in OUTCOME_KINDS or (token and kind != "verified"):
+    def _show_outcome(self, kind, app, token=None, copied=False, choice=None, reason=None):
+        if (kind not in OUTCOME_KINDS or (token and kind != "verified")
+                or (reason is not None and reason not in WRITEBACK_REASONS)):
             raise ContractError("Invalid core Replace outcome")
         if choice:
             picker, index, candidate, ticket = choice
@@ -1501,6 +1506,8 @@ class WebRuntime(SettingsActions):
         self.toast_choice = choice
         self.undo_token = token
         self.toast = {"dismissible": True, "kind": OUTCOME_KINDS[kind], "app": app or self.core.tr("app_unknown"), "copied": copied}
+        if reason is not None:
+            self.toast["reason"] = reason
         if token:
             self.toast["undo_token"] = token
         self.toast_until = self.clock() + (30 if token else 8)
@@ -1569,9 +1576,9 @@ class WebRuntime(SettingsActions):
         self._dismiss_picker("replace_requested")
         ticket = self.replace_ticket = object()
 
-        def report(kind, app, token=None, copied=False):
+        def report(kind, app, token=None, copied=False, *, reason=None):
             choice = (picker, index, card["candidate_token"], ticket)
-            self.core._report_outcome(kind, app, token, copied, choice=choice)
+            self.core._report_outcome(kind, app, token, copied, choice=choice, reason=reason)
 
         def still_current():
             # A focus handoff and a selection re-read can each outlive the
@@ -1592,8 +1599,9 @@ class WebRuntime(SettingsActions):
                 restored = False
             if not restored:
                 if pending():
-                    self.core.log("writeback stage=focus code=copy_only")
-                    report("copy_only", self.core._target_app(target))
+                    reason = self.core._writeback_focus_reason(target)
+                    self.core.log(f"writeback stage=focus code={reason}")
+                    report("copy_only", self.core._target_app(target), reason=reason)
                     if evidence is not None:
                         self.core.aoi_evidence.finalize(evidence.namespace, evidence.source_id, "error")
                 return

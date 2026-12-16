@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from ui_fixture import UIFixture
 from ui.contract.py.transport import FakeShell
 from ui.web_runtime import WebRuntime
-from undo_replacement import Replacement, UndoState, utf16
+from undo_replacement import EditorState, Replacement, UndoState, utf16
 from windows_edit import EditCapacityExceeded, EM_GETLIMITTEXT, EM_REPLACESEL, EM_SETSEL, ES_MULTILINE, WindowsEdit
 from windows_paste import CF_UNICODETEXT, WindowsPaste
 
@@ -48,7 +48,7 @@ class TextRange:
         return self.field.range_owner or self.field
 
     def GetChildren(self):
-        return []
+        return self.field.children
 
     def GetBoundingRectangles(self):
         return [SimpleNamespace(left=10, top=10, right=90, bottom=28)]
@@ -81,6 +81,7 @@ class Field:
     SupportedTextSelection = 1
     range_owner = None
     child = None
+    children = ()
     virtual = ""
     ClassName = ""
     AriaRole = "textbox"
@@ -162,6 +163,77 @@ class WritebackTests(TestCase):
         self.core._apply_choice(DRAFT, CHOSEN, guard.target, validate_editor=guard, report_outcome=report)
         report.assert_called_once()
         return report.call_args.args
+
+    def test_exact_uia_selection_captures_and_writes_without_clipboard(self):
+        fallback = Mock(side_effect=AssertionError("Unexpected clipboard fallback"))
+        text, guard = self.core._capture_selection(self.target, before_fallback=fallback)
+        self.assertEqual(text, DRAFT)
+        self.assertEqual(self.apply(guard)[0], "verified")
+        fallback.assert_not_called()
+        self.core.get_clipboard_text.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+        self.core.log.assert_any_call("writeback stage=capture editor=uia_value code=bound")
+        self.core.log.assert_any_call("writeback stage=prepare editor=uia_value code=bound")
+        self.core.log.assert_any_call("writeback stage=clipboard editor=uia_value code=unused")
+        self.core.log.assert_any_call("writeback stage=write editor=uia_value code=sent")
+        self.core.log.assert_any_call("writeback stage=undo editor=uia_value code=prepared")
+        self.core.log.assert_any_call("writeback stage=readback editor=uia_value code=verified")
+
+    def test_native_replacement_capacity_is_distinct(self):
+        state = EditorState((FRAME, CHILD), VALUE, self.a.selection)
+        plan = Replacement.prepare(state, DRAFT, CHOSEN)
+        native = Mock(**{"apply.side_effect": EditCapacityExceeded})
+        report = Mock()
+        with (patch.object(self.core, "_native_edit", return_value=True),
+              patch.object(self.core, "_prepare_undo", return_value=plan),
+              patch.object(self.core, "_replacement_editor", return_value=native)):
+            self.core._apply_choice(DRAFT, CHOSEN, self.target, report_outcome=report)
+        self.assertEqual((report.call_args.args[0], report.call_args.kwargs),
+                         ("copy_only", {"copied": False, "reason": "capacity"}))
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_failures_distinguish_changed_focus_selection_content_and_unsupported_scope(self):
+        guard = self.bound()
+        for change, expected in (
+                ("focus", "editor_changed"), ("selection", "selection_changed"),
+                ("content", "content_changed"), ("rich", "scope_unverified")):
+            with self.subTest(change=change):
+                self.focused = self.b if change == "focus" else self.a
+                selection, text = self.a.selection, self.a.Value
+                self.a.selection = (0, units(DRAFT)) if change == "selection" else selection
+                self.a.Value += "." if change == "content" else ""
+                self.a.range_owner = self.b if change == "rich" else None
+                report = Mock()
+                binding = self.bound() if change == "rich" else guard
+                self.core._apply_choice(DRAFT, CHOSEN, binding.target, validate_editor=binding,
+                                        report_outcome=report)
+                self.assertEqual(report.call_args.args[0], "copy_only")
+                self.assertEqual(report.call_args.kwargs["reason"], expected)
+                self.assertEqual(self.a.writes + self.b.writes, [])
+                self.core.set_clipboard_text.assert_not_called()
+                self.a.selection, self.a.Value = selection, text
+                self.a.range_owner = None
+
+    def test_readback_reports_unchanged_or_mismatched_full_text(self):
+        for value, expected_kind, expected_reason in (
+                (VALUE, "not_replaced", "unchanged"), ("shortened", "unconfirmed", "readback_mismatch")):
+            with self.subTest(reason=expected_reason):
+                guard = self.bound()
+                original_selection = self.a.selection
+                self.core._readback_now = iter((0.0, 0.0, 1.1, 1.1, 1.1)).__next__
+
+                def write(_text, *, waitTime):
+                    self.a.Value = value
+                    self.a.selection = original_selection if value == VALUE else (9, 9)
+                    return True
+
+                self.a.SetValue = write
+                report = Mock()
+                self.core._apply_choice(DRAFT, CHOSEN, guard.target, validate_editor=guard,
+                                        report_outcome=report)
+                self.assertEqual(report.call_args.args[0], expected_kind)
+                self.assertEqual(report.call_args.kwargs["reason"], expected_reason)
+                self.a.selection, self.a.Value = original_selection, VALUE
 
     def test_precise_duplicate_occurrence_with_frame_to_child_readback_and_undo(self):
         guard = self.bound()
@@ -280,6 +352,32 @@ class WritebackTests(TestCase):
         self.assertEqual(self.a.writes, [EXPECTED])
         self.assertEqual(self.b.writes, [])
 
+    def test_deferred_undo_reads_again_while_the_exact_prior_state_is_still_visible(self):
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "verified")
+        editor = self.core._uia_replacement_editor()
+        read_after = editor.read_after
+        observed = []
+
+        def set_value(text, *, waitTime):
+            self.assertEqual(waitTime, 0)
+            self.a.writes.append(text)
+
+        def read(target, identity):
+            if observed:
+                self.a.Value = VALUE
+                self.a.selection = (units(VALUE),) * 2
+            observed.append(self.a.Value)
+            return read_after(target, identity)
+
+        self.a.SetValue = set_value
+        editor.read_after = read
+        with patch.object(self.core, "_uia_replacement_editor", return_value=editor):
+            self.core.undo_optimization(result[2])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual(self.a.writes, [EXPECTED, VALUE])
+        self.assertEqual(observed, [EXPECTED, VALUE])
+
     def test_write_never_retries_and_other_process_cannot_verify(self):
         original = self.a.SetValue
 
@@ -343,6 +441,7 @@ class WritebackTests(TestCase):
         session.finish(pending.ids, CHOSEN)
         runtime._open_picker(DRAFT, None, object(), self.target, session, None, self.bound())
         picker = runtime.picker
+        self.assertIs(shell.model("result")["target"]["limits_unknown"], True)
         card = shell.model("result")["candidates"][0]
         runtime._replace(picker, runtime._current_candidates(picker), 0)
         self.assertIsNone(shell.model("result"))
@@ -352,11 +451,34 @@ class WritebackTests(TestCase):
         self.assertEqual((recovered["candidates"][0]["candidate_token"], recovered["can_replace"]),
                          (card["candidate_token"], False))
         self.assertEqual((toast["kind"], toast["copied"]), ("copyonly", False))
+        self.assertEqual(toast["reason"], "window_unavailable")
         self.assertEqual(self.a.writes, [])
         self.core.set_clipboard_text.assert_not_called()
         self.core.get_clipboard_text.return_value = CHOSEN
         shell.emit("intent", surface_id=runtime.surface_ids["toast"], name="copy", args={})
         self.core.set_clipboard_text.assert_called_once_with(CHOSEN)
+
+    def test_committed_candidate_is_only_reported_copied_while_owned(self):
+        child = SimpleNamespace(ControlTypeName="TextControl")
+        self.a.child, self.a.children = child, [child]
+        external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
+        staged_bytes = {CF_UNICODETEXT: utf16(CHOSEN) + b"\0\0"}
+        for external_change in (False, True):
+            with self.subTest(external_change=external_change):
+                clipboard = FakeClipboard()
+                transaction = WindowsPaste(clipboard.user, clipboard.kernel)
+                self.core._paste_transaction = transaction.stage
+                self.core._readback_now = iter((0.0, 0.0, 1.1, 1.1, 1.1)).__next__
+                self.core.tap_ctrl = Mock(side_effect=(lambda _: clipboard.publish(external, 44)) if external_change else None)
+                report = Mock()
+                guard = self.bound()
+                self.core._apply_choice(DRAFT, CHOSEN, self.target, validate_editor=guard, report_outcome=report)
+                self.assertEqual(report.call_args.args[0], "not_replaced")
+                self.assertEqual(report.call_args.kwargs, {"copied": not external_change,
+                                                          "reason": "clipboard_changed" if external_change else "unchanged"})
+                self.assertEqual(clipboard.contents(), external if external_change else staged_bytes)
+                self.core.tap_ctrl.assert_called_once_with(self.core.VK_V)
+                self.core.set_clipboard_text.assert_not_called()
 
 
 class FakeClipboard:
@@ -510,6 +632,18 @@ class ClipboardOwnershipTests(TestCase):
             self.assertEqual(self.clipboard.contents(), {CF_UNICODETEXT: utf16(CHOSEN) + b"\0\0"})
         self.assertEqual(self.clipboard.contents(), self.clipboard.original)
 
+    def test_busy_clipboard_does_not_overwrite_original_bytes(self):
+        def contention():
+            self.clipboard.user.OpenClipboard.side_effect = None
+            self.clipboard.user.OpenClipboard.return_value = False
+            return True
+
+        with self.transaction.stage(CHOSEN, contention) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_busy")
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+
     def test_outside_change_before_publication_is_never_overwritten(self):
         external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
 
@@ -519,6 +653,7 @@ class ClipboardOwnershipTests(TestCase):
 
         with self.transaction.stage(CHOSEN, changed) as stage:
             self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_changed")
         self.assertEqual(self.clipboard.contents(), external)
         self.clipboard.user.EmptyClipboard.assert_not_called()
 

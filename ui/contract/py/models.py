@@ -7,6 +7,7 @@ from typing import Literal, Mapping, NotRequired, TypedDict
 class EditorTarget(TypedDict):
     app: str
     fresh: NotRequired[str]
+    limits_unknown: NotRequired[bool]
     fail: NotRequired[bool]
 
 
@@ -102,10 +103,14 @@ class SettingsValues(TypedDict):
     manual_token: NotRequired[str]
 
 
+type WritebackReason = Literal['window_unavailable', 'editor_changed', 'selection_changed', 'content_changed', 'scope_unverified', 'capacity', 'clipboard_busy', 'clipboard_changed', 'clipboard_unsupported', 'unchanged', 'readback_unavailable', 'readback_mismatch', 'write_error']
+
+
 class Toast(TypedDict):
     kind: Literal['verified', 'notreplaced', 'unconfirmed', 'copyonly', 'failed']
     app: str
     copied: bool
+    reason: NotRequired[WritebackReason]
     undo_token: NotRequired[str]
     dismissible: NotRequired[bool]
 
@@ -842,6 +847,7 @@ class ViewPatch(TypedDict):
     kind: NotRequired[Literal['verified', 'notreplaced', 'unconfirmed', 'copyonly', 'failed']]
     app: NotRequired[str]
     copied: NotRequired[bool]
+    reason: NotRequired[WritebackReason]
     undo_token: NotRequired[str]
     draft: NotRequired[str]
     width: NotRequired[int]

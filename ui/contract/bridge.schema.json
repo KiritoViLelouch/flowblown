@@ -62,6 +62,9 @@
         "copied": {
           "type": "boolean"
         },
+        "reason": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/WritebackReason"
+        },
         "undo_token": {
           "type": "string",
           "minLength": 1,
