@@ -203,12 +203,12 @@ class UiaCaptureTests(TestCase):
         self.core._selection_target = Mock(return_value=self.target)
         self.core._native_edit = Mock(return_value=False)
         self.core.user32.GetWindowThreadProcessId.side_effect = self._pid
-        value = SimpleNamespace(IsReadOnly=False)
+        self.value = SimpleNamespace(IsReadOnly=False, Value="A whole field")
         self.pattern = SimpleNamespace(SupportedTextSelection=True, GetSelection=Mock())
         self.node = SimpleNamespace(ProcessId=8, ControlTypeName="EditControl", IsPassword=False,
                                     IsEnabled=True, IsOffscreen=False, HasKeyboardFocus=True,
                                     GetRuntimeId=lambda: self.editor,
-                                    GetPattern=lambda key: value if key == "value" else self.pattern)
+                                    GetPattern=lambda key: self.value if key == "value" else self.pattern)
         self.core.auto = SimpleNamespace(UIAutomationInitializerInThread=lambda **_: nullcontext(),
                                          GetFocusedControl=Mock(return_value=self.node),
                                          PatternId=SimpleNamespace(ValuePattern="value", TextPattern="text"),
@@ -274,10 +274,12 @@ class UiaCaptureTests(TestCase):
         self.assertFalse(snapshot[2])
         field.Select.assert_called_once_with(waitTime=0)
 
-    def pending_browser_selection(self, next_range, *, initial_text="A whole field"):
+    def pending_browser_selection(self, next_range, *, initial_text="A whole field", field_value=None, owner=None):
+        self.value.Value = initial_text if field_value is None else field_value
         caret = TextRange((5, 5), "")
-        field = TextRange((0, 13), initial_text, self.bounds)
-        field.GetEnclosingControl = Mock(return_value=self.node)
+        field = TextRange((0, len(initial_text.encode("utf-16-le")) // 2), initial_text, self.bounds)
+        field.GetEnclosingControl = Mock(return_value=owner or self.node)
+        field.GetChildren = Mock(return_value=[])
         self.pattern.DocumentRange = field
         clock = SimpleNamespace(now=100.0, started=False)
         waits = []
@@ -316,6 +318,51 @@ class UiaCaptureTests(TestCase):
         self.assertEqual(snapshot[0], "A whole field")
         self.assertEqual(len(waits), 2)
         field.Select.assert_called_once_with(waitTime=0)
+
+    def test_textarea_selection_can_stop_before_a_virtual_newline(self):
+        value = "A whole field😀\n"
+        selected = TextRange((0, len(value.encode("utf-16-le")) // 2), value, self.bounds)
+        selected.GetEnclosingControl = Mock(return_value=self.node)
+        field, origin, _waits = self.pending_browser_selection(
+            lambda: selected, initial_text=value + "\n", field_value=value)
+
+        self.assertLess(selected.textRange.CompareEndpoints(1, field.textRange, 1), 0)
+        snapshot = self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True)
+        self.assertIsNotNone(snapshot)
+        self.assertEqual(snapshot[0], value)
+        self.assertEqual(self.core.continuation_selection(self.target, editor=self.editor), snapshot)
+        field.Select.assert_called_once_with(waitTime=0)
+
+    def test_editable_textbox_with_a_direct_text_owner_selects_once(self):
+        owner = SimpleNamespace(ControlTypeName="TextControl", ProcessId=8, GetRuntimeId=lambda: (77, 10),
+                                GetParentControl=lambda: self.node)
+        selected = TextRange((0, 13), "A whole field", self.bounds)
+        selected.GetEnclosingControl = Mock(return_value=owner)
+        field, origin, _waits = self.pending_browser_selection(lambda: selected, owner=owner)
+
+        snapshot = self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True)
+        self.assertIsNotNone(snapshot)
+        self.assertEqual(snapshot[0], "A whole field")
+        self.assertEqual(self.core.continuation_selection(self.target, editor=self.editor), snapshot)
+        field.Select.assert_called_once_with(waitTime=0)
+
+    def test_text_owner_with_a_different_or_non_editor_parent_cannot_select(self):
+        for parent in (SimpleNamespace(ControlTypeName="EditControl", ProcessId=8, GetRuntimeId=lambda: (77, 11)),
+                       SimpleNamespace(ControlTypeName="TextControl", ProcessId=8, GetRuntimeId=lambda: self.editor)):
+            with self.subTest(parent=parent.ControlTypeName):
+                owner = SimpleNamespace(ControlTypeName="TextControl", ProcessId=8, GetRuntimeId=lambda: (77, 10),
+                                        GetParentControl=lambda: parent)
+                field, origin, _waits = self.pending_browser_selection(lambda: None, owner=owner)
+
+                self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+                field.Select.assert_not_called()
+
+    def test_document_range_with_extra_content_cannot_select_the_field(self):
+        field, origin, _waits = self.pending_browser_selection(
+            lambda: None, initial_text="A whole field\nOther text", field_value="A whole field")
+
+        self.assertIsNone(self.core.select_current_field(self.target, self.editor, origin, is_live=lambda: True))
+        field.Select.assert_not_called()
 
     def test_first_nonempty_partial_selection_cannot_be_retried(self):
         partial = TextRange((2, 11), "whole", self.bounds)

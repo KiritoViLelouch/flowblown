@@ -36,9 +36,9 @@ from prompt_profiles import PreferenceError, ProfileStore
 from style_preferences import StylePreferences
 from ui_tokens import CAPSULE_SIZE, SPACE, palette
 from ui_strings import ANGLE_KEYS, DETAIL_KEYS, resolve_language, translate
-from undo_replacement import Replacement, UndoState
+from undo_replacement import Replacement, UndoState, utf16
 from windows_edit import EditCapacityExceeded
-from windows_uia_edit import UIA_RANGE, UIA_VALUE, UIAEdit
+from windows_uia_edit import UIA_RANGE, UIA_VALUE, UIAEdit, matches_value_document, range_owned_by_edit
 
 
 def _load_tk():
@@ -3747,20 +3747,14 @@ def _uia_compare_endpoints(left, start, right, end):
     return left.textRange.CompareEndpoints(start, right.textRange, end)
 
 
-def _uia_select_edit_range(node, pattern, caret, identity, is_current):
+def _uia_select_edit_range(node, pattern, value, caret, identity, is_current):
     """Select once, then verify the exact field when its provider publishes the selection."""
     start, end = auto.TextPatternRangeEndpoint.Start, auto.TextPatternRangeEndpoint.End
     pid = node.ProcessId
 
     def owned_by_edit(text_range):
-        owner = text_range.GetEnclosingControl()
-        return (owner is not None and owner.ControlTypeName == "EditControl" and owner.ProcessId == pid
-                and tuple(owner.GetRuntimeId() or ()) == identity)
-
-    def bounded_text(text_range):
-        text = text_range.GetText(MAX_CHARS + 1)
-        # GetText's limit is in UTF-16 units. Reject its truncation sentinel even for astral text.
-        return text if text and len(text.encode("utf-16-le")) <= MAX_CHARS * 2 else None
+        # Some browser textboxes expose their ranges through a direct TextControl child.
+        return range_owned_by_edit(text_range, pid, identity, allow_direct_text=True)
 
     if not is_current():
         return None
@@ -3768,9 +3762,16 @@ def _uia_select_edit_range(node, pattern, caret, identity, is_current):
     if (not owned_by_edit(whole) or _uia_compare_endpoints(whole, start, whole, end) >= 0
             or not is_current()):
         return None
-    original_text = bounded_text(whole)
+    original_text = value.Value
+    if (not isinstance(original_text, str) or not original_text.strip() or "\0" in original_text
+            or len(utf16(original_text)) > MAX_CHARS * 2):
+        return None
+    # Leave room for the virtual LF and a truncation sentinel, measured in UTF-16 units.
+    limit = MAX_CHARS + 2
+    document = whole.GetText(limit)
     current = pattern.GetSelection() or []
-    if (not original_text or len(current) != 1 or not _uia_compare_ranges(current[0], caret)
+    if (not matches_value_document(document, original_text) or len(current) != 1
+            or not _uia_compare_ranges(current[0], caret) or value.Value != original_text
             or not is_current() or not whole.Select(waitTime=0)):
         return None
 
@@ -3781,15 +3782,15 @@ def _uia_select_edit_range(node, pattern, caret, identity, is_current):
             return None
         chosen = selected[0]
         if not _uia_compare_ranges(chosen, caret):
-            # Chromium can place the selected endpoint at a virtual field terminator.
-            # Both ranges must belong to the same edit and contain its entire unchanged text.
+            # Chromium can place the selection endpoint on either side of the
+            # document endpoint. A shorter range may only omit a virtual LF.
             fresh_whole = pattern.DocumentRange
             if (not owned_by_edit(chosen) or not owned_by_edit(fresh_whole)
                     or _uia_compare_endpoints(chosen, start, fresh_whole, start) != 0
-                    or _uia_compare_endpoints(chosen, end, fresh_whole, end) < 0
                     or _uia_compare_endpoints(chosen, start, chosen, end) >= 0
-                    or not is_current() or bounded_text(fresh_whole) != original_text
-                    or bounded_text(chosen) != original_text):
+                    or (document == original_text and _uia_compare_endpoints(chosen, end, fresh_whole, end) < 0)
+                    or not is_current() or fresh_whole.GetText(limit) != document
+                    or chosen.GetText(limit) != original_text or value.Value != original_text or not is_current()):
                 return None
             return chosen, original_text
         remaining = deadline - time.monotonic()
@@ -3810,6 +3811,7 @@ def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, 
         focused = auto.GetFocusedControl()
         return (focused is not None and focused.ProcessId == pid
                 and tuple(focused.GetRuntimeId() or ()) == identity
+                and focused.ControlTypeName == node.ControlTypeName
                 and focused.HasKeyboardFocus is True and focused.IsPassword is False
                 and focused.IsEnabled is True and focused.IsOffscreen is False
                 and (value is None or value.IsReadOnly is False)
@@ -3829,7 +3831,7 @@ def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, 
                 or node.ControlTypeName != "EditControl" or value is None
                 or not pattern.SupportedTextSelection):
             return None
-        selected = _uia_select_edit_range(node, pattern, text_range, identity,
+        selected = _uia_select_edit_range(node, pattern, value, text_range, identity,
                                           lambda: is_live() and same_editor())
         if selected is None:
             return None

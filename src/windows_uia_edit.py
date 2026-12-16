@@ -11,6 +11,20 @@ UIA_VALUE = "uia_value"
 UIA_RANGE = "uia_range"
 
 
+def range_owned_by_edit(span, pid, key, *, allow_direct_text=False):
+    owner = span.GetEnclosingControl()
+    if owner is None or owner.ProcessId != pid:
+        return False
+    if allow_direct_text and owner.ControlTypeName == "TextControl":
+        owner = owner.GetParentControl()
+    return (owner is not None and owner.ControlTypeName == "EditControl"
+            and owner.ProcessId == pid and tuple(owner.GetRuntimeId() or ()) == key)
+
+
+def matches_value_document(document, value):
+    return document in (value, value + "\n")
+
+
 class UIAEdit:
     def __init__(self, automation, user, current_target):
         self.automation, self.user, self.current_target = automation, user, current_target
@@ -36,12 +50,6 @@ class UIAEdit:
         return tuple(node.GetRuntimeId() or ()) or None
 
     @staticmethod
-    def _owned_range(span, pid, key):
-        owner = span.GetEnclosingControl()
-        return (owner is not None and owner.ControlTypeName == "EditControl"
-                and owner.ProcessId == pid and tuple(owner.GetRuntimeId() or ()) == key)
-
-    @staticmethod
     def _compare(left, end, right, other_end):
         # The installed wrapper does not unwrap the range argument for this method.
         return left.textRange.CompareEndpoints(end, right.textRange, other_end)
@@ -54,7 +62,7 @@ class UIAEdit:
             return None
         limit = MAX_READ_UNITS + 2
         document = whole.GetText(limit)
-        if document not in (value, value + "\n"):
+        if not matches_value_document(document, value):
             return None
         terminal = whole
         if self._compare(selected, end, whole, end) > 0:
@@ -64,7 +72,7 @@ class UIAEdit:
             terminal = whole.Clone()
             if (not terminal.MoveEndpointByRange(end, selected, end, waitTime=0)
                     or self._compare(terminal, end, selected, end) != 0
-                    or not self._owned_range(terminal, pid, key)):
+                    or not range_owned_by_edit(terminal, pid, key)):
                 return None
             extended = terminal.GetText(limit)
             if extended not in (document, value + "\n") or not extended.startswith(document):
@@ -99,8 +107,8 @@ class UIAEdit:
             return None
         whole = pattern.DocumentRange
         ranges = pattern.GetSelection() or []
-        if (len(ranges) != 1 or not self._owned_range(whole, pid, key)
-                or not self._owned_range(ranges[0], pid, key)):
+        if (len(ranges) != 1 or not range_owned_by_edit(whole, pid, key)
+                or not range_owned_by_edit(ranges[0], pid, key)):
             return None
         child = node.GetFirstChildControl()
         children = whole.GetChildren()
@@ -121,7 +129,7 @@ class UIAEdit:
             return None
         selection = self._span(whole, ranges[0], text, pid, key)
         fresh = pattern.GetSelection() or []
-        if (selection is None or len(fresh) != 1 or not self._owned_range(fresh[0], pid, key)
+        if (selection is None or len(fresh) != 1 or not range_owned_by_edit(fresh[0], pid, key)
                 or not ranges[0].textRange.Compare(fresh[0].textRange) or value.Value != text
                 or not self._current(target, pid, key, value)):
             return None
