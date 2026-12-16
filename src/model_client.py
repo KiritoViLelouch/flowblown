@@ -8,12 +8,12 @@ from urllib import error, request
 
 
 MODEL_ERROR_CODES = frozenset("""
-    attempt_budget authentication cancelled connection_failed distill_response_limit empty_edit
+    attempt_budget authentication cancelled connection_failed continuation_perspective distill_response_limit empty_edit
     empty_feedback empty_response inactive_candidate incomplete_response incomplete_stream
     initial_already_started input_budget invalid_credential invalid_response legacy_endpoint_unverified
     managed_credential_missing managed_credential_present missing_credential model_not_admitted
     no_complete_version not_found output_budget preferences_changed provider_confirmation_required
-    provider_error provider_http rate_limit rewrite_error secure_storage_read_failed
+    provider_error provider_http provider_service rate_limit request_parameters rewrite_error secure_storage_read_failed
     secure_storage_unavailable secure_storage_write_failed settings_write_failed stale_iteration
     timeout transport_error truncated unknown_depth unknown_provider unknown_model_error
 """.split())
@@ -33,10 +33,52 @@ class ModelError(RuntimeError):
         super().__init__(f"{self.code} (HTTP {self.status})" if self.status else self.code)
 
 
+def _http_failure_code(status):
+    if status in (400, 422):
+        return "request_parameters"
+    if status is not None and 500 <= status <= 599 and status != 504:
+        return "provider_service"
+    return {401: "authentication", 403: "authentication", 404: "not_found",
+            408: "timeout", 429: "rate_limit", 504: "timeout"}.get(status, "provider_http")
+
+
+def model_failure_code(exc):
+    if type(exc) is not ModelError:
+        return "rewrite_error"
+    code = safe_model_error(exc.code)
+    return _http_failure_code(safe_http_status(exc.status)) if code == "provider_http" else code
+
+
+_FAILURE_STAGES = frozenset("""
+    candidate_initial candidate_iteration candidate_refine candidate_more_complete candidate_regenerate
+    candidate_retry candidate_callback candidate_finalize candidate_cache_read candidate_cache_write
+    request_guard provider_connection provider_generation
+    continuation_selection continuation_prepare continuation_generate continuation_finalize
+""".split())
+_FAILURE_TASKS = frozenset("""
+    quick deep predict regenerate refine more_complete switch_model memory_distill continuation
+""".split())
+_FAILURE_TYPES = (
+    ModelError, RuntimeError, ValueError, TypeError, AttributeError, KeyError, IndexError,
+    OSError, TimeoutError, ConnectionError, AssertionError,
+)
+
+
+def model_failure_log(stage, exc, *, task=None):
+    """Format only approved diagnostic fields; never access an exception message."""
+    stage = stage if type(stage) is str and stage in _FAILURE_STAGES else "unknown"
+    kind = next((known.__name__ for known in _FAILURE_TYPES if type(exc) is known), "Exception")
+    fields = [f"stage={stage}", f"type={kind}", f"code={model_failure_code(exc)}"]
+    if type(task) is str and task in _FAILURE_TASKS:
+        fields.append(f"task={task}")
+    status = safe_http_status(exc.status) if type(exc) is ModelError else None
+    if status is not None:
+        fields.append(f"http_status={status}")
+    return "model_failure " + " ".join(fields)
+
+
 def provider_failure_reason(exc):
     """A display-safe provider failure category with no upstream response details."""
-    if not isinstance(exc, ModelError):
-        return "provider"
     return {
         "missing_credential": "missing_credential",
         "managed_credential_missing": "missing_credential",
@@ -48,6 +90,12 @@ def provider_failure_reason(exc):
         "transport_error": "network",
         "timeout": "timeout",
         "rate_limit": "rate_limit",
+        "request_parameters": "request_parameters",
+        "provider_service": "provider_service",
+        "rewrite_error": "local_processing",
+        "attempt_budget": "local_processing",
+        "unknown_depth": "local_processing",
+        "unknown_provider": "local_processing",
         "not_found": "model_unavailable",
         "model_not_admitted": "model_unavailable",
         "legacy_endpoint_unverified": "endpoint_unavailable",
@@ -56,7 +104,7 @@ def provider_failure_reason(exc):
         "incomplete_response": "invalid_response",
         "incomplete_stream": "invalid_response",
         "truncated": "invalid_response",
-    }.get(exc.code, "provider")
+    }.get(model_failure_code(exc), "provider")
 
 
 @dataclass(frozen=True)
@@ -174,7 +222,9 @@ class ChatCompletions:
         if data == "[DONE]":
             return Packet(terminal=True)
         body = json.loads(data)
-        if not isinstance(body, dict) or body.get("error"):
+        if not isinstance(body, dict):
+            raise ModelError("invalid_response")
+        if body.get("error"):
             raise ModelError("provider_error")
         usage = usage_values(body.get("usage"), {
             "input_tokens": "prompt_tokens", "output_tokens": "completion_tokens",
@@ -364,8 +414,11 @@ class Client:
         try:
             with self.open_request(req, timeout=min(max(timeout, 1), 30)) as response:
                 body = json.load(response)
-                if (not isinstance(body, dict) or body.get("error")
-                        or not isinstance(body.get("data", body.get("models")), list)):
+                if not isinstance(body, dict):
+                    raise ModelError("invalid_response")
+                if body.get("error"):
+                    raise ModelError("provider_error")
+                if not isinstance(body.get("data", body.get("models")), list):
                     raise ModelError("invalid_response")
         except (ValueError, OSError, HTTPException) as exc:
             raise self._error(exc) from None
@@ -384,8 +437,7 @@ class Client:
         if isinstance(exc, error.HTTPError):
             status = safe_http_status(exc.code)
             exc.close()
-            return ModelError({401: "authentication", 403: "authentication", 404: "not_found",
-                               408: "timeout", 429: "rate_limit", 504: "timeout"}.get(status, "provider_http"),
+            return ModelError(_http_failure_code(status),
                               retryable=status in (502, 503, 504), status=status)
         if isinstance(exc, error.URLError):
             exc = exc.reason

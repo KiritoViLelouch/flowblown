@@ -12,7 +12,8 @@ from uuid import uuid4
 from aoi.evidence import candidate_features
 from dot_trigger import Context, MODES, trigger_mode
 from intent_guard import IntentIssue, lint_intent
-from model_client import ADAPTERS, MODELS, ModelError, Operation, provider_failure_reason
+from model_client import (ADAPTERS, MODELS, ModelError, Operation, model_failure_code,
+                          model_failure_log, provider_failure_reason)
 from .web_memory import MemoryActions
 from .web_voice import VoiceActions
 from .web_prompt_tools import ACTIONS as PROMPT_ACTIONS, PromptTools, findings, review_actions
@@ -539,6 +540,7 @@ class WebRuntime(SettingsActions):
             return
         origin = self.dots.capsule_origin()
         if origin is None:
+            self.core.log("continuation_selection outcome=unverified")
             self.notice(self.core.tr("selection_unreadable"), "warn")
             return
         editor, check = origin
@@ -560,8 +562,12 @@ class WebRuntime(SettingsActions):
                     settings = core.continuation_settings()
                     if selection[0].strip():
                         memory = core.continuation_preferences(selection[0], settings)
-            except Exception:
+            except Exception as exc:
+                core.log(model_failure_log("continuation_selection", exc, task="continuation"))
                 selection = None
+            else:
+                if selection is None and self.continuation is state:
+                    core.log("continuation_selection outcome=unverified")
             self.post(lambda: self._show_continuation(state, selection, settings, memory))
 
         self.submit(capture)
@@ -570,6 +576,8 @@ class WebRuntime(SettingsActions):
         if self.continuation is not state:
             return
         if selection is None or self.core._selection_target() != state.target:
+            if selection is not None:
+                self.core.log("continuation_selection outcome=unverified")
             self._dismiss_continuation()
             self.notice(self.core.tr("selection_unreadable"), "warn")
             return
@@ -585,6 +593,8 @@ class WebRuntime(SettingsActions):
         state.settings, state.memory, state.phase = settings, memory, "input"
         if prefix.strip():
             state.prefix, state.selection = prefix, selection
+        else:
+            self.core.log("continuation_selection outcome=manual_input")
         self._render_continuation(state)
 
     def _valid_continuation_prefix(self, prefix):
@@ -750,7 +760,8 @@ class WebRuntime(SettingsActions):
                     memory = core.continuation_preferences(prefix, settings)
                     if settings != state.settings or (state.selection and memory != state.memory):
                         status = "preferences_changed"
-            except Exception:
+            except Exception as exc:
+                core.log(model_failure_log("continuation_prepare", exc, task="continuation"))
                 status = "failed"
             self.post(lambda: self._start_continuation_request(ticket, prefix, settings, memory, status))
 
@@ -767,7 +778,7 @@ class WebRuntime(SettingsActions):
             status = "selection_changed"
         state.settings, state.memory = settings, memory
         if status:
-            self._finish_continuation(ticket, "", status)
+            self._finish_continuation(ticket, "", status, "local_processing" if status == "failed" else "")
             return
         self._render_continuation(state)
 
@@ -776,15 +787,20 @@ class WebRuntime(SettingsActions):
             try:
                 suffix = self.core.run_continuation(
                     prefix, settings, memory, lambda: not self._live_continuation(state, version))
-            except ModelError as exc:
-                error = RESULT_ERRORS.get(exc.code, exc.code if exc.code in {
+            except Exception as exc:
+                self.core.log(model_failure_log("continuation_generate", exc, task="continuation"))
+                code = model_failure_code(exc)
+                if code == "cancelled":
+                    try:
+                        if not self.core.continuation_current(settings, memory):
+                            code = "preferences_changed"
+                    except Exception as check_error:
+                        self.core.log(model_failure_log("continuation_finalize", check_error, task="continuation"))
+                        code = "rewrite_error"
+                error = RESULT_ERRORS.get(code, code if code in {
                     "preferences_changed", "input_budget", "invalid_response"} else "failed")
-                if exc.code == "cancelled" and not self.core.continuation_current(settings, memory):
-                    error = "preferences_changed"
                 if error not in {"preferences_changed", "input_budget"}:
-                    failure = self._failure_reason(exc.code)
-            except Exception:
-                error, failure = "failed", "provider"
+                    failure = self._failure_reason(code)
             self.post(lambda: self._finish_continuation(ticket, suffix, error, failure))
 
         self.submit(generate)
@@ -799,8 +815,13 @@ class WebRuntime(SettingsActions):
         state, version = ticket
         if not self._live_continuation(state, version):
             return
-        if suffix and not self.core.continuation_current(state.settings, state.memory):
-            suffix, status = "", "preferences_changed"
+        if suffix:
+            try:
+                if not self.core.continuation_current(state.settings, state.memory):
+                    suffix, status = "", "preferences_changed"
+            except Exception as exc:
+                self.core.log(model_failure_log("continuation_finalize", exc, task="continuation"))
+                suffix, status, failure = "", "failed", "local_processing"
         state.version += 1
         state.suffix, state.phase = suffix, "ready" if suffix else "input"
         state.status = status or ("selection_changed" if state.detached else "")
@@ -1199,7 +1220,9 @@ class WebRuntime(SettingsActions):
 
     @staticmethod
     def _failure_reason(code):
-        return code if code == "truncated" or code in LOCAL_FAILURES else provider_failure_reason(ModelError(code))
+        if code == "continuation_perspective" or code == "truncated" or code in LOCAL_FAILURES:
+            return code
+        return provider_failure_reason(ModelError(code))
 
     def _picker_update(self, request, index, text, state):
         picker = self.picker
@@ -1848,11 +1871,8 @@ class WebRuntime(SettingsActions):
         def worker():
             try:
                 self.core.optimize_manual_text(draft, anchor, request)
-            except Exception:
-                try:
-                    self.core.log("manual request failed")
-                except Exception:
-                    pass
+            except Exception as exc:
+                self.core.log(model_failure_log("request_guard", exc))
             finally:
                 self.post(lambda: self._manual_finished(request))
 
@@ -2064,6 +2084,8 @@ class WebRuntime(SettingsActions):
                         status = "connected" if result == "ok" else "connection_unsupported"
                     report["status"] = status
                 except Exception as exc:
+                    phase = "provider_generation" if ticket.model else "provider_connection"
+                    self.core.log(model_failure_log(phase, exc, task="quick" if ticket.model else None))
                     report.update(status="connection_failed", reason=provider_failure_reason(exc))
             self.post(lambda: self.dispatch(("provider_result", provider, ticket, report)))
 
@@ -2269,6 +2291,7 @@ class WebRuntime(SettingsActions):
 
     def _run_iterations(self, picker, requests, action, *, max_attempts=2):
         core, session = self.core, picker.session
+        stage = f"candidate_{action}" if action in {"refine", "more_complete", "regenerate", "retry"} else "candidate_iteration"
         if requests:
             picker.stopped = False
             picker.copy_failed, picker.copied_until = False, 0
@@ -2284,22 +2307,22 @@ class WebRuntime(SettingsActions):
 
         for request in requests:
             key = request.ids.candidate_id
-            if action != "retry" and request.feedback:
-                core.aoi_post(session, key, request.ids.request_id, settings=request.settings,
-                              signal="regen_feedback", author="human_verified", provenance="submitted_feedback",
-                              feedback=request.feedback, action="feedback", outcome="submitted")
-            elif action != "retry":
-                core.aoi_post(session, key, request.ids.request_id, settings=request.settings,
-                              signal="rejected", action=action, outcome="submitted")
 
             def worker(request=request):
-                try:
-                    core.run_enhancement(session, request, Operation(core.TIMEOUT_SEC, max_attempts), on_event=emit)
-                except Exception:
-                    if session.fail(request.ids, "rewrite_error"):
-                        emit(request.ids, "error")
+                core.run_enhancement_worker(session, request, Operation(core.TIMEOUT_SEC, max_attempts),
+                                            stage=stage, on_event=emit)
 
-            self.submit(worker)
+            try:
+                if action != "retry" and request.feedback:
+                    core.aoi_post(session, key, request.ids.request_id, settings=request.settings,
+                                  signal="regen_feedback", author="human_verified", provenance="submitted_feedback",
+                                  feedback=request.feedback, action="feedback", outcome="submitted")
+                elif action != "retry":
+                    core.aoi_post(session, key, request.ids.request_id, settings=request.settings,
+                                  signal="rejected", action=action, outcome="submitted")
+                self.submit(worker)
+            except Exception as exc:
+                core.fail_enhancement(session, request, stage, exc, on_event=emit)
 
     def _failure_action(self, picker, name, index, card, args, *, source_window=0, source_activation=None):
         failure = card.get("failure")

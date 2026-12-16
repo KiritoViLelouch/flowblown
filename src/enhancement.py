@@ -200,6 +200,10 @@ def _status_separator(prefix: str, body: str) -> str:
     return ""
 
 
+class ContinuationPerspectiveError(ValueError):
+    """The suffix clearly switched away from the writer's perspective."""
+
+
 def _join_continuation(prefix: str, suffix: str) -> str:
     p = prefix.strip()
     # A quoted question or a request to draft a reply is not addressed to the model.
@@ -218,7 +222,7 @@ def _join_continuation(prefix: str, suffix: str) -> str:
         raise ValueError("invalid_continuation")
     status = not (zh_req or en_req or has_q) and _is_first_person_status(p)
     if status and _assistant_like_status_suffix(suffix):
-        raise ValueError("invalid_continuation")
+        raise ContinuationPerspectiveError("invalid_continuation")
     body = suffix.lstrip(" ")
     if body.startswith(("?", "？")) and (has_q or zh_req or en_req):
         body = body.lstrip("?？ ")

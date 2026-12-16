@@ -26,7 +26,7 @@ export interface Candidate {
 }
 
 
-export type FailureReason = "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "provider" | "input_budget" | "output_budget" | "preferences_changed" | "cancelled" | "truncated";
+export type FailureReason = "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "provider" | "request_parameters" | "provider_service" | "local_processing" | "continuation_perspective" | "input_budget" | "output_budget" | "preferences_changed" | "cancelled" | "truncated";
 
 
 export interface CandidateFailure {
@@ -52,7 +52,7 @@ export interface Provider {
   status: "stored" | "legacy" | "missing" | "unavailable" | "connection_pending" | "connected" | "generation_verified" | "connection_unsupported" | "connection_failed";
   key_stored: boolean;
   trial?: "pending" | "connected" | "connection_unsupported" | "connection_failed";
-  reason?: "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "provider";
+  reason?: "missing_credential" | "invalid_credential" | "credential_store" | "authentication" | "network" | "timeout" | "rate_limit" | "model_unavailable" | "endpoint_unavailable" | "invalid_response" | "request_parameters" | "provider_service" | "local_processing" | "provider";
   tested_model?: string;
   offline?: boolean;
   key_action?: "saved" | "deleted" | "invalid" | "save_failed" | "delete_failed" | "saved_untracked" | "deleted_untracked";

@@ -24,11 +24,13 @@ from aoi.learning import learn
 from aoi.manage import Memory
 
 from dot_trigger import trigger_mode
-from enhancement import DEFAULT_SCENARIO, MIN_CHARS, PROMPT_VERSION, SCENARIOS, Session, Settings
+from enhancement import (DEFAULT_SCENARIO, MIN_CHARS, PROMPT_VERSION, SCENARIOS,
+                         ContinuationPerspectiveError, Session, Settings)
 from enhancement import continuation_messages, continuation_suffix, preserve_units, rewrite_input, scenario, split_depth
 from industrial import MODES as ENGINEERING_MODES, inventory as engineering_inventory
 from product import DISPLAY
-from model_client import ADAPTERS, MODELS, Client, ModelError, Operation, admitted, configured_id
+from model_client import (ADAPTERS, MODELS, Client, ModelError, Operation, admitted, configured_id,
+                          model_failure_code, model_failure_log)
 from provider_credentials import Credentials, WindowsCredentials
 from prompt_profiles import PreferenceError, ProfileStore
 from style_preferences import StylePreferences
@@ -2995,8 +2997,8 @@ def _cache_load():
                 entries = obj["entries"]
         except FileNotFoundError:
             pass
-        except Exception as e:
-            log(f"cache load failed: {type(e).__name__}: {e}")
+        except Exception as exc:
+            log(model_failure_log("candidate_cache_read", exc))
         _result_cache["entries"] = entries
         _result_cache["loaded"] = True
     return _result_cache["entries"]
@@ -3052,8 +3054,8 @@ def cache_put(key: str, text: str, meta: dict = None) -> None:
                 json.dump({"version": 2, "entries": entries}, f, ensure_ascii=False)
             os.replace(tmp, CACHE_PATH)
             _cache_stats["stored"] += 1
-        except Exception as e:
-            log(f"cache write failed: {type(e).__name__}: {e}")
+        except Exception as exc:
+            log(model_failure_log("candidate_cache_write", exc))
 
 
 def cache_clear() -> int:
@@ -3273,6 +3275,8 @@ def run_continuation(prefix, settings, memory, cancelled):
         raise ModelError("preferences_changed")
     try:
         return continuation_suffix(prefix, result.text)
+    except ContinuationPerspectiveError:
+        raise ModelError("continuation_perspective") from None
     except ValueError:
         raise ModelError("invalid_response") from None
 
@@ -3305,6 +3309,31 @@ def new_enhancement_session(original_draft, *, single=False):
     return Session(original_draft, slots)
 
 
+def _notify_candidate(on_event, pending, state, text=""):
+    if on_event is None:
+        return
+    try:
+        on_event(pending.ids, state, text)
+    except Exception as exc:
+        log(model_failure_log("candidate_callback", exc, task=pending.task))
+
+
+def fail_enhancement(session, pending, stage, exc, *, on_event=None):
+    code = model_failure_code(exc)
+    log(model_failure_log(stage, exc, task=pending.task))
+    if session.fail(pending.ids, code):
+        _notify_candidate(on_event, pending, code)
+
+
+def run_enhancement_worker(session, pending, operation, *, stage, on_event=None):
+    """Settle a failed attempt before the worker releases its slot."""
+    try:
+        return run_enhancement(session, pending, operation, on_event=on_event)
+    except Exception as exc:
+        fail_enhancement(session, pending, stage, exc, on_event=on_event)
+        return None
+
+
 def run_enhancement(session, pending, operation, *, on_event=None):
     """Commit a full valid result and send identity-bearing candidate events."""
     settings, ids = pending.settings, pending.ids
@@ -3312,11 +3341,7 @@ def run_enhancement(session, pending, operation, *, on_event=None):
     key = None
 
     def emit(state, text=""):
-        if on_event:
-            try:
-                on_event(ids, state, text)
-            except Exception as exc:
-                log(f"candidate callback failed: {type(exc).__name__}")
+        _notify_candidate(on_event, pending, state, text)
 
     aoi_memory.activity(1)
     try:
@@ -3393,24 +3418,28 @@ def run_enhancement(session, pending, operation, *, on_event=None):
             raise ModelError("empty_response")
         if settings.engineering == "off":
             text = preserve_units(draft, text, pending.feedback)
+        if not text.strip():
+            raise ModelError("empty_response")
         if session.finish(ids, text):
-            if key:
-                cache_put(key, text, {"angle": settings.direction, "verbosity": settings.depth,
-                                     "model": settings.model, "scenario": settings.scenario,
-                                     "prompt_version": settings.prompt_version})
-            log(f"generation {settings.model} {pending.task}: attempts={result.attempts} "
-                f"first_token_sec={result.first_token_sec} total_sec={result.total_sec:.3f} "
-                f"actual_usage={result.usage} estimated_input={result.estimated_input_tokens}")
             emit("success", text)
-            if memory:
-                aoi_evidence.injection(memory)
+            try:
+                if key:
+                    cache_put(key, text, {"angle": settings.direction, "verbosity": settings.depth,
+                                         "model": settings.model, "scenario": settings.scenario,
+                                         "prompt_version": settings.prompt_version})
+                log(f"generation {settings.model} {pending.task}: attempts={result.attempts} "
+                    f"first_token_sec={result.first_token_sec} total_sec={result.total_sec:.3f} "
+                    f"actual_usage={result.usage} estimated_input={result.estimated_input_tokens}")
+                if memory:
+                    aoi_evidence.injection(memory)
+            except Exception as exc:
+                log(model_failure_log("candidate_finalize", exc, task=pending.task))
             return text
-    except ModelError as exc:
-        if session.fail(ids, exc.code):
-            emit(exc.code)
-        log(f"generation {pending.task}: {exc}")
     finally:
-        aoi_memory.activity(-1)
+        try:
+            aoi_memory.activity(-1)
+        except Exception as exc:
+            log(model_failure_log("candidate_finalize", exc, task=pending.task))
     return None
 
 
@@ -3456,9 +3485,11 @@ def generate_candidates_streaming(text, on_ready, on_progress=None, *, on_failur
         if exc.code == "inactive_candidate":
             return []
         raise
+    def generate(job):
+        return run_enhancement_worker(session, job, operation, stage="candidate_initial", on_event=event)
+
     with ThreadPoolExecutor(max_workers=len(ids)) as pool:
-        results = list(pool.map(lambda job: run_enhancement(session, job, operation, on_event=event),
-                                pending))
+        results = list(pool.map(generate, pending))
     log(f"candidates done: logical_requests={operation.logical_requests} attempts={operation.attempts}")
     return [result for result in results if result]
 
@@ -4195,8 +4226,8 @@ def _guarded_request(request, operation):
     _ui_post(("chip_busy", request, True))
     try:
         operation()
-    except Exception as e:
-        log(f"ERROR: {type(e).__name__}: {e}")
+    except Exception as exc:
+        log(model_failure_log("request_guard", exc))
         show_toast(tr("rewrite_error"), "err")
     finally:
         _ui_post(("chip_busy", request, False))

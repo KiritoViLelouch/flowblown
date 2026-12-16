@@ -34,13 +34,17 @@ export function failureText(kit, reason) {
     rate_limit: t('The provider reached its request limit. Wait before retrying.', '供应商返回限流，请稍后再试。'),
     model_unavailable: t('The model or endpoint is unavailable. Check access with the provider.', '模型或请求地址不可用，请核对供应商的访问权限。'),
     endpoint_unavailable: t('Check the saved provider key and connection in Settings.', '请在设置中检查供应商的密钥和连接。'),
+    request_parameters: t('The provider rejected the request parameters. Check the selected model or simplify the request before retrying.', '供应商拒绝了请求参数。请检查所选模型，或简化要求后手动重试。'),
+    provider_service: t('The provider returned a server error. Check its service status before retrying.', '供应商返回了服务端错误。请查看服务状态后手动重试。'),
+    local_processing: t('FlowBlown couldn’t complete local processing. Your text is still available. Retry manually or check the local log.', 'FlowBlown 未能完成本地处理。原有文字仍可使用，可手动重试或查看本地日志。'),
     invalid_response: t('The model returned an incomplete or unusable response. Try again when ready.', '模型回复不完整或格式不可用，可手动重试。'),
+    continuation_perspective: t('The continuation changed the writer’s perspective. Your draft is still available. Clarify the direction and retry manually.', '续写接错了作者视角，原稿已保留。可在原稿中写明续写方向后手动重试。'),
     truncated: t('Output hit the length limit and was not written to the original text. Shorten the request and retry manually.', '输出因长度上限被截断，未写入原文，可缩短要求后手动重试。'),
     input_budget: t('Shorten the draft and start a new optimization.', '请缩短草稿，再开始一次优化。'),
     output_budget: t('Reduce the requested output and start again.', '请减少输出要求后重新开始。'),
     preferences_changed: t('Settings changed. Review them before generating a new version.', '设置已更改，请核对后重新生成。'),
     cancelled: t('Generation stopped.', '生成已停止。'),
-  })[reason] ?? t('Generation failed. Check provider status or try again.', '生成失败。请检查供应商服务状态，或手动重试。');
+  })[reason] ?? t('Generation failed without a specific cause. Check the provider’s status or retry manually.', '生成失败，未返回可用的具体原因。请检查供应商服务状态，或手动重试。');
 }
 
 export function candidateFailure(kit, card, index) {

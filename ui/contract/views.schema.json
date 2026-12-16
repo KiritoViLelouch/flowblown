@@ -144,6 +144,7 @@
     "FailureReason": {
       "enum": ["missing_credential", "invalid_credential", "credential_store", "authentication", "network",
                "timeout", "rate_limit", "model_unavailable", "endpoint_unavailable", "invalid_response", "provider",
+               "request_parameters", "provider_service", "local_processing", "continuation_perspective",
                "input_budget", "output_budget", "preferences_changed", "cancelled", "truncated"]
     },
     "CandidateFailure": {
@@ -236,6 +237,9 @@
             "model_unavailable",
             "endpoint_unavailable",
             "invalid_response",
+            "request_parameters",
+            "provider_service",
+            "local_processing",
             "provider"
           ]
         },

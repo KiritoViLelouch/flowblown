@@ -53,7 +53,10 @@ export function installLivePages(PO) {
     model_unavailable: t('The model or endpoint is unavailable. Check model access with the provider.', '模型或请求地址不可用，请检查供应商的模型权限。'),
     endpoint_unavailable: t('The old route cannot be verified. Check your saved provider key.', '无法验证旧连接设置，请检查本机已保存的供应商密钥。'),
     invalid_response: t('The response could not verify the test. Check the provider status.', '返回结果无法完成验证，请检查供应商服务状态。'),
-    provider: t('The provider could not complete the test. Check its service status and account access.', '测试未完成，请检查供应商服务状态和账户权限。'),
+    request_parameters: t('The provider rejected the request parameters. Verify the selected provider or model before testing again.', '供应商拒绝了请求参数，请核对所选供应商或模型后手动重试。'),
+    provider_service: t('The provider returned a server error. Check its service status before testing again.', '供应商返回了服务端错误，请查看服务状态后手动重试。'),
+    local_processing: t('FlowBlown couldn’t complete the test locally. Retry manually or check the local log.', 'FlowBlown 未能在本地完成测试，可手动重试或查看本地日志。'),
+    provider: t('The test failed without a specific cause. Check the provider’s service status and account access.', '测试失败，未返回可用的具体原因。请检查供应商服务状态和账户权限。'),
   })[reason] ?? '';
   const providerName = id => esc(PROVIDER_NAMES[id] ?? id);
 

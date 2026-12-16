@@ -137,6 +137,7 @@ class CapsuleFixture(TestCase):
                 self.runtime.show_entry(self.anchor, capsule=True)
                 identifier = self.runtime.surface_ids["capsule"]
         self.core.run_continuation.assert_not_called()
+        self.core.log.assert_any_call("continuation_selection outcome=unverified")
 
     def test_verified_caret_opens_manual_input_without_reading_other_text(self):
         self.intent("open_continuation")
@@ -144,6 +145,15 @@ class CapsuleFixture(TestCase):
         self.assertFalse(model["selected"])
         self.assertEqual(model["prefix"], "")
         self.core.continuation_preferences.assert_not_called()
+        self.core.log.assert_any_call("continuation_selection outcome=manual_input")
+
+    def test_continuation_capture_exception_does_not_open_manual_input(self):
+        self.core.continuation_selection.side_effect = ValueError("Synthetic editor detail")
+        self.intent("open_continuation")
+        self.assertIsNone(self.shell.model("review"))
+        self.core.log.assert_any_call(
+            "model_failure stage=continuation_selection type=ValueError code=rewrite_error task=continuation")
+        self.assertNotIn("Synthetic editor detail", str(self.core.log.call_args_list))
 
 
 class NativeTextRange:

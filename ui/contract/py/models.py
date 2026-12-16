@@ -27,7 +27,7 @@ class Candidate(TypedDict):
     failure: NotRequired[CandidateFailure]
 
 
-type FailureReason = Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'provider', 'input_budget', 'output_budget', 'preferences_changed', 'cancelled', 'truncated']
+type FailureReason = Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'provider', 'request_parameters', 'provider_service', 'local_processing', 'continuation_perspective', 'input_budget', 'output_budget', 'preferences_changed', 'cancelled', 'truncated']
 
 
 class CandidateFailure(TypedDict):
@@ -51,7 +51,7 @@ class Provider(TypedDict):
     status: Literal['stored', 'legacy', 'missing', 'unavailable', 'connection_pending', 'connected', 'generation_verified', 'connection_unsupported', 'connection_failed']
     key_stored: bool
     trial: NotRequired[Literal['pending', 'connected', 'connection_unsupported', 'connection_failed']]
-    reason: NotRequired[Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'provider']]
+    reason: NotRequired[Literal['missing_credential', 'invalid_credential', 'credential_store', 'authentication', 'network', 'timeout', 'rate_limit', 'model_unavailable', 'endpoint_unavailable', 'invalid_response', 'request_parameters', 'provider_service', 'local_processing', 'provider']]
     tested_model: NotRequired[str]
     offline: NotRequired[bool]
     key_action: NotRequired[Literal['saved', 'deleted', 'invalid', 'save_failed', 'delete_failed', 'saved_untracked', 'deleted_untracked']]
