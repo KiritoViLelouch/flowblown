@@ -1,6 +1,7 @@
 import { action, escape, fragment } from './shared.js';
 import { enableDraftMic } from '../additions/entry.js';
 import { wordmark } from '../additions/wordmark.js';
+import { mountTutorial } from '../additions/tutorial.js';
 import { product } from '../product.js';
 
 // Kit order of the scenario cards (kit/pages3.js) mapped to the app's scenario keys.
@@ -50,11 +51,21 @@ export function onboarding(kit, model) {
       ? model.build.slice(product.name.length + 1) : model.build;
     name.after(identity);
   }
+  if (model.tutorial) {
+    mountTutorial(kit, root, model.tutorial, kit.t('Practice guide', '练习中心'));
+    return root;
+  }
   action(root, '.onb-foot .primary', step === 4 ? 'onboarding_finish' : 'onboarding_next');
   action(root, '.onb-foot .ghost:first-child', 'onboarding_back');
   action(root, '.onb-foot .grow + .ghost', 'onboarding_skip');
 
   if (step === 0) {
+    const skip = root.ownerDocument.createElement('button');
+    skip.type = 'button';
+    skip.className = 'btn ghost sm';
+    skip.textContent = kit.t('Skip setup', '跳过设置');
+    root.querySelector('.onb-foot .primary')?.before(skip);
+    setAction(skip, 'tutorial', { command: 'skip_setup' });
     const [theme, language] = root.querySelectorAll('.onb-pick .seg');
     theme?.querySelectorAll('button').forEach((button, index) =>
       setAction(button, 'set_preference', { name: 'theme', value: THEMES[index] }));
@@ -175,6 +186,14 @@ export function onboarding(kit, model) {
         stage.append(sample);
       });
     }
+    const practice = root.ownerDocument.createElement('button');
+    practice.type = 'button';
+    practice.className = 'btn secondary sm';
+    practice.textContent = kit.t('Practice guide', '练习中心');
+    root.querySelector('.onb-foot .primary')?.before(practice);
+    setAction(practice, 'tutorial', { command: 'practice' });
   }
   return root;
 }
+
+onboarding.keys = { escape: 'dismiss' };

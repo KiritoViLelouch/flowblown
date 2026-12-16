@@ -198,6 +198,7 @@ class CandidateVoiceActions(VoiceActions):
         self.editor_text = ""
         self.edit_token = None
         self.submitted = None
+        self._tutorial_epoch = None
 
     @staticmethod
     def _scope(picker, card, mode=None):
@@ -272,6 +273,8 @@ class CandidateVoiceActions(VoiceActions):
             return "full"
         self.transcript = text
         self.submitted = None
+        if len(text) <= self.MAX_FEEDBACK:
+            self.ui.tutorial.record("voice_transcript", epoch=self._tutorial_epoch)
         return "full" if len(text) > self.MAX_FEEDBACK else "ready"
 
     def model_changed(self, picker):
@@ -352,6 +355,7 @@ class CandidateVoiceActions(VoiceActions):
                 self.state = availability
                 self._refresh()
             else:
+                self._tutorial_epoch = ui.tutorial.epoch
                 self._record()
             return
         if command == "install":

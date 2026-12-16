@@ -1269,11 +1269,60 @@
         },
         "manual_available": {
           "type": "boolean"
+        },
+        "tutorial": {
+          "$ref": "#/$defs/Tutorial"
         }
       },
       "required": [
         "step"
       ],
+      "additionalProperties": false
+    },
+    "Tutorial": {
+      "type": "object",
+      "properties": {
+        "step": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "viewed": {
+          "type": "array",
+          "items": { "type": "integer", "minimum": 0, "maximum": 8 },
+          "maxItems": 9
+        },
+        "completed": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TutorialEvent" },
+          "maxItems": 27
+        },
+        "shortcuts": { "$ref": "#/$defs/TutorialShortcuts" },
+        "offline": { "type": "boolean" },
+        "model_connected": { "type": "boolean" },
+        "manual": { "type": "boolean" },
+        "dot": { "type": "boolean" },
+        "capsule": { "type": "boolean" },
+        "voice": { "type": "boolean" },
+        "candidates": { "type": "integer", "minimum": 1, "maximum": 6 },
+        "history": { "type": "boolean" }
+      },
+      "required": ["step", "viewed", "completed", "shortcuts", "offline", "model_connected", "manual",
+                   "dot", "capsule", "voice", "candidates", "history"],
+      "additionalProperties": false
+    },
+    "TutorialEvent": {
+      "enum": ["selection", "manual", "whole_field", "continuation", "suffix_copy", "append",
+               "selection_choice", "compare", "rewrite", "result_model", "copy", "replace",
+               "double_replace", "undo", "reopen", "dot_action", "shortcut", "theme", "glass",
+               "voice_transcript", "voice_rewrite", "voice_result", "portrait_correct",
+               "portrait_pause", "history_filter", "industrial", "local_check"]
+    },
+    "TutorialShortcuts": {
+      "type": "object",
+      "properties": {
+        "optimize": { "type": "string", "maxLength": 256 },
+        "settings": { "type": "string", "maxLength": 256 },
+        "capsule": { "type": "string", "maxLength": 256 },
+        "reopen": { "type": "string", "maxLength": 256 }
+      },
+      "required": ["optimize", "settings", "capsule", "reopen"],
       "additionalProperties": false
     },
     "NoticeAction": {

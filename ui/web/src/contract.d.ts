@@ -330,6 +330,34 @@ export interface Onboarding {
   entry_mode?: "shortcut" | "inline" | "docked" | "hybrid" | "legacy";
   offline?: boolean;
   manual_available?: boolean;
+  tutorial?: Tutorial;
+}
+
+
+export interface Tutorial {
+  step: number;
+  viewed: Array<number>;
+  completed: Array<TutorialEvent>;
+  shortcuts: TutorialShortcuts;
+  offline: boolean;
+  model_connected: boolean;
+  manual: boolean;
+  dot: boolean;
+  capsule: boolean;
+  voice: boolean;
+  candidates: number;
+  history: boolean;
+}
+
+
+export type TutorialEvent = "selection" | "manual" | "whole_field" | "continuation" | "suffix_copy" | "append" | "selection_choice" | "compare" | "rewrite" | "result_model" | "copy" | "replace" | "double_replace" | "undo" | "reopen" | "dot_action" | "shortcut" | "theme" | "glass" | "voice_transcript" | "voice_rewrite" | "voice_result" | "portrait_correct" | "portrait_pause" | "history_filter" | "industrial" | "local_check";
+
+
+export interface TutorialShortcuts {
+  optimize: string;
+  settings: string;
+  capsule: string;
+  reopen: string;
 }
 
 
@@ -733,7 +761,7 @@ export interface Args_history_filter {
 }
 
 
-export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90;
+export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90 | Intent_91;
 
 
 export interface Args_candidate_voice {
@@ -1010,6 +1038,12 @@ export interface Args_shortcut_action {
 }
 
 
+export interface Args_tutorial {
+  command: "open" | "practice" | "skip_setup" | "next" | "back" | "start" | "reset";
+  page?: "appearance" | "draft" | "general" | "history" | "language" | "memory" | "models" | "privacy" | "profiles" | "providers" | "shortcuts";
+}
+
+
 export type Rect = Array<number>;
 
 
@@ -1101,6 +1135,7 @@ export interface ViewPatch {
   entry_mode?: "shortcut" | "inline" | "docked" | "hybrid" | "legacy";
   offline?: boolean;
   manual_available?: boolean;
+  tutorial?: Tutorial;
   voice_draft?: boolean;
   manual?: boolean;
   available_models?: IterationModels;
@@ -1822,6 +1857,13 @@ export interface Intent_90 {
   surface_id: string;
   name: "portrait_clear";
   args: Args_portrait_clear;
+}
+
+
+export interface Intent_91 {
+  surface_id: string;
+  name: "tutorial";
+  args: Args_tutorial;
 }
 
 

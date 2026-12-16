@@ -25,6 +25,25 @@ html[data-host="desktop"], [data-host="desktop"] body {
 .po-live .po-about .row { height: auto; }
 .po-live .po-about .label { white-space: normal; overflow-wrap: anywhere; }
 .onb [hidden], .po-live [hidden] { display: none !important; }
+.fb-tutorial-launch { margin-top: 10px; }
+.onb .onb-foot { flex-wrap: wrap; }
+.fb-tutorial .onb-body { min-height: 0; padding-block: 16px 8px; }
+.fb-tutorial .onb-prog { gap: 5px; }
+.fb-tutorial .onb-prog .viewed i { box-shadow: inset 0 0 0 1px var(--accent-border); }
+.fb-tutorial-title { margin: 2px 0 8px; }
+.fb-tutorial-title:focus { outline: none; }
+.fb-tutorial-sample { user-select: text; overflow-wrap: anywhere; padding: 8px 11px;
+  margin-bottom: 8px; border-radius: var(--r-md); color: var(--text-1); background: var(--control-bg); }
+.fb-tutorial-instructions { margin: 0 0 8px; padding-inline-start: 20px; font-size: 13px;
+  line-height: 19px; color: var(--text-1); }
+.fb-tutorial-instructions li + li { margin-top: 4px; }
+.fb-tutorial-notes { margin-bottom: 8px; color: var(--text-2); }
+.fb-tutorial-links { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.fb-tutorial-checks { padding: 7px 10px; display: grid; gap: 4px; }
+.fb-tutorial-checks [data-tutorial-check] { display: grid; grid-template-columns: 16px 1fr auto;
+  align-items: center; column-gap: 7px; font-size: 12.5px; }
+.fb-tutorial-checks [data-complete="true"] > span:first-child { color: var(--success); }
+.fb-tutorial-return { margin: 7px 0 0; }
 .po-live [data-act], .po-live summary, .po-live [role="button"] { cursor: pointer; }
 .po-live .po-data .row { flex-wrap: wrap; height: auto; gap: 10px; }
 .po-live .po-data .text { min-width: 120px; overflow-wrap: anywhere; white-space: pre-line; }

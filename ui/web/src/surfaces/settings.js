@@ -56,6 +56,15 @@ function installDraftNav(kit, root, model, active) {
 function wire(kit, root, page, model) {
   const values = model.values ?? {};
   if (page === 'general') {
+    if (values.build && values.scenario && !model.return_to) {
+      const guide = root.ownerDocument.createElement('button');
+      guide.type = 'button';
+      guide.className = 'btn secondary sm fb-tutorial-launch';
+      guide.dataset.tutorialOpen = '';
+      guide.textContent = kit.t('Practice guide', '练习中心');
+      setAction(guide, 'tutorial', { command: 'open' });
+      root.querySelector('.page-head')?.append(guide);
+    }
     const segments = root.querySelectorAll('.content .seg');
     const candidates = segments[0];
     if (candidates) {

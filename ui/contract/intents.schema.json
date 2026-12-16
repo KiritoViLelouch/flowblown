@@ -2375,6 +2375,16 @@
           },
           "required": ["surface_id", "name", "args"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "tutorial" },
+            "args": { "$ref": "#/$defs/Args_tutorial" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
         }
       ]
     },
@@ -3153,6 +3163,16 @@
         "token": { "type": "string", "pattern": "^[a-f0-9]{32}$" }
       },
       "required": ["action", "token"],
+      "additionalProperties": false
+    },
+    "Args_tutorial": {
+      "type": "object",
+      "properties": {
+        "command": { "enum": ["open", "practice", "skip_setup", "next", "back", "start", "reset"] },
+        "page": { "enum": ["appearance", "draft", "general", "history", "language", "memory", "models",
+                            "privacy", "profiles", "providers", "shortcuts"] }
+      },
+      "required": ["command"],
       "additionalProperties": false
     }
   }

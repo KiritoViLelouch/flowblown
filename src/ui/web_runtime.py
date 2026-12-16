@@ -19,6 +19,7 @@ from .web_voice import CandidateVoiceActions, VoiceActions
 from .web_prompt_tools import ACTIONS as PROMPT_ACTIONS, PromptTools, findings, review_actions
 from industrial import constraints
 from .web_settings import SettingsActions, build_label, is_demo, is_live
+from .web_tutorial import TutorialActions
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
 from undo_replacement import EditorState, fingerprint
@@ -86,6 +87,9 @@ class PickerState:
     next_model: str | None = None
     generation_tokens: dict[str, str] = field(default_factory=dict, repr=False)
     batch_token: str = field(default_factory=lambda: uuid4().hex, repr=False)
+    tutorial_epoch: object | None = None
+    tutorial_source: str = ""
+    tutorial_iterations: dict = field(default_factory=dict, repr=False)
 
 
 @dataclass(repr=False)
@@ -153,6 +157,7 @@ class ContinuationState:
     expected_blur: bool = False
     detached: bool = False
     returning_from_settings: bool = False
+    tutorial_epoch: object | None = None
 
 
 @dataclass
@@ -196,6 +201,7 @@ class WebRuntime(SettingsActions):
         self.edge_target = self.edge_dismissed = None
         self.toast_until = 0
         self.undo_token = None
+        self._tutorial_undo = (None, None)
         self.settings_page = "general"
         self.settings_return = None
         self._settings_return_review = False
@@ -213,6 +219,7 @@ class WebRuntime(SettingsActions):
         self.testing_providers = {}
         self.provider_page_revision = 0
         self.onboarding_step = 0
+        self.tutorial = TutorialActions(self)
         # First-run choices, committed together on Finish (as the Qt onboarding did).
         self.onboarding_choice = {"scenario": None, "overlay_mode": "compact"}
         self.history_filter = "all"
@@ -494,7 +501,8 @@ class WebRuntime(SettingsActions):
                                         or not live()):
                                     return
                             dispatched = True
-                            core._run_request(draft, anchor, request, target, validate_editor=state.check)
+                            core._run_request(draft, anchor, request, target, validate_editor=state.check,
+                                              source="whole_field" if phase == "sending" else None)
 
                         admitted = core._admit_draft(draft)
                         if admitted:
@@ -766,6 +774,7 @@ class WebRuntime(SettingsActions):
         state.version += 1
         version = state.version
         ticket = self.continuation_request = (state, version)
+        state.tutorial_epoch = self.tutorial.epoch
         state.phase, state.status, state.failure = "generating", "", ""
         if state.field is None:
             state.memory = None
@@ -851,6 +860,8 @@ class WebRuntime(SettingsActions):
                 suffix, status, failure = "", "failed", "local_processing"
         state.version += 1
         state.suffix, state.phase = suffix, "ready" if suffix else "input"
+        if suffix and state.field is not None and not state.detached:
+            self.tutorial.record("continuation", epoch=state.tutorial_epoch)
         state.status = status or ("selection_changed" if state.detached else "")
         state.failure = failure
         if status == "preferences_changed":
@@ -860,6 +871,7 @@ class WebRuntime(SettingsActions):
 
     def _transfer_continuation(self, state, action):
         core = self.core
+        tutorial_epoch = self.tutorial.epoch
         state.version += 1
         version = state.version
         state.phase, state.status = "transferring", ""
@@ -873,7 +885,8 @@ class WebRuntime(SettingsActions):
                     and core.continuation_current(state.settings, state.memory))
 
         def complete(status, token=None):
-            self.post(lambda: self._finish_continuation_transfer(state, version, status, token))
+            self.post(lambda: self._finish_continuation_transfer(
+                state, version, status, token, action=action, epoch=tutorial_epoch))
 
         def transfer():
             try:
@@ -904,9 +917,10 @@ class WebRuntime(SettingsActions):
 
         self.submit(transfer)
 
-    def _finish_continuation_transfer(self, state, version, status, token):
+    def _finish_continuation_transfer(self, state, version, status, token, *, action=None, epoch=None):
         if status == "appended" and token:
             if self._live_continuation(state, version):
+                self.tutorial.record("append", epoch=epoch)
                 self._dismiss_continuation()
             if self.ready and not self.closed and self.core.undo_state.remaining(token):
                 self.notice(self.core.tr("continuation_appended"), "ok", token=token,
@@ -915,6 +929,8 @@ class WebRuntime(SettingsActions):
             return
         if not self._live_continuation(state, version):
             return
+        if status == "copied" and action == "copy_suffix":
+            self.tutorial.record("suffix_copy", epoch=epoch)
         self._resume_continuation(state)
         state.version += 1
         state.status = status
@@ -1006,10 +1022,16 @@ class WebRuntime(SettingsActions):
             self._open_capsule_selection(anchor, origin)
         elif action == "capsule":
             self.dots.open(guide_origin=state.origin)
+            if "capsule" in self.surface_ids:
+                self.tutorial.record("dot_action")
         elif action == "reopen":
             self._reopen()
+            if "result" in self.surface_ids:
+                self.tutorial.record("dot_action")
         elif action == "settings":
             self._open_settings(source_window=source_window)
+            if "settings" in self.surface_ids or "memory" in self.surface_ids:
+                self.tutorial.record("dot_action")
         elif action == "quit":
             self.quit_app()
 
@@ -1033,6 +1055,11 @@ class WebRuntime(SettingsActions):
                         "warn" if copy_only else "ok", token=token, duration=remaining,
                         action={"intent": "copy" if copy_only else "undo",
                                 "label": self.core.tr("undo_copy_original" if copy_only else "undo")})
+
+    def _submit_undo(self, token):
+        self.undo_token = token
+        self._tutorial_undo = (token, self.tutorial.epoch)
+        self.submit(lambda: self.core.undo_optimization(token))
 
     def _ask(self, message, label, accepted, *, danger=False, picker=None, source_window=0):
         # Never wait in an input or UI callback. Close, timeout and disconnect discard the action.
@@ -1116,9 +1143,11 @@ class WebRuntime(SettingsActions):
         elif kind == "picker_update":
             self._picker_update(*args)
         elif kind == "session_event":
-            ids, _state = args
+            ids, state = args
             picker = self.picker
             if picker and picker.session and picker.session.is_current_attempt(ids):
+                if state in {"success", "cached"}:
+                    self._tutorial_generation(picker, ids)
                 self._render_picker()
         elif kind == "picker_gate":
             self._dismiss_continuation()
@@ -1136,6 +1165,10 @@ class WebRuntime(SettingsActions):
         elif kind == "undo_result":
             token, result = args
             if token == self.undo_token:
+                tutorial_token, epoch = self._tutorial_undo
+                self._tutorial_undo = (None, None)
+                if result == "undo_restored" and tutorial_token == token:
+                    self.tutorial.record("undo", epoch=epoch)
                 if result == "undo_refused" and self.core.undo_state.remaining(token):
                     self._undo_offer(token, True)
                 else:
@@ -1151,6 +1184,8 @@ class WebRuntime(SettingsActions):
             self._dismiss_picker()
         elif kind == "restore_settings":
             self._open_settings(source_window=args[0] if args else None)
+            if len(args) == 2 and args[1] == "shortcut" and {"settings", "memory"} & self.surface_ids.keys():
+                self.tutorial.record("shortcut")
         elif kind == "settings":
             self._show_settings()
         elif kind == "shortcut_conflict":
@@ -1273,7 +1308,8 @@ class WebRuntime(SettingsActions):
         picker = PickerState(draft, self._geometry(anchor), request,
                              target if source not in {"clipboard", "manual"} else None,
                              session, validate_editor if source not in {"clipboard", "manual"} else None,
-                             manual=manual)
+                             manual=manual, tutorial_epoch=self.tutorial.epoch,
+                             tutorial_source=source or ("selection" if target else ""))
         picker.mode = "refine" if self.core.get_overlay_mode() == "adjust" else "compact"
         if session is None:
             picker.candidates = [
@@ -1315,6 +1351,8 @@ class WebRuntime(SettingsActions):
             return
         if picker.stopped:
             return
+        if text and state in {"success", "cached"}:
+            self.tutorial.record(picker.tutorial_source, epoch=picker.tutorial_epoch)
         status = {"cached": "ready", "success": "ready", "streaming": "streaming", "timeout": "timeout"}.get(state, "failed")
         card = picker.candidates[index]
         if (card["text"], card["status"]) != (text, status):
@@ -1324,6 +1362,28 @@ class WebRuntime(SettingsActions):
             else:
                 card.pop("same_as", None)
         self._render_picker()
+
+    def _tutorial_generation(self, picker, ids):
+        if self.tutorial.epoch is None:
+            return
+        version = picker.session.selected(ids.candidate_id)
+        if version is None or version.id != ids.version_id:
+            return
+        entry = picker.tutorial_iterations.get(ids.candidate_id)
+        if entry and entry[0] == ids:
+            _, epoch, event = entry
+            self.tutorial.record(event, epoch=epoch)
+        if version.action == "initial":
+            self.tutorial.record(picker.tutorial_source, epoch=picker.tutorial_epoch)
+
+    def _tutorial_voice_result(self, picker, index):
+        if not picker.session or self.tutorial.epoch is None:
+            return False
+        key = picker.session.candidate_ids[index]
+        entry = picker.tutorial_iterations.get(key)
+        version = picker.session.selected(key)
+        return bool(entry and version and entry[0].version_id == version.id
+                    and entry[1] is self.tutorial.epoch and entry[2] == "voice_rewrite")
 
     def _current_candidates(self, picker, snapshots=None):
         if not picker.session:
@@ -1504,6 +1564,8 @@ class WebRuntime(SettingsActions):
         picker.mode, picker.reopened = "compact", minutes
         picker.copy_failed, picker.selection_pending, picker.copied_until = False, False, 0
         self._render_picker()
+        if "result" in self.surface_ids:
+            self.tutorial.record("reopen")
 
     def _use_selection(self):
         picker = self.picker
@@ -1555,6 +1617,10 @@ class WebRuntime(SettingsActions):
                     or self.picker is not None or self.continuation is not None):
                 return
             self.replace_ticket = None
+            if kind == "verified":
+                epoch, gesture, voice = ticket
+                self.tutorial.record("replace", "double_replace" if gesture else "",
+                                     "voice_result" if voice else "", epoch=epoch)
             choice = picker, index, candidate
         if (kind != "verified" and choice and self.picker is None and self.continuation is None
                 and not VISIBLE_BLOCKERS.intersection(self.surface_ids)):
@@ -1614,6 +1680,7 @@ class WebRuntime(SettingsActions):
         except Exception:
             verified = False
         if verified:
+            self.tutorial.record("copy", "voice_result" if self._tutorial_voice_result(picker, index) else "")
             evidence = self._choice_evidence(picker, cards, index, "copy", "copied")
             if evidence is not None:
                 self.core.aoi_evidence.submit(evidence)
@@ -1629,7 +1696,7 @@ class WebRuntime(SettingsActions):
             self.toast["copied"] = True
             self._show("toast", self.toast)
 
-    def _replace(self, picker, cards, index):
+    def _replace(self, picker, cards, index, *, gesture=False):
         if not self.ready or picker.manual or picker.target is None or picker.selection_pending:
             return
         card = cards[index]
@@ -1640,7 +1707,7 @@ class WebRuntime(SettingsActions):
         # A row action may not match the previously highlighted candidate.
         picker.selected = index
         self._dismiss_picker("replace_requested")
-        ticket = self.replace_ticket = object()
+        ticket = self.replace_ticket = (self.tutorial.epoch, gesture, self._tutorial_voice_result(picker, index))
 
         def report(kind, app, token=None, copied=False, *, reason=None):
             choice = (picker, index, card["candidate_token"], ticket)
@@ -1711,7 +1778,10 @@ class WebRuntime(SettingsActions):
         if surface == "toast":
             self.toast = self.toast_choice = self.undo_token = None
         if surface == "onboarding" and surface in self.surface_ids:
-            self._finish_onboarding()
+            if self.tutorial.opened:
+                self.tutorial.dismiss()
+            else:
+                self._skip_onboarding()
             return
         if surface in {"settings", "memory"}:
             self._return_from_settings(surface, source_window, source_activation)
@@ -1781,12 +1851,18 @@ class WebRuntime(SettingsActions):
               (name == "swallow_side_button" and type(value) is bool)):
             core._preference({name: value})
         elif name == "theme" and value in {"dark", "light", "glass"}:
+            changed = core._cfg.get("theme", "dark") != value
             if core.set_appearance(name, value):
                 self.refresh_appearance()
+                if changed:
+                    self.tutorial.record("theme")
         elif (name == "transparency" and self.settings_page == "appearance"
               and core._cfg.get("theme") == "glass" and type(value) is bool):
+            changed = (core._cfg.get("transparency", True) is not False) != value
             if core._preference({name: value}):
                 self.refresh_appearance()
+                if changed:
+                    self.tutorial.record("glass")
         elif name == "language" and value in {"en", "zh", "system"}:
             if core.set_appearance(name, "zh-CN" if value == "zh" else value):
                 self.refresh_appearance()
@@ -2276,6 +2352,9 @@ class WebRuntime(SettingsActions):
     def _show_onboarding(self):
         from enhancement import DEFAULT_SCENARIO
         c = self.core
+        if self.tutorial.opened:
+            self.tutorial.show()
+            return
         if c.get_scenario():
             return
         choice = self.onboarding_choice
@@ -2310,11 +2389,21 @@ class WebRuntime(SettingsActions):
                 self.refresh_appearance()
         self._show_onboarding()
 
-    def _finish_onboarding(self, draft=False):
+    def _skip_onboarding(self):
+        from enhancement import DEFAULT_SCENARIO
+        if self.core.get_scenario() or self.core.set_scenario(DEFAULT_SCENARIO):
+            self._hide("onboarding")
+        else:
+            self.notice(self.core.tr("save_error"), "warn")
+
+    def _finish_onboarding(self, draft=False, *, practice=False):
         from enhancement import DEFAULT_SCENARIO
         choice = self.onboarding_choice
         mode = "adjust" if choice["overlay_mode"] == "expanded" else "compact"
-        if self.core.set_first_run_preferences(choice["scenario"] or DEFAULT_SCENARIO, mode):
+        if self.core.get_scenario() or self.core.set_first_run_preferences(choice["scenario"] or DEFAULT_SCENARIO, mode):
+            if practice:
+                self.tutorial.open()
+                return
             if draft is True and self.onboarding_step == 4 and is_live():
                 self._hide("onboarding")
                 self._show_settings("draft")
@@ -2409,7 +2498,7 @@ class WebRuntime(SettingsActions):
             else:
                 self.notice(self.core.tr("rewrite_error"), "err")
             return
-        self._run_iterations(picker, (request,), action, on_started=on_started)
+        self._run_iterations(picker, (request,), action, on_started=on_started, tutorial_rewrite=True)
 
     def _regenerate(self, picker):
         session = picker.session
@@ -2419,7 +2508,7 @@ class WebRuntime(SettingsActions):
         requests = [request for key in session.candidate_ids if (request := session.regenerate(key))]
         self._run_iterations(picker, requests, "regenerate")
 
-    def _run_iterations(self, picker, requests, action, *, on_started=None):
+    def _run_iterations(self, picker, requests, action, *, on_started=None, tutorial_rewrite=False):
         core, session = self.core, picker.session
         stage = f"candidate_{action}" if action in {"refine", "more_complete", "regenerate", "retry"} else "candidate_iteration"
         if requests:
@@ -2430,6 +2519,11 @@ class WebRuntime(SettingsActions):
                 picker.generation_tokens[request.ids.candidate_id] = uuid4().hex
                 if on_started is not None:
                     on_started(request)
+                if self.tutorial.epoch is not None:
+                    event = ("voice_rewrite" if self.candidate_voice.submitted == request.ids
+                             else "rewrite" if tutorial_rewrite else "")
+                    if event:
+                        picker.tutorial_iterations[request.ids.candidate_id] = (request.ids, self.tutorial.epoch, event)
         self._render_picker()
         if self.closed or self.picker is not picker:
             return
@@ -2551,12 +2645,17 @@ class WebRuntime(SettingsActions):
                     or args.get("generation_token") != card.get("generation_token")):
                 self._candidate_changed()
                 return
-            self._replace(picker, cards, index)
+            self._replace(picker, cards, index, gesture=args.get("require_selected", False))
         elif completed and name == "select_candidate":
+            changed = picker.selected != index
             picker.selected = index
             picker.editing = False
             picker.copy_failed, picker.copied_until = False, 0
             self._render_picker()
+            if changed:
+                self.tutorial.record("selection_choice")
+                if self.models.get("review", {}).get("mode") == "compare":
+                    self.tutorial.record("compare")
         elif name == "stop":
             self._stop(picker)
         elif name in {"review", "back_compact", "edit"}:
@@ -2604,10 +2703,13 @@ class WebRuntime(SettingsActions):
                                       or not {"regenerate", "switch_model"}.issubset(MODELS[model].tasks)):
                 self._candidate_changed()
                 return
+            changed = (picker.next_model or card["model"]) != (model or card["model"])
             picker.next_model = model
             picker.generation_tokens = {key: uuid4().hex for key in picker.session.candidate_ids}
             self.candidate_voice.model_changed(picker)
             self._render_picker()
+            if changed:
+                self.tutorial.record("result_model")
         elif name == "regenerate" and args.get("batch_token") == picker.batch_token:
             self._regenerate(picker)
         elif name == "regenerate_candidate" and surface == "result":
@@ -2661,6 +2763,20 @@ class WebRuntime(SettingsActions):
             if surface == "settings" and self.settings_page == "draft" and "draft" in args:
                 self._set_manual_draft(args["draft"])
             self._dismiss(surface, source_window=source_window, source_activation=source_activation)
+        elif name == "tutorial":
+            command, page = args["command"], args.get("page")
+            if (surface == "settings" and self.settings_page == "general" and self.settings_return is None
+                    and self.core.get_scenario()):
+                if command == "open" and page is None:
+                    self.tutorial.open(source_window=source_window, source_activation=source_activation)
+            elif surface == "onboarding":
+                if self.tutorial.opened:
+                    self.tutorial.act(command, page, source_window=source_window, source_activation=source_activation)
+                elif page is None:
+                    if command == "skip_setup":
+                        self._skip_onboarding()
+                    elif command == "practice" and self.onboarding_step == 4:
+                        self._finish_onboarding(practice=True)
         elif surface == "tab" and name == "move_dot" and self.dots:
             self.dots.move((args["x"], args["y"]))
         elif surface == "tab" and name == "shortcut_sheet" and self.dots:
@@ -2700,14 +2816,13 @@ class WebRuntime(SettingsActions):
             if name == "settings":
                 self._open_settings(source_window=source_window)
             elif token and name == "undo":
-                self.undo_token = token
-                self.submit(lambda: self.core.undo_optimization(token))
+                self._submit_undo(token)
             elif token and name == "copy":
                 self.submit(lambda: self.core.copy_undo_original(token))
         elif surface == "toast" and name == "undo" and self.undo_token:
             token = self.undo_token
             self._hide("toast")
-            self.submit(lambda: self.core.undo_optimization(token))
+            self._submit_undo(token)
         elif surface == "toast" and name == "copy" and not self.toast["copied"]:
             choice = self.toast_choice
             if choice and (self.picker is choice[0] or (self.kept and self.kept[1] is choice[0])):
@@ -2736,8 +2851,11 @@ class WebRuntime(SettingsActions):
         elif surface == "settings" and name in PROMPT_ACTIONS:
             self.prompt_tools.act(name, args)
         elif surface == "settings" and name == "history_filter":
-            self.history_filter = args["outcome"]
-            self._show_settings("history")
+            if self.settings_page == "history":
+                if self.core.HISTORY_ENABLED and self.history_filter != args["outcome"]:
+                    self.tutorial.record("history_filter")
+                self.history_filter = args["outcome"]
+                self._show_settings("history")
         elif surface == "settings" and name == "provider_test":
             self._test_provider(args["provider"], args.get("key"), args.get("model"))
         elif surface == "settings" and name in {"provider_save", "provider_delete"}:
@@ -2751,7 +2869,7 @@ class WebRuntime(SettingsActions):
             self._delete_history(args.get("id"))
         elif surface in {"memory", "settings"} and name.startswith(("memory_", "portrait_")):
             self.memory.act(surface, name, args)
-        elif surface == "onboarding":
+        elif surface == "onboarding" and not self.tutorial.opened:
             if name in {"onboarding_next", "onboarding_back", "onboarding_skip"}:
                 self.onboarding_step = min(4, max(0, self.onboarding_step + (-1 if name == "onboarding_back" else 1)))
                 self._show_onboarding()

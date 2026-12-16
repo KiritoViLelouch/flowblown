@@ -121,6 +121,7 @@ class PromptTools:
 
     def _compare(self, args):
         r = self.runtime
+        tutorial_epoch = r.tutorial.epoch
         target = r.surface_ids.get("settings")
         self.pending = token = object()
         number = args["request"]
@@ -133,6 +134,7 @@ class PromptTools:
             if report is None:
                 self._display("error", request=number)
             else:
+                r.tutorial.record("compare", "local_check", epoch=tutorial_epoch)
                 self._display("compare", comparison=report, request=number)
 
         def work():
@@ -151,7 +153,10 @@ class PromptTools:
             return
         c = r.core
         if name == "engineering_mode":
+            changed = c.engineering_mode != args["mode"]
             if c.set_engineering_mode(args["mode"]):
+                if changed and args["mode"] != "off":
+                    r.tutorial.record("industrial")
                 self._display("mode")
             return
         if name == "prompt_compare":

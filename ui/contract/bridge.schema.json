@@ -470,6 +470,9 @@
         "manual_available": {
           "type": "boolean"
         },
+        "tutorial": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Tutorial"
+        },
         "voice_draft": { "type": "boolean" },
         "manual": {
           "type": "boolean"

@@ -149,10 +149,11 @@ class MemoryActions:
                                          report=tr("aoi_failed"), loading=False))
             self.failed()
 
-    def _run(self, work, done=None):
+    def _run(self, work, done=None, *, tutorial_event=None):
         if self.busy:
             return
         ui = self.ui
+        tutorial_epoch = ui.tutorial.epoch if tutorial_event else None
         origin = (ui.settings_page, ui.surface_ids.get("memory" if ui.settings_page == "memory" else "settings"))
         self.busy = True
 
@@ -178,6 +179,8 @@ class MemoryActions:
                 else:
                     self.failed()
                 return
+            if tutorial_event:
+                ui.tutorial.record(tutorial_event, epoch=tutorial_epoch)
             if done:
                 done(value)
             else:
@@ -363,7 +366,7 @@ class MemoryActions:
             self.show()
             return
 
-        def run(work):
+        def run(work, *, tutorial_event=None):
             def apply():
                 current = self.core.continuation_settings()
                 if not current.profile_available or portrait.distinct_scope(current.scenario, current.project) != scope_key:
@@ -371,14 +374,17 @@ class MemoryActions:
                 result = work()
                 memory.evidence.refresh()
                 return result
-            self._run(apply)
+            self._run(apply, tutorial_event=tutorial_event)
 
         if name == "portrait_policy":
             changes = {key: args[key] for key in portrait.FLAGS if bool(data["policy"][key]) != args[key]}
             if changes:
-                run(lambda: memory.configure(**changes))
+                paused = any(changes.get(key) is False for key in ("portrait_learn", "portrait_apply"))
+                run(lambda: memory.configure(**changes), tutorial_event="portrait_pause" if paused else None)
         elif name == "portrait_save":
-            run(lambda: portrait.set_note(memory.store, scope_key, args["key"], args["text"]))
+            changed = args["text"].strip() != data.get("notes", {}).get(args["key"])
+            run(lambda: portrait.set_note(memory.store, scope_key, args["key"], args["text"]),
+                tutorial_event="portrait_correct" if changed else None)
         elif name in {"portrait_approve", "portrait_manual", "portrait_forget"}:
             key, operation = args["key"], name.removeprefix("portrait_")
             if operation == "forget":
@@ -386,7 +392,8 @@ class MemoryActions:
                     lambda: portrait.edit_choice(memory.store, scope_key, key, operation)), danger=True)
             elif key in portrait.STYLES:
                 ui._ask(tr("portrait_approve", style=tr("portrait_style_"+key)), tr("portrait_confirm"), lambda: run(
-                    lambda: portrait.edit_choice(memory.store, scope_key, key, operation)))
+                    lambda: portrait.edit_choice(memory.store, scope_key, key, operation),
+                    tutorial_event="portrait_correct" if operation == "manual" else None))
         elif name == "portrait_clear":
             ui._ask(tr("portrait_confirm_clear"), tr("delete"), lambda: run(
                 lambda: portrait.clear_all(memory.store)), danger=True)

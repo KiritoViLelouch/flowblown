@@ -4682,7 +4682,7 @@ def _web_shortcut(action):
         _ui_post(("guide_shortcut", action, guide, user32.GetForegroundWindow() or 0))
         return
     if action == "settings":
-        _ui_post(("restore_settings", user32.GetForegroundWindow() or 0))
+        _ui_post(("restore_settings", user32.GetForegroundWindow() or 0, "shortcut"))
         return
     # A shortcut pressed inside a PO field (including the recorder or a
     # password input) must never start copy, paste or model activity.
