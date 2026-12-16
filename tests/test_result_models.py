@@ -165,6 +165,22 @@ class ResultModelTests(TestCase):
         self.assertEqual(self.shell.model("result")["candidates"][0]["model"], FLASH)
         self.assertEqual(self.payloads(), [])
 
+    def test_advanced_start_with_no_ready_result_stays_hidden_during_confirmation(self):
+        self.core.get_overlay_mode = Mock(return_value="adjust")
+        self.open_result(LUNA, LUNA, failed=(0, 1))
+        self.select_model(GEMINI)
+        ongoing = self.session.regenerate(self.session.candidate_ids[1])
+        self.runtime.dispatch(("session_event", ongoing.ids, "streaming"))
+        self.intent("result", "regenerate_candidate", **self.args())
+        self.session.finish(ongoing.ids, "A second candidate became ready.")
+        self.runtime.dispatch(("session_event", ongoing.ids, "success"))
+        self.assertIsNone(self.shell.model("result"))
+        self.assertIsNone(self.shell.model("review"))
+        self.intent("confirm", "dismiss")
+        self.assertEqual(self.shell.model("review")["candidates"][1]["text"], "A second candidate became ready.")
+        self.assertTrue(self.shell.messages[-1]["params"]["defer_focus"])
+        self.assertEqual(self.payloads(), [])
+
     def test_confirmation_focus_is_guarded_by_the_foreground_at_the_click(self):
         self.open_result(LUNA)
         self.select_model(GEMINI)

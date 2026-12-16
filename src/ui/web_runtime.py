@@ -963,13 +963,18 @@ class WebRuntime(SettingsActions):
         self._hide("confirm")
         if confirmation is None:
             return
+        accepted = accept and self.clock() < confirmation.deadline
+        previous_focus_policy = self._defer_window_focus
+        if confirmation.picker is not None:
+            self._defer_window_focus = True
         try:
-            if accept and self.clock() < confirmation.deadline:
+            if accepted:
                 confirmation.accept()
-        finally:
             if (confirmation.picker is not None and self.picker is confirmation.picker
-                    and not {"result", "review"}.intersection(self.surface_ids)):
+                    and (not accepted or not {"result", "review"}.intersection(self.surface_ids))):
                 self._render_picker()
+        finally:
+            self._defer_window_focus = previous_focus_policy
 
     def _ask_provider(self, provider, settings, accepted, *, picker, source_window=0):
         tr = self.core.tr
@@ -1261,7 +1266,7 @@ class WebRuntime(SettingsActions):
         picker = self.picker
         if picker is None or self.settings_return is picker:
             return
-        if picker.mode == "compact" and self.pending_confirm and self.pending_confirm.picker is picker:
+        if self.pending_confirm and self.pending_confirm.picker is picker:
             return
         entries = self._current_candidates(picker)
         ready = [index for index, card in enumerate(entries) if card["status"] == "ready"]
