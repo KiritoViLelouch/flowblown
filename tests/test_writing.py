@@ -125,6 +125,27 @@ class ContinuationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "invalid_continuation"):
             continuation_suffix(prefix, json.dumps({"suffix": suffix}))
 
+    def test_progress_is_not_an_offer_to_work_for_the_reader(self):
+        status = "我已经在核对了"
+        self.reject(status, "我会跟进核对进度，整理好后向你汇报。")
+        self.reject("我正在校对这份清单。", "我可以帮你处理。")
+        self.reject("I am editing the manuscript.", "I can help with that.")
+        self.reject("I'm reviewing a draft.", "Of course, I'd be happy to help.")
+        self.reject("I am still reviewing the file.", "I'll monitor progress and report back.")
+        self.accept(status, "我想先确认范围。", "。我想先确认范围。")
+        self.accept(status, "，还需要注意什么吗？")
+        self.accept(status, "。我会把建议交给编辑。")
+        self.accept("我正在核对这份清单。", "“我会帮助你”这句不自然。")
+        self.accept("我正在核对这份清单。", "你能帮我确认一下吗？")
+        self.accept("I am editing the manuscript.", "I will send it to my editor.", " I will send it to my editor.")
+        self.accept("I am editing my notes.", '"I can help you" sounds odd.', ' "I can help you" sounds odd.')
+        self.accept("I am editing the manuscript because", " I can help with that.")
+        self.accept("请起草回复：", "我可以帮你处理。")
+        self.accept("我已经答应同事了。", "我会帮你整理。")
+        system, payload = continuation_messages(status, ("brief",))
+        self.assertIn("monitor progress or report", system)
+        self.assertEqual(json.loads(payload), {"prefix": status, "preferences": ["brief"]})
+
     def test_same_writer_and_join(self):
         prefix = "请问你能帮我看一下报名表吗"
         self.accept(prefix, "尤其是联系方式那一栏。", "？尤其是联系方式那一栏。")
