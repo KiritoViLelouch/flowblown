@@ -4,7 +4,7 @@ import ctypes
 from ctypes import wintypes
 
 from undo_replacement import EditorState, utf16
-from windows_edit import MAX_READ_UNITS
+from windows_edit import EditCapacityExceeded, MAX_READ_UNITS
 
 
 UIA_VALUE = "uia_value"
@@ -54,7 +54,7 @@ class UIAEdit:
         # The installed wrapper does not unwrap the range argument for this method.
         return left.textRange.CompareEndpoints(end, right.textRange, other_end)
 
-    def _span(self, whole, selected, value, pid, key):
+    def _span(self, whole, selected, value, pid, key, *, allow_direct_text):
         start = self.automation.TextPatternRangeEndpoint.Start
         end = self.automation.TextPatternRangeEndpoint.End
         if (self._compare(whole, start, selected, start) > 0
@@ -72,7 +72,7 @@ class UIAEdit:
             terminal = whole.Clone()
             if (not terminal.MoveEndpointByRange(end, selected, end, waitTime=0)
                     or self._compare(terminal, end, selected, end) != 0
-                    or not range_owned_by_edit(terminal, pid, key)):
+                    or not range_owned_by_edit(terminal, pid, key, allow_direct_text=allow_direct_text)):
                 return None
             extended = terminal.GetText(limit)
             if extended not in (document, value + "\n") or not extended.startswith(document):
@@ -92,14 +92,14 @@ class UIAEdit:
         last = first + len(utf16(chosen)) // 2
         return min(first, length), min(last, length)
 
-    def _snapshot(self, target, *, identity=None):
+    def _snapshot(self, target, *, identity=None, editor=None, allow_direct_text=False):
         pid = self._target_pid(target)
         if pid is None or (identity is not None and identity[1:3] != (target[0], pid)):
             return None
         auto = self.automation
         node = auto.GetFocusedControl()
         key = self._node_key(node, pid)
-        if not key or (identity is not None and identity[3] != key):
+        if not key or (identity is not None and identity[3] != key) or (editor and editor != key):
             return None
         value = node.GetPattern(auto.PatternId.ValuePattern)
         pattern = node.GetPattern(auto.PatternId.TextPattern)
@@ -107,15 +107,19 @@ class UIAEdit:
             return None
         whole = pattern.DocumentRange
         ranges = pattern.GetSelection() or []
-        if (len(ranges) != 1 or not range_owned_by_edit(whole, pid, key)
-                or not range_owned_by_edit(ranges[0], pid, key)):
+        if len(ranges) != 1:
+            return None
+        directly_owned = range_owned_by_edit(whole, pid, key) and range_owned_by_edit(ranges[0], pid, key)
+        if not directly_owned and (not allow_direct_text or not all(
+                range_owned_by_edit(span, pid, key, allow_direct_text=True) for span in (whole, ranges[0]))):
             return None
         child = node.GetFirstChildControl()
         children = whole.GetChildren()
-        if child is None and not children:
+        if directly_owned and child is None and not children:
             mode = UIA_VALUE
-        elif (child is not None and child.ControlTypeName == "TextControl"
-                and children and all(item.ControlTypeName == "TextControl" for item in children)):
+        elif (all(item.ControlTypeName == "TextControl" for item in children)
+                and (child is None or child.ControlTypeName == "TextControl")
+                and (allow_direct_text or (child is not None and children))):
             mode = UIA_RANGE
         else:
             return None
@@ -127,9 +131,11 @@ class UIAEdit:
         text = value.Value
         if not isinstance(text, str) or "\0" in text or len(utf16(text)) > MAX_READ_UNITS * 2:
             return None
-        selection = self._span(whole, ranges[0], text, pid, key)
+        allow_direct_text = allow_direct_text and mode == UIA_RANGE
+        selection = self._span(whole, ranges[0], text, pid, key, allow_direct_text=allow_direct_text)
         fresh = pattern.GetSelection() or []
-        if (selection is None or len(fresh) != 1 or not range_owned_by_edit(fresh[0], pid, key)
+        if (selection is None or len(fresh) != 1
+                or not range_owned_by_edit(fresh[0], pid, key, allow_direct_text=allow_direct_text)
                 or not ranges[0].textRange.Compare(fresh[0].textRange) or value.Value != text
                 or not self._current(target, pid, key, value)):
             return None
@@ -142,6 +148,11 @@ class UIAEdit:
     def read(self, target, *, identity=None):
         with self.automation.UIAutomationInitializerInThread(debug=False):
             data = self._snapshot(target, identity=identity)
+            return data[0] if data else None
+
+    def read_continuation(self, target, editor):
+        with self.automation.UIAutomationInitializerInThread(debug=False):
+            data = self._snapshot(target, editor=editor, allow_direct_text=True)
             return data[0] if data else None
 
     def has_focus(self, target, identity):
@@ -179,8 +190,11 @@ class UIAEdit:
             if not data or not plan.matches_before(data[0]):
                 return False
             state, value = data
-            edited = self._replace_span(state.text, plan.original_selection, plan.replacement)
+            edited = (state.text + plan.replacement if plan.append
+                      else self._replace_span(state.text, plan.original_selection, plan.replacement))
             if len(utf16(edited)) > MAX_READ_UNITS * 2:
+                if plan.append:
+                    raise EditCapacityExceeded
                 return False
             if not is_live() or not self._current(target, *plan.identity[2:], value):
                 return False
@@ -200,7 +214,7 @@ class UIAEdit:
             if not data or not plan.matches_after(data[0]) or not is_live():
                 return False
             state, value = data
-            original = self._replace_span(state.text, plan.replacement_span, plan.original)
+            original = self._replace_span(state.text, plan.replacement_span, "" if plan.append else plan.original)
             if not self._current(target, *plan.identity[2:], value):
                 return False
             try:

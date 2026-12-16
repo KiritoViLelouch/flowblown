@@ -200,8 +200,9 @@ class Continuation(TypedDict):
     version: int
     prefix: str
     suffix: str
-    selected: bool
+    from_editor: bool
     can_append: bool
+    editor_limits_known: bool
     detached: bool
     status: Literal['', 'busy', 'selection_changed', 'preferences_changed', 'input_budget', 'invalid_response', 'failed', 'auth', 'timeout', 'ratelimit', 'offline', 'copied', 'copy_failed', 'append_blocked', 'append_unconfirmed']
     memory: Literal['general', 'available', 'confirmed']

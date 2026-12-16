@@ -28,6 +28,7 @@ class CapsuleFixture(TestCase):
         self.core._run_request = Mock()
         self.core._selection_target = Mock(return_value=self.target)
         self.core.continuation_selection = Mock(return_value=("", ("caret",), True))
+        self.core.continuation_field = Mock(return_value=EditorState(("uia_value", 501, 8, self.identity), "", (0, 0)))
         self.core.select_current_field = Mock()
         self.core._restore_focus = Mock(side_effect=AssertionError("Unexpected focus transfer"))
         self.core.tap_ctrl = Mock(side_effect=AssertionError("Unexpected keyboard injection"))
@@ -109,15 +110,100 @@ class CapsuleFixture(TestCase):
         self.assertIsNone(self.shell.model("capsule"))
         self.core._run_request.assert_not_called()
 
-    def test_selected_text_continues_directly_and_is_copy_only_for_uia(self):
+    def test_rich_editor_prefills_entire_field_and_is_copy_only(self):
         self.core.continuation_selection.return_value = (self.draft, ("range",), False)
+        self.core.continuation_field.return_value = EditorState(
+            ("uia_range", 501, 8, self.identity), self.draft, (0, len(self.draft)))
         self.intent("open_continuation")
         model = self.shell.model("review")["continuation"]
         self.assertEqual(model["prefix"], self.draft)
-        self.assertTrue(model["selected"])
+        self.assertTrue(model["from_editor"])
         self.assertFalse(model["can_append"])
         self.core.select_current_field.assert_not_called()
         self.core.run_continuation.assert_not_called()
+
+    def test_continuation_prefills_the_entire_field_for_each_original_selection(self):
+        whole = "First line\nContinue from here."
+        for span in ((5, 5), (len(whole), len(whole)), (1, 5), (0, len(whole))):
+            with self.subTest(span=span):
+                chosen = whole[slice(*span)]
+                self.core.continuation_selection.return_value = (chosen, ("range",), False)
+                self.core.continuation_field.return_value = EditorState(
+                    ("uia_value", 501, 8, self.identity), whole, span)
+                self.intent("open_continuation")
+                try:
+                    model = self.shell.model("review")["continuation"]
+                    self.assertEqual(model["prefix"], whole)
+                    self.assertEqual(model["phase"], "input")
+                    self.assertTrue(model["can_append"])
+                    self.core.run_continuation.assert_not_called()
+                    self.core.set_clipboard_text.assert_not_called()
+                    self.core.select_current_field.assert_not_called()
+                finally:
+                    self.runtime._dismiss_continuation()
+                    self.runtime.show_entry(self.anchor, capsule=True)
+
+        self.core.continuation_selection.assert_not_called()
+
+    def ready_continuation(self, original, edited):
+        field = EditorState((501, 502, 8), original, (1, 4))
+        self.core.continuation_field.return_value = field
+        self.core.continuation_current = Mock(return_value=True)
+        self.core.run_continuation = Mock(return_value=" Add a verification step.")
+        self.core._apply_choice = Mock()
+        self.core._is_visible_shell_window = Mock(return_value=True)
+        self.runtime._restore_continuation_editor = Mock(return_value=True)
+        self.runtime._activate_continuation = Mock()
+        self.intent("open_continuation")
+        self.runtime.continuation.window = 445
+        self.core.user32.GetForegroundWindow.return_value = 445
+        self.continuation_intent("send", prefix=edited)
+        return field
+
+    def continuation_intent(self, action, **args):
+        self.shell.emit("intent", surface_id=self.runtime.surface_ids["review"], name="continuation_action",
+                        args={"action": action, "version": self.runtime.continuation.version, **args})
+
+    def test_manual_suffix_can_be_confirmed_with_model_suffix_at_original_field_end(self):
+        field = self.ready_continuation("Read line one.\r\nThen ", "Read line one.\nThen check the result.")
+        expected = field.text + "check the result."
+        self.assertEqual(self.core.run_continuation.call_args.args[0], expected)
+        self.assertEqual(self.shell.model("review")["continuation"]["prefix"], expected)
+        self.core._apply_choice.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+        self.continuation_intent("append")
+        self.assertEqual(self.core._apply_choice.call_args.args,
+                         (field.text, expected + " Add a verification step.", self.target))
+        self.assertEqual(self.core._apply_choice.call_args.kwargs["continuation"], field)
+
+    def test_rewritten_prefix_can_generate_and_copy_but_cannot_append(self):
+        self.ready_continuation("Read line one.", "New wording.")
+        self.assertFalse(self.shell.model("review")["continuation"]["can_append"])
+        self.continuation_intent("append")
+        self.core._apply_choice.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+        self.core._selection_target.return_value = (701, 702)
+        self.core._clipboard_holds = Mock(return_value=True)
+        self.continuation_intent("copy_draft")
+        self.core.set_clipboard_text.assert_called_once_with("New wording. Add a verification step.")
+
+    def test_cancelled_continuation_discards_a_late_suffix(self):
+        self.core.continuation_current = Mock(return_value=True)
+        self.core._apply_choice = Mock()
+        self.intent("open_continuation")
+        state = self.runtime.continuation
+        jobs = []
+        self.runtime.submit = jobs.append
+        self.core.run_continuation = Mock(return_value=" A late draft.")
+        self.runtime._send_continuation(state, "Manual draft.")
+        jobs.pop(0)()
+        self.runtime._dismiss_continuation()
+        jobs.pop(0)()
+        self.assertTrue(self.core.run_continuation.call_args.args[-1]())
+        self.assertIsNone(self.shell.model("review"))
+        self.assertIsNone(self.runtime.continuation_request)
+        self.core._apply_choice.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
 
     def test_normal_optimize_sends_only_the_verified_selected_text(self):
         self.core.continuation_selection.return_value = (self.draft, ("range",), False)
@@ -126,29 +212,31 @@ class CapsuleFixture(TestCase):
         self.core._run_request.assert_called_once()
         self.assertEqual(self.core._run_request.call_args.args[0], self.draft)
         self.core.select_current_field.assert_not_called()
+        self.core.continuation_field.assert_not_called()
 
-    def test_unreadable_and_whitespace_selections_do_not_open_manual_input(self):
-        identifier = self.runtime.surface_ids["capsule"]
-        for snapshot in (None, ("  ", ("range",), False)):
-            with self.subTest(snapshot=snapshot):
-                self.core.continuation_selection.return_value = snapshot
-                self.intent("open_continuation", identifier)
-                self.assertIsNone(self.shell.model("review"))
-                self.runtime.show_entry(self.anchor, capsule=True)
-                identifier = self.runtime.surface_ids["capsule"]
+    def test_unreadable_field_does_not_open_manual_input(self):
+        self.core.continuation_field.return_value = None
+        self.intent("open_continuation")
+        self.assertIsNone(self.shell.model("review"))
         self.core.run_continuation.assert_not_called()
         self.core.log.assert_any_call("continuation_selection outcome=unverified")
 
-    def test_verified_caret_opens_manual_input_without_reading_other_text(self):
+    def test_whitespace_field_preserves_original_whitespace(self):
+        self.core.continuation_field.return_value = EditorState(("native",), "  ", (1, 1))
+        self.intent("open_continuation")
+        self.assertEqual(self.shell.model("review")["continuation"]["prefix"], "  ")
+        self.core.run_continuation.assert_not_called()
+
+    def test_verified_empty_field_opens_manual_input(self):
         self.intent("open_continuation")
         model = self.shell.model("review")["continuation"]
-        self.assertFalse(model["selected"])
+        self.assertFalse(model["from_editor"])
         self.assertEqual(model["prefix"], "")
         self.core.continuation_preferences.assert_not_called()
         self.core.log.assert_any_call("continuation_selection outcome=manual_input")
 
     def test_continuation_capture_exception_does_not_open_manual_input(self):
-        self.core.continuation_selection.side_effect = ValueError("Synthetic editor detail")
+        self.core.continuation_field.side_effect = ValueError("Synthetic editor detail")
         self.intent("open_continuation")
         self.assertIsNone(self.shell.model("review"))
         self.core.log.assert_any_call(

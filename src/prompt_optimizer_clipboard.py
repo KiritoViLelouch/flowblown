@@ -3924,6 +3924,16 @@ def continuation_selection(target, *, editor=None):
     return (*result, False) if result is not None else None
 
 
+def continuation_field(target, *, editor=None):
+    """Read the current writable field only for the explicit Continue action."""
+    if target is None or _selection_target() != target:
+        return None
+    if _native_edit(target):
+        return _replacement_editor().read(target)
+    reader = _uia_replacement_editor()
+    return reader.read_continuation(target, editor) if reader else None
+
+
 def select_current_field(target, editor, caret, *, is_live):
     """Select only the explicitly authorized field. A failed operation is never retried."""
     if caret is None or caret[0] != "" or _selection_target() != target:
@@ -4123,7 +4133,7 @@ def _paste_transaction(text, check):
 
 
 def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_editor=None,
-                  report_outcome=None, continuation=False, selection_guard=None) -> bool:
+                  report_outcome=None, continuation=None, selection_guard=None) -> bool:
     """Replace at most once. Failure to confirm never authorizes a copy."""
     global _aoi_undo
     app = _target_app(target)
@@ -4148,9 +4158,20 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 return refuse()
             native = _native_edit(target)
             backend = "win32" if native else "uia"
-            if continuation and not native:
-                return refuse()
-            if native:
+            if continuation is not None:
+                if (not native and continuation.identity[0] != UIA_VALUE
+                        or draft != continuation.text or not chosen.startswith(draft)):
+                    return refuse()
+                state = _writeback_state(target, identity=continuation.identity)
+                if state != continuation:
+                    return refuse()
+                suffix = chosen[len(draft):]
+                if native:
+                    suffix = suffix.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+                if len(draft) + len(suffix) > min(MAX_CHARS, 12000):
+                    return refuse("append_blocked")
+                plan = Replacement.prepare_append(state, suffix)
+            elif native:
                 plan = _prepare_undo(target, draft, chosen)
             else:
                 state = _writeback_state(target, identity=stamp[0]) if stamp else None
@@ -4167,7 +4188,10 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 except EditCapacityExceeded:
                     return refuse("append_blocked" if continuation and report_outcome is not None else "copy_only")
             elif plan.identity[0] == UIA_VALUE:
-                sent = _uia_replacement_editor().apply(target, plan, is_live=current)
+                try:
+                    sent = _uia_replacement_editor().apply(target, plan, is_live=current)
+                except EditCapacityExceeded:
+                    return refuse("append_blocked")
                 if not sent:
                     return refuse()
                 if sent == "uncertain":

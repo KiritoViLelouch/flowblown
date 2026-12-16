@@ -211,8 +211,9 @@ export interface Continuation {
   version: number;
   prefix: string;
   suffix: string;
-  selected: boolean;
+  from_editor: boolean;
   can_append: boolean;
+  editor_limits_known: boolean;
   detached: boolean;
   status: "" | "busy" | "selection_changed" | "preferences_changed" | "input_budget" | "invalid_response" | "failed" | "auth" | "timeout" | "ratelimit" | "offline" | "copied" | "copy_failed" | "append_blocked" | "append_unconfirmed";
   memory: "general" | "available" | "confirmed";

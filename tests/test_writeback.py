@@ -3,12 +3,13 @@ from contextlib import nullcontext
 import ctypes
 from types import SimpleNamespace
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ui_fixture import UIFixture
 from ui.contract.py.transport import FakeShell
 from ui.web_runtime import WebRuntime
-from undo_replacement import utf16
+from undo_replacement import Replacement, UndoState, utf16
+from windows_edit import EditCapacityExceeded, EM_GETLIMITTEXT, EM_REPLACESEL, EM_SETSEL, ES_MULTILINE, WindowsEdit
 from windows_paste import CF_UNICODETEXT, WindowsPaste
 
 
@@ -174,6 +175,76 @@ class WritebackTests(TestCase):
         self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
         self.core.undo_optimization(result[2])
         self.assertEqual(len(self.a.writes), 2)
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_continuation_appends_once_after_a_partial_selection_and_undoes(self):
+        continuation = self.core._writeback_state(self.target)
+        report = Mock()
+        self.core._apply_choice(continuation.text, VALUE + "\n" + CHOSEN, self.target,
+                                continuation=continuation, validate_editor=lambda: True, report_outcome=report)
+
+        report.assert_called_once()
+        self.assertEqual(report.call_args.args[0], "verified")
+        self.assertEqual(self.a.writes, [VALUE + "\n" + CHOSEN])
+        self.assertEqual(self.b.Value, VALUE)
+        self.core.undo_optimization(report.call_args.args[2])
+        self.assertEqual(self.a.writes, [VALUE + "\n" + CHOSEN, VALUE])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_continuation_reads_only_the_exact_writable_field_and_ignores_virtual_endpoints(self):
+        self.a.virtual = "\n"
+        end = units(VALUE)
+        for span, expected in (((3, 3), (3, 3)), ((end + 1, end + 1), (end, end)), ((0, end + 1), (0, end))):
+            with self.subTest(span=span):
+                self.a.selection = span
+                field = self.core.continuation_field(self.target, editor=self.a.GetRuntimeId())
+                self.assertEqual((field.text, field.selection), (VALUE, expected))
+        self.focused = self.b
+        self.assertIsNone(self.core.continuation_field(self.target, editor=self.a.GetRuntimeId()))
+        for prop, denied in (("IsPassword", True), ("IsReadOnly", True), ("ControlTypeName", "DocumentControl")):
+            with self.subTest(prop=prop), patch.object(self.b, prop, denied):
+                self.assertIsNone(self.core.continuation_field(self.target, editor=self.b.GetRuntimeId()))
+        self.assertEqual(self.a.writes + self.b.writes, [])
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_continuation_can_read_direct_text_child_but_cannot_write_through_it(self):
+        child = SimpleNamespace(ControlTypeName="TextControl", ProcessId=self.a.ProcessId,
+                                GetParentControl=lambda: self.a)
+        self.a.child = self.a.range_owner = child
+        field = self.core.continuation_field(self.target, editor=self.a.GetRuntimeId())
+        self.assertEqual(field.text, VALUE)
+        report = Mock()
+        self.core._apply_choice(field.text, field.text + CHOSEN, self.target, continuation=field, report_outcome=report)
+        self.assertEqual(report.call_args.args[0], "copy_only")
+        self.assertEqual(self.a.writes, [])
+
+    def test_continuation_rejects_changed_editor_selection_content_or_cancel(self):
+        field = self.core.continuation_field(self.target, editor=self.a.GetRuntimeId())
+        for destination, conditions, live in (
+                (self.b, {}, True), (self.a, {"selection": (0, 0)}, True),
+                (self.a, {"Value": VALUE + "."}, True), (self.a, {}, False)):
+            with self.subTest(conditions=conditions, live=live):
+                self.focused = destination
+                selection, value = self.a.selection, self.a.Value
+                for key, changed in conditions.items():
+                    setattr(self.a, key, changed)
+                report = Mock()
+                self.core._apply_choice(field.text, field.text + CHOSEN, self.target, continuation=field,
+                                        validate_editor=lambda: live, report_outcome=report)
+                self.assertEqual(report.call_args.args[0], "copy_only")
+                self.assertEqual(self.a.writes + self.b.writes, [])
+                self.a.selection, self.a.Value = selection, value
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_continuation_product_capacity_refuses_write_and_clipboard(self):
+        field = self.core.continuation_field(self.target, editor=self.a.GetRuntimeId())
+        report = Mock()
+        with patch.object(self.core, "MAX_CHARS", len(VALUE) + len(CHOSEN) - 1):
+            self.core._apply_choice(field.text, field.text + CHOSEN, self.target, continuation=field,
+                                    validate_editor=lambda: True, report_outcome=report)
+        self.assertEqual(report.call_args.args[0], "append_blocked")
+        self.assertEqual(self.a.writes, [])
         self.core.set_clipboard_text.assert_not_called()
 
     def test_same_hwnd_same_text_different_controls_and_edits_never_write(self):
@@ -362,6 +433,70 @@ class FakeClipboard:
         self.formats[fmt] = handle
         self.sequence += 1
         return handle
+
+
+class NativeContinuationTests(TestCase):
+    target = (FRAME, CHILD)
+    original = "Line one 😀\r\nLine two"
+    suffix = "\r\nContinue here 😀"
+
+    def setUp(self):
+        self.text, self.selection = self.original, (4, 8)
+        self.identity = (FRAME, CHILD, 32)
+        self.capacity, self.style = 100, ES_MULTILINE
+        self.edits = []
+        self.edit = object.__new__(WindowsEdit)
+        self.edit.user = SimpleNamespace(GetWindowLongW=lambda *_args: self.style)
+        self.edit.current_target = lambda: self.target
+        self.edit._identity = lambda target: self.identity if target == self.target else None
+        self.edit._text = lambda _control: self.text
+        self.edit._selection = lambda _control: self.selection
+        self.edit._send = self.send
+
+    def send(self, hwnd, message, start=0, end=0):
+        self.assertEqual(hwnd, CHILD)
+        if message == EM_GETLIMITTEXT:
+            return self.capacity
+        if message == EM_SETSEL:
+            self.selection = (start, end)
+            return 0
+        self.assertEqual(message, EM_REPLACESEL)
+        addition = ctypes.wstring_at(end)
+        first, last = self.selection
+        data = utf16(self.text)
+        self.text = (data[:first*2] + utf16(addition) + data[last*2:]).decode("utf-16-le")
+        self.selection = (first + units(addition),) * 2
+        self.edits.append((first, last, addition))
+        return 0
+
+    def plan(self):
+        return Replacement.prepare_append(self.edit.read(self.target), self.suffix)
+
+    def test_native_append_and_undo_preserve_crlf_surrogates_and_original_selection_text(self):
+        offset = units(self.text)
+        plan = self.plan()
+        self.assertTrue(self.edit.apply(self.target, plan, is_live=lambda: True))
+        self.assertEqual(self.edits, [(offset, offset, self.suffix)])
+        self.assertEqual(self.text, self.original + self.suffix)
+        undo = UndoState()
+        token = undo.confirm(self.target, plan, self.edit.read(self.target))
+        self.assertIsNotNone(token)
+        self.assertEqual(undo.undo(token, lambda _plan: self.edit), "undo_restored")
+        self.assertEqual(self.edits[-1], (offset, offset + units(self.suffix), ""))
+        self.assertEqual(self.text, self.original)
+
+    def test_native_capacity_and_single_line_refusal_keep_text_and_selection(self):
+        for capacity, style in ((units(self.original + self.suffix) - 1, ES_MULTILINE), (100, 0)):
+            with self.subTest(capacity=capacity, style=style):
+                self.capacity, self.style = capacity, style
+                with self.assertRaises(EditCapacityExceeded):
+                    self.edit.apply(self.target, self.plan(), is_live=lambda: True)
+                self.assertEqual((self.text, self.selection, self.edits), (self.original, (4, 8), []))
+
+    def test_native_cancel_after_moving_the_caret_restores_original_selection(self):
+        plan = self.plan()
+        self.assertFalse(self.edit.apply(self.target, plan, is_live=lambda: self.selection == (4, 8)))
+        self.assertEqual((self.text, self.selection, self.edits), (self.original, (4, 8), []))
 
 
 class ClipboardOwnershipTests(TestCase):

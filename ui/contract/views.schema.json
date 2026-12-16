@@ -919,8 +919,9 @@
         "version": { "type": "integer", "minimum": 1 },
         "prefix": { "type": "string", "maxLength": 12000 },
         "suffix": { "type": "string", "maxLength": 1200 },
-        "selected": { "type": "boolean" },
+        "from_editor": { "type": "boolean" },
         "can_append": { "type": "boolean" },
+        "editor_limits_known": { "type": "boolean" },
         "detached": { "type": "boolean" },
         "status": { "enum": ["", "busy", "selection_changed", "preferences_changed", "input_budget",
                               "invalid_response", "failed", "auth", "timeout", "ratelimit", "offline",
@@ -929,7 +930,7 @@
         "failure": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/FailureReason" }] },
         "route": { "type": "string", "maxLength": 256 }
       },
-      "required": ["phase", "version", "prefix", "suffix", "selected", "can_append", "detached",
+      "required": ["phase", "version", "prefix", "suffix", "from_editor", "can_append", "editor_limits_known", "detached",
                    "status", "memory", "route"],
       "additionalProperties": false
     },

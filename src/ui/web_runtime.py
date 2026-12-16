@@ -21,7 +21,8 @@ from industrial import constraints
 from .web_settings import SettingsActions, build_label, is_demo, is_live
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
-from undo_replacement import fingerprint
+from undo_replacement import EditorState, fingerprint
+from windows_uia_edit import UIA_RANGE, UIA_VALUE
 from .contract.py.transport import ContractError, ShellTransport, notification, validate, validate_view
 
 OUTCOME_KINDS = {
@@ -139,7 +140,7 @@ class ContinuationState:
     version: int = 1
     settings: object = None
     memory: object = None
-    selection: tuple | None = None
+    field: EditorState | None = None
     prefix: str = ""
     suffix: str = ""
     status: str = ""
@@ -395,7 +396,7 @@ class WebRuntime(SettingsActions):
         continuation = self.continuation
         if continuation and continuation.phase == "opening" and now - continuation.opened_at > 2:
             self._dismiss_continuation()
-            self.notice(self.core.tr("selection_unreadable"), "warn")
+            self.notice(self.core.tr("continuation_field_unavailable"), "warn")
         if self.pending_confirm and now >= self.pending_confirm.deadline:
             self._dismiss("confirm")
         if "notice" in self.surface_ids and now >= self.notice_until:
@@ -546,7 +547,7 @@ class WebRuntime(SettingsActions):
         origin = self.dots.capsule_origin()
         if origin is None:
             self.core.log("continuation_selection outcome=unverified")
-            self.notice(self.core.tr("selection_unreadable"), "warn")
+            self.notice(self.core.tr("continuation_field_unavailable"), "warn")
             return
         editor, check = origin
         target = editor.target
@@ -555,49 +556,41 @@ class WebRuntime(SettingsActions):
         core = self.core
 
         def capture():
-            selection, settings, memory = None, None, None
+            field, settings, memory = None, None, None
             try:
                 with core._selection_lock:
                     if self.continuation is state and check() and self.continuation is state:
-                        selection = core.continuation_selection(target, editor=editor.editor)
-                    if (selection is not None and
-                            core.continuation_selection(target, editor=editor.editor) != selection):
-                        selection = None
-                if selection is not None:
+                        field = core.continuation_field(target, editor=editor.editor)
+                if field is not None:
                     settings = core.continuation_settings()
-                    if selection[0].strip():
-                        memory = core.continuation_preferences(selection[0], settings)
+                    if field.text.strip() and self._valid_continuation_prefix(field.text):
+                        memory = core.continuation_preferences(field.text, settings)
             except Exception as exc:
                 core.log(model_failure_log("continuation_selection", exc, task="continuation"))
-                selection = None
+                field = None
             else:
-                if selection is None and self.continuation is state:
+                if field is None and self.continuation is state:
                     core.log("continuation_selection outcome=unverified")
-            self.post(lambda: self._show_continuation(state, selection, settings, memory))
+            self.post(lambda: self._show_continuation(state, field, settings, memory))
 
         self.submit(capture)
 
-    def _show_continuation(self, state, selection, settings, memory):
+    def _show_continuation(self, state, field, settings, memory):
         if self.continuation is not state:
             return
-        if selection is None or self.core._selection_target() != state.target:
-            if selection is not None:
+        if field is None or self.core._selection_target() != state.target:
+            if field is not None:
                 self.core.log("continuation_selection outcome=unverified")
             self._dismiss_continuation()
-            self.notice(self.core.tr("selection_unreadable"), "warn")
+            self.notice(self.core.tr("continuation_field_unavailable"), "warn")
             return
-        prefix, _stamp, _native = selection
-        if prefix and not prefix.strip():
-            self._dismiss_continuation()
-            self.notice(self.core.tr("capsule_manual_selection"), "warn")
-            return
-        if not self._valid_continuation_prefix(prefix):
+        if not self._valid_continuation_prefix(field.text):
             self._dismiss_continuation()
             self.notice(self.core.tr("continuation_size"), "warn")
             return
         state.settings, state.memory, state.phase = settings, memory, "input"
-        if prefix.strip():
-            state.prefix, state.selection = prefix, selection
+        if field.text:
+            state.prefix, state.field = field.text, field
         else:
             self.core.log("continuation_selection outcome=manual_input")
         self._render_continuation(state)
@@ -606,18 +599,34 @@ class WebRuntime(SettingsActions):
         return (len(prefix) <= min(self.core.MAX_CHARS, 12000) and "\0" not in prefix
                 and not any(0xD800 <= ord(char) <= 0xDFFF for char in prefix))
 
+    @staticmethod
+    def _continuation_prefix(state, entered):
+        if state.field is None:
+            return entered
+        original = state.field.text
+        # A WebView textarea displays native CRLF as LF. Keep the original
+        # bytes when the user leaves the source intact or only extends it.
+        displayed = original.replace("\r\n", "\n").replace("\r", "\n")
+        return original + entered[len(displayed):] if entered.startswith(displayed) else entered
+
+    @staticmethod
+    def _can_append_continuation(state):
+        return bool(state.field and state.field.identity[0] != UIA_RANGE and not state.detached
+                    and state.prefix.startswith(state.field.text))
+
     def _render_continuation(self, state):
         if self.continuation is not state or state.phase == "opening" or self.settings_return is state:
             return
         provider = state.settings.model.partition(":")[0]
         memory = "confirmed" if state.memory else "general"
-        if state.selection is None and state.phase == "input":
+        if state.phase == "input" and not state.memory:
             memory = "available" if self.core.continuation_preferences_enabled(state.settings) else "general"
         self._show("review", {"mode": "compare", "original": "", "candidates": [], "target": "none",
                               "can_replace": False, "continuation": {
                                   "phase": state.phase, "version": state.version, "prefix": state.prefix,
-                                  "suffix": state.suffix, "selected": state.selection is not None,
-                                  "can_append": bool(state.selection and state.selection[2] and not state.detached),
+                                  "suffix": state.suffix, "from_editor": state.field is not None,
+                                  "can_append": self._can_append_continuation(state),
+                                  "editor_limits_known": bool(state.field and state.field.identity[0] != UIA_VALUE),
                                   "detached": state.detached, "status": state.status, "memory": memory,
                                   "failure": state.failure,
                                   "route": f"{PROVIDER_NAMES.get(provider, provider)} · {model_name(state.settings.model)}",
@@ -659,7 +668,7 @@ class WebRuntime(SettingsActions):
         self._sync_continuation_focus(state)
 
     def _detach_continuation(self, state):
-        if state.selection is not None and not state.detached:
+        if state.field is not None and not state.detached:
             state.detached = True
             if state.phase in {"input", "ready"}:
                 state.version += 1
@@ -713,25 +722,24 @@ class WebRuntime(SettingsActions):
             return
         action = args["action"]
         if action == "providers" and state.phase == "input" and state.failure:
-            if state.selection is None:
-                prefix = args.get("prefix", "")
-                if not self._valid_continuation_prefix(prefix):
-                    state.status = "input_budget"
-                    self._render_continuation(state)
-                    return
-                state.prefix = prefix
+            prefix = self._continuation_prefix(state, args.get("prefix", ""))
+            if not self._valid_continuation_prefix(prefix):
+                state.status = "input_budget"
+                self._render_continuation(state)
+                return
+            state.prefix = prefix
             self._open_settings("providers", provider=state.settings.model.partition(":")[0], return_to=state,
                                 source_window=source_window, source_activation=source_activation)
         elif action == "send" and state.phase == "input":
             if not state.detached:
                 self._send_continuation(state, args.get("prefix", ""))
         elif state.phase == "ready" and action in {"append", "copy_suffix", "copy_draft"}:
-            if action != "append" or (state.selection and state.selection[2] and not state.detached):
+            if action != "append" or self._can_append_continuation(state):
                 self._transfer_continuation(state, action)
 
     def _send_continuation(self, state, entered):
         core = self.core
-        prefix = state.prefix if state.selection else entered
+        prefix = self._continuation_prefix(state, entered)
         if not prefix.strip() or not self._valid_continuation_prefix(prefix):
             state.status = "input_budget"
             self._render_continuation(state)
@@ -745,25 +753,25 @@ class WebRuntime(SettingsActions):
         version = state.version
         ticket = self.continuation_request = (state, version)
         state.phase, state.status, state.failure = "generating", "", ""
-        if state.selection is None:
+        if state.field is None:
             state.memory = None
-        state.handoff = state.selection is not None
+        state.handoff = state.field is not None
         self._render_continuation(state)
         restored = not state.handoff or self._restore_continuation_editor(state)
 
         def prepare():
             settings, memory, status = state.settings, state.memory, ""
             try:
-                if state.selection is not None:
+                if state.field is not None:
                     with core._selection_lock:
                         if (not self._live_continuation(state, version)
                                 or not restored
-                                or core.continuation_selection(state.target) != state.selection):
+                                or core.continuation_field(state.target) != state.field):
                             status = "selection_changed"
                 if not status:
                     settings = core.continuation_settings()
                     memory = core.continuation_preferences(prefix, settings)
-                    if settings != state.settings or (state.selection and memory != state.memory):
+                    if settings != state.settings or (state.field and memory != state.memory):
                         status = "preferences_changed"
             except Exception as exc:
                 core.log(model_failure_log("continuation_prepare", exc, task="continuation"))
@@ -841,7 +849,7 @@ class WebRuntime(SettingsActions):
         state.version += 1
         version = state.version
         state.phase, state.status = "transferring", ""
-        state.handoff = bool(state.selection and not state.detached)
+        state.handoff = action == "append"
         prefix, suffix = state.prefix, state.suffix
         self._render_continuation(state)
         restored = not state.handoff or self._restore_continuation_editor(state)
@@ -849,10 +857,6 @@ class WebRuntime(SettingsActions):
         def permitted():
             return (self._live_continuation(state, version)
                     and core.continuation_current(state.settings, state.memory))
-
-        def selected():
-            return (not state.detached and core.continuation_selection(state.target) == state.selection
-                    and permitted())
 
         def complete(status, token=None):
             self.post(lambda: self._finish_continuation_transfer(state, version, status, token))
@@ -870,12 +874,12 @@ class WebRuntime(SettingsActions):
                         status = {"copy_only": "selection_changed", "append_blocked": "append_blocked",
                                   "verified": "appended"}.get(kind, "append_unconfirmed")
                         complete(status, token)
-                    core._apply_choice(prefix, prefix + suffix, state.target, continuation=True,
-                                       validate_editor=selected, report_outcome=report)
+                    core._apply_choice(state.field.text, prefix + suffix, state.target,
+                                       continuation=state.field,
+                                       validate_editor=lambda: not state.detached and permitted(), report_outcome=report)
                     return
                 with core._selection_lock:
-                    current = selected() if state.handoff else self._continuation_foreground(state) and permitted()
-                    if not current:
+                    if not self._continuation_foreground(state) or not permitted():
                         complete("selection_changed")
                         return
                     text = suffix if action == "copy_suffix" else prefix + suffix
@@ -906,7 +910,7 @@ class WebRuntime(SettingsActions):
         else:
             state.phase = "ready"
             if status in {"selection_changed", "append_blocked", "append_unconfirmed"}:
-                state.detached = state.selection is not None
+                state.detached = state.field is not None
         self._render_continuation(state)
 
     def entry_blocked(self):

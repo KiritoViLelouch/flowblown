@@ -4,16 +4,16 @@ import { action, displayCandidates, escape, fragment, targetOf } from './shared.
 
 function continuationReview(kit, model) {
   const { t, I } = kit;
-  const { phase, version, prefix, suffix, selected, can_append, detached, status, route, memory, failure } = model;
+  const { phase, version, prefix, suffix, from_editor, can_append, editor_limits_known, detached, status, route, memory, failure } = model;
   const input = phase === 'input';
   const ready = phase === 'ready';
   const titles = {
     busy: t('The previous request is still stopping.', '上一条请求仍在停止。'),
     selection_changed: suffix
-      ? t('The original selection is unavailable. You can copy the continuation.', '原选区已失效，可以手动复制续写。')
-      : t('The original selection is unavailable. Close this window and select the text again.', '原选区已失效。请关闭窗口后重新选中文字。'),
+      ? t('The original input field or selection changed. You can copy the continuation.', '原输入框或选区已变化，可以手动复制续写。')
+      : t('The original input field or selection changed. Close this window and reopen Continue in the editor.', '原输入框或选区已变化。请关闭此窗口，在原编辑器里重新打开续写。'),
     preferences_changed: t('The model or preferences changed. Review the settings and generate again.', '模型或偏好已更改。请核对后重新生成。'),
-    input_budget: t('Enter or select a shorter draft.', '请输入或选择更短的文本。'),
+    input_budget: t('Shorten the draft before generating.', '请缩短草稿后再生成。'),
     invalid_response: t('The model didn’t return a usable continuation.', '模型未返回可用的续写。'),
     failed: t('Couldn’t generate the continuation.', '续写生成失败。'),
     auth: t('Check the provider’s credentials in Settings.', '请在设置中检查供应商凭据。'),
@@ -34,13 +34,19 @@ function continuationReview(kit, model) {
     `<button class="btn ${style} sm" type="button" data-act="continuation_action"
       data-args="${escape(JSON.stringify({action: name, version}))}" ${attrs}>${title}</button>`;
   const generate = button('send', failure ? t('Retry continuation', '重试续写') : t('Generate continuation', '生成续写'),
-    'primary', selected ? '' : 'data-fields');
+    'primary', 'data-fields');
   const providerSettings = failure ? button('providers', t('Provider settings', '供应商设置'),
-    'secondary', selected ? '' : 'data-fields data-fields-unvalidated') : '';
-  const instructions = selected && !can_append && !detached
-    ? t('This editor supports copying the continuation.', '此编辑器可复制续写。')
+    'secondary', 'data-fields data-fields-unvalidated') : '';
+  const instructions = from_editor && !can_append && !detached
+    ? t('You can copy the result to your editor.', '可以复制结果，再粘贴回编辑器。')
     : '';
-  const disclosure = `<span class="t-caption" data-continuation-disclosure>${t('Generate sends the draft to the model shown here.', '点击生成后，草稿会发送给所示模型。')}</span>`;
+  const editorLimits = ready && can_append && !editor_limits_known
+    ? t('For field-specific validation, copy and paste the continuation.', '如需遵循输入框自身的校验规则，请复制后手动粘贴。')
+    : '';
+  const disclosure = `<span class="t-caption" data-continuation-disclosure>${memory === 'general'
+    ? t('Generate sends the draft to the model shown here.', '点击生成后，草稿会发送给所示模型。')
+    : t('Generate sends the draft and any matching confirmed preferences to the model shown here.',
+      '点击生成后，草稿和匹配的已确认偏好会发送给所示模型。')}</span>`;
   const progress = phase === 'generating' ? t('Generating…', '正在生成…')
     : phase === 'transferring' ? t('Working…', '正在处理…') : '';
   const root = fragment(`<section class="rwin po-live fb-continuation" aria-labelledby="continuation-title">
@@ -53,17 +59,17 @@ function continuationReview(kit, model) {
         <strong>${escape(route)}</strong><span class="t-caption">${preference}</span>${disclosure}
       </div>
       <div class="fb-continuation-body">
-        ${selected || !input ? `<div class="pane orig"><div class="pane-head">${selected ? t('Selected original', '选中的原文') : t('Draft', '草稿')}</div>
+        ${!input ? `<div class="pane orig"><div class="pane-head">${t('Draft', '草稿')}</div>
           <div class="pane-body" data-continuation-prefix></div></div>`
           : `<label class="po-label" for="continuation-prefix">${t('Draft to continue', '待续写的草稿')}
-          <textarea class="field" id="continuation-prefix" name="prefix" rows="3" maxlength="12000" required
+          <textarea class="field" id="continuation-prefix" name="prefix" rows="3" maxlength="12000" required ${detached ? 'readonly' : ''}
             placeholder="${t('Enter the beginning of your draft', '输入要接着写的开头')}"></textarea></label>`}
         ${suffix ? `<div class="pane"><div class="pane-head">${t('Continuation only', '仅续写内容')}</div>
           <div class="pane-body" data-continuation-suffix></div></div>` : ''}
       </div>
       <div class="rwin-foot">
         <p class="t-caption fb-continuation-status" role="status" data-reason="${escape(failure ?? '')}">${failure && status !== 'selection_changed' ? failureText(kit, failure) :
-            titles[status] || progress || (input || (ready && !can_append) ? instructions : '')}</p>
+            titles[status] || progress || editorLimits || (input || (ready && !can_append) ? instructions : '')}</p>
         <div class="po-bar">
           ${input && !detached ? generate : ''}
           ${input ? providerSettings : ''}

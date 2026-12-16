@@ -10,7 +10,7 @@ WM_GETTEXT, WM_GETTEXTLENGTH = 0x0D, 0x0E
 EM_GETSEL, EM_SETSEL, EM_REPLACESEL, EM_GETPASSWORDCHAR = 0xB0, 0xB1, 0xC2, 0xD2
 EM_GETLIMITTEXT = 0xD5
 GWL_STYLE, GWL_ID = -16, -12
-ES_PASSWORD, ES_READONLY = 0x20, 0x800
+ES_MULTILINE, ES_PASSWORD, ES_READONLY = 0x04, 0x20, 0x800
 MAX_READ_UNITS = 65535
 
 
@@ -127,23 +127,46 @@ class WindowsEdit:
 
     def apply(self, target, plan, *, is_live=None):
         """Replace the verified span on this control only. Never retry an ambiguous send."""
+        if plan.append and is_live is None:
+            return False
         text = ctypes.create_unicode_buffer(plan.replacement)
         before = self.read(target, identity=plan.identity)
         if not plan.matches_before(before):
             return False
+        control = target[1]
         if is_live is not None:
-            limit = self._send(target[1], EM_GETLIMITTEXT)
-            required = len(utf16(before.text)) // 2 + plan.replacement_span[1] - plan.original_selection[1]
+            limit = self._send(control, EM_GETLIMITTEXT)
+            required = plan.replacement_span[1]
+            if not plan.append:
+                required += len(utf16(before.text)) // 2 - plan.original_selection[1]
             if limit is None or not is_live() or not plan.matches_before(self.read(target, identity=plan.identity)):
                 return False
-        if (self.current_target() != target or self._selection(target[1]) != plan.original_selection
+        if (self.current_target() != target or self._selection(control) != plan.original_selection
                 or self.current_target() != target):
             return False
         if is_live is not None and required > limit:
             raise EditCapacityExceeded
+        if plan.append:
+            if "\r" in plan.replacement and not self.user.GetWindowLongW(control, GWL_STYLE) & ES_MULTILINE:
+                raise EditCapacityExceeded
+            offset = plan.replacement_span[0]
+            at_end = (offset, offset)
+            moved_selection = plan.original_selection != at_end
+            if moved_selection:
+                if self._send(control, EM_SETSEL, offset, offset) is None:
+                    return False
+                moved = self.read(target, identity=plan.identity)
+                if (moved is None or moved.selection != at_end
+                        or fingerprint(moved.text) != plan.original_hash):
+                    return False
+            if (not is_live() or self.current_target() != target or self._selection(control) != at_end
+                    or self.current_target() != target):
+                if moved_selection and self.read(target, identity=plan.identity) == moved:
+                    self._send(control, EM_SETSEL, *plan.original_selection)
+                return False
         # A timeout can also mean the control already handled the message.
         # Only readback can confirm the result.
-        self._send(target[1], EM_REPLACESEL, True, ctypes.addressof(text))
+        self._send(control, EM_REPLACESEL, True, ctypes.addressof(text))
         return True
 
     def restore(self, target, plan, is_live):
@@ -160,8 +183,9 @@ class WindowsEdit:
                     and selected.selection == (start, end) and fingerprint(selected.text) == plan.result_hash):
                 self._send(control, EM_SETSEL, end, end)
             return False
-        original = ctypes.create_unicode_buffer(plan.original)
+        original_text = "" if plan.append else plan.original
+        original = ctypes.create_unicode_buffer(original_text)
         if self._send(control, EM_REPLACESEL, True, ctypes.addressof(original)) is None:
             return False
         restored = self.read(target, identity=plan.identity)
-        return plan.matches_restored(restored, start + len(utf16(plan.original))//2)
+        return plan.matches_restored(restored, start + len(utf16(original_text))//2)
