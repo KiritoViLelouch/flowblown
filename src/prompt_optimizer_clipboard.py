@@ -23,6 +23,7 @@ from aoi.evidence import EvidenceService, Event, LIVE, PRIVATE, UNTRUSTED
 from aoi.store import Store, now
 from aoi.learning import learn
 from aoi.manage import Memory
+from aoi.portrait import OutgoingStyle, compile_style, valid_style
 
 from dot_trigger import trigger_mode
 from enhancement import (DEFAULT_SCENARIO, MIN_CHARS, PROMPT_VERSION, SCENARIOS,
@@ -3181,14 +3182,22 @@ def set_slot_verbosity(i: int, level: str) -> bool:
 
 
 def aoi_event(session, candidate_id, source_id, *, settings=None, **values):
-    if not aoi_evidence.active or session is None:
+    if not aoi_evidence.collecting or session is None:
         return None
     item = settings or session.settings(candidate_id)
     if getattr(item, "engineering", "off") != "off":
         return None
+    if not aoi_evidence.active:
+        if values.get("signal") not in {"user_edited", "regen_feedback"} and values.get("provenance") != "portrait_attested_draft":
+            return None
+    project = item.profile.id if item.profile else None
+    portrait_source = (values.get("signal") in {"user_edited", "regen_feedback"}
+                       or values.get("provenance") == "portrait_attested_draft")
+    in_scope = (aoi_evidence.portrait_learning and portrait_source
+                and _matching_portrait_project(project)[0])
     return Event(session.id, LIVE, f"{session.id}:{source_id}", occurred=datetime.now().astimezone().isoformat(),
-                 scenario=item.scenario, depth=item.depth, project=item.profile.id if item.profile else None,
-                 target=getattr(item, "target", None),
+                 scenario=item.scenario, depth=item.depth, project=project, target=getattr(item, "target", None),
+                 portrait_scope_verified=in_scope,
                  **values)
 
 
@@ -3233,6 +3242,12 @@ class ContinuationSettings:
     profile_available: bool
 
 
+@dataclass(frozen=True)
+class ContinuationMemory:
+    legacy: object
+    portrait: OutgoingStyle
+
+
 def continuation_settings():
     with _config_lock:
         model, selected_scenario = get_model(), get_scenario() or DEFAULT_SCENARIO
@@ -3249,7 +3264,28 @@ def continuation_preferences(prefix, settings):
     if (not settings.profile_available or settings.engineering != "off"
             or PRIVATE.search(prefix) or UNTRUSTED.search(prefix) or engineering_inventory(prefix)):
         return None
-    return compile_snapshot(aoi_store, prefix, settings.scenario, settings.project, confirmed_style=True)
+    legacy = compile_snapshot(aoi_store, prefix, settings.scenario, settings.project, confirmed_style=True)
+    portrait = _approved_expression(prefix, settings.scenario, settings.project)
+    return ContinuationMemory(legacy, portrait) if portrait else legacy
+
+
+def _matching_portrait_project(project):
+    try:
+        current = prompt_profiles.read().active
+    except PreferenceError:
+        return False, None
+    return project == (current.id if current else None), current
+
+
+def _approved_expression(draft, scenario, project, *, feedback=""):
+    scope_matches, current = _matching_portrait_project(project)
+    if scope_matches:
+        return compile_style(aoi_store, draft, scenario, project, feedback=feedback,
+                             project_instructions=current.instructions if current else "")
+
+
+def _approved_expression_revision():
+    return aoi_evidence.portrait_revision if aoi_evidence.portrait_apply else None
 
 
 def continuation_preferences_enabled(settings):
@@ -3259,19 +3295,26 @@ def continuation_preferences_enabled(settings):
         policy = aoi_store.policy()
     except (OSError, sqlite3.Error):
         return False
-    return all(policy.get(name) for name in ("enabled", "learn", "apply"))
+    return (all(policy.get(name) for name in ("enabled", "learn", "apply"))
+            or aoi_evidence.portrait_apply)
 
 
 def continuation_current(settings, memory):
+    legacy = memory.legacy if isinstance(memory, ContinuationMemory) else memory
+    portrait = memory.portrait if isinstance(memory, ContinuationMemory) else None
     return (settings == continuation_settings()
-            and (memory is None or valid_snapshot(aoi_store, memory, confirmed_style=True)))
+            and (legacy is None or valid_snapshot(aoi_store, legacy, confirmed_style=True))
+            and (portrait is None or valid_style(aoi_store, portrait)))
 
 
 def run_continuation(prefix, settings, memory, cancelled):
     """A single user-triggered request, with no candidate history, cache or learning."""
     if cancelled() or not continuation_current(settings, memory):
         raise ModelError("preferences_changed")
-    preferences = tuple(item.text for item in memory.rules) if memory else ()
+    legacy = memory.legacy if isinstance(memory, ContinuationMemory) else memory
+    preferences = tuple(item.text for item in legacy.rules) if legacy else ()
+    if isinstance(memory, ContinuationMemory):
+        preferences = (*preferences, *memory.portrait.preferences)
     system, message = continuation_messages(prefix, preferences)
     result = _model_client.generate(settings.model, "continuation", system, message, stream=False,
                                     operation=Operation(TIMEOUT_SEC, max_attempts=1), output_limit=400,
@@ -3311,7 +3354,7 @@ def new_enhancement_session(original_draft, *, single=False):
         snapshot = compile_snapshot(aoi_store, original_draft, selected_scenario, profile.id if profile else None)
         if snapshot:
             slots = [replace(settings, aoi=snapshot) for settings in slots]
-    return Session(original_draft, slots)
+    return Session(original_draft, slots, portrait_revision=_approved_expression_revision)
 
 
 def _notify_candidate(on_event, pending, state, text=""):
@@ -3385,21 +3428,31 @@ def run_enhancement(session, pending, operation, *, on_event=None):
             settings = replace(settings, aoi=memory)
         if memory and not valid_snapshot(aoi_store, memory):
             raise ModelError("preferences_changed")
+        project = settings.profile.id if settings.profile else None
+        portrait = (_approved_expression(draft, settings.scenario, project, feedback=pending.feedback)
+                    if (settings.engineering == "off" and not settings.style and pending.portrait_revision is not None)
+                    else None)
+        if portrait is not None and portrait.revision != pending.portrait_revision:
+            portrait = None
         system, message = rewrite_input(draft, settings, pending.action, previous=pending.previous,
-                                        feedback=pending.feedback)
+                                        feedback=pending.feedback,
+                                        approved_preferences=portrait.preferences if portrait else ())
         input_limit = model_spec.inputs[int(settings.depth == "deep" or pending.task in ("deep", "more_complete"))]
-        if memory and len(system.encode("utf-8"))+len(message.encode("utf-8"))+128 > input_limit:
+        if (memory or portrait) and len(system.encode("utf-8"))+len(message.encode("utf-8"))+128 > input_limit:
             memory = None
+            portrait = None
             settings = replace(settings, aoi=None)
             system, message = rewrite_input(draft, settings, pending.action, previous=pending.previous,
                                             feedback=pending.feedback)
 
         def memory_valid():
-            return settings.engineering == engineering_mode and (memory is None or valid_snapshot(aoi_store, memory))
+            return (settings.engineering == engineering_mode
+                    and (memory is None or valid_snapshot(aoi_store, memory))
+                    and (portrait is None or (_matching_portrait_project(project)[0] and valid_style(aoi_store, portrait))))
 
         # A new explicit optimization in the daily app must use the selected model.
         # Keep the legacy cache path available to callers outside the daily app.
-        if not PORTABLE_LIVE and pending.action == "initial" and settings.engineering == "off":
+        if not PORTABLE_LIVE and portrait is None and pending.action == "initial" and settings.engineering == "off":
             cache_args = (draft, settings.direction, settings.depth, settings.model,
                           settings.style, "initial", settings.scenario, settings.prompt_version)
             if memory:
@@ -4371,7 +4424,7 @@ def _admit_draft(draft) -> bool:
     return True
 
 
-def _run_request(draft, anchor, request, target, *, source=None, t_start=None, validate_editor=None):
+def _run_request(draft, anchor, request, target, *, source=None, t_start=None, validate_editor=None, portrait_author=False):
     """Open the picker and generate candidates for a draft the user has committed to."""
     t_start = time.time() if t_start is None else t_start
     qt = _ui_sink is not None
@@ -4381,6 +4434,12 @@ def _run_request(draft, anchor, request, target, *, source=None, t_start=None, v
         return
 
     session = new_enhancement_session(draft)
+    first = session.candidate_ids[0]
+    settings = session.settings(first)
+    if (source == "manual" and portrait_author and aoi_evidence.portrait_drafts and settings.engineering == "off"
+            and _matching_portrait_project(settings.profile.id if settings.profile else None)[0]):
+        aoi_post(session, first, "portrait_draft", signal="raw_only", raw=draft,
+                 provenance="portrait_attested_draft", action="draft", outcome="submitted")
     if target and aoi_evidence.active and session.settings(session.candidate_ids[0]).engineering == "off":
         # The user handed this selection to the optimizer themselves. That is real
         # evidence of how they write, but nobody confirmed it, so it is attributed as
@@ -4443,9 +4502,10 @@ def optimize_clipboard_text(draft, anchor, request) -> None:
     _guarded_request(request, lambda: _run_request(draft, anchor, request, None, source="clipboard"))
 
 
-def optimize_manual_text(draft, anchor, request) -> None:
+def optimize_manual_text(draft, anchor, request, *, portrait_author=False) -> None:
     """Run text explicitly submitted from the manual draft page; never read a selection."""
-    _guarded_request(request, lambda: _run_request(draft, anchor, request, None, source="manual"))
+    _guarded_request(request, lambda: _run_request(draft, anchor, request, None, source="manual",
+                                                  portrait_author=portrait_author))
 
 
 def read_gated_selection(anchor, request, gate_target) -> None:

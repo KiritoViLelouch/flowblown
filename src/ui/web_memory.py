@@ -8,6 +8,7 @@ from aoi.adaptation import SAFE_EXAMPLE, compile_snapshot
 from aoi.evidence import LIVE
 from aoi.imports import preview
 from aoi.manage import DEFAULTS
+from aoi import portrait
 from aoi.store import scope
 from model_client import MODELS, ModelError
 from .web_settings import build_label
@@ -35,17 +36,17 @@ class MemoryActions:
         self._queued = None
         self.scopes = {}
 
-    def _read(self, surface, blank, complete):
+    def _read(self, surface, blank, complete, *, portrait_context=None):
         """Only one store reader. Navigation supersedes queued work, even A -> B -> A."""
         self.cancel_read()
         self.ui._show(surface, {**blank, "loading": True})
-        self._queued = (self._read_epoch, surface, self.ui.surface_ids.get(surface), complete)
+        self._queued = (self._read_epoch, surface, self.ui.surface_ids.get(surface), complete, portrait_context)
         self._start_read()
 
     def _start_read(self):
         if self._reading or self.busy or not self._queued or self.ui.closed:
             return
-        epoch, surface, identifier, complete = self._queued
+        epoch, surface, identifier, complete, portrait_context = self._queued
         self._queued = None
         self._reading = True
 
@@ -62,6 +63,11 @@ class MemoryActions:
             except Exception as exc:
                 self.core.log(f"memory summary failed: {type(exc).__name__}")
                 data = None
+            if data is not None and portrait_context is not None:
+                try:
+                    data["portrait"] = portrait.digest(self.core.aoi_store, *portrait_context)
+                except ERRORS as exc:
+                    self.core.log(f"portrait summary failed: {type(exc).__name__}")
             self.ui.post(lambda: finish(data))
         self.ui.submit(worker)
 
@@ -97,9 +103,12 @@ class MemoryActions:
         self.ui._show("settings", model)
 
     def show(self):
+        current = self.core.continuation_settings()
+        context = (current.scenario, current.project) if current.profile_available else None
         self._read("memory", dict(page="memory", state=self.ui.memory_state, build=build_label(),
                                   preferences=[], examples=[], scopes=[], suppressed=[], templates=[],
-                                  local=False, consented=False, report=""), self._memory_ready)
+                                  local=False, consented=False, report=""), self._memory_ready,
+                   portrait_context=context)
 
     def _memory_ready(self, data):
         tr = self.core.tr
@@ -131,6 +140,8 @@ class MemoryActions:
                          suppressed=[dict(id=str(r["id"]), label=r["normalized_text"]) for r in data.get("suppressed", [])],
                          templates=[dict(id=k, label=tr("aoi_example_"+k)) for k in SAFE_EXAMPLE],
                          report=self.report[:32000], loading=False)
+            if data.get("portrait"):
+                model["portrait"] = data["portrait"]
             self.ui._show("memory", model)
         except ERRORS:
             # Keep navigation usable even when the local store cannot be opened.
@@ -145,7 +156,7 @@ class MemoryActions:
         origin = (ui.settings_page, ui.surface_ids.get("memory" if ui.settings_page == "memory" else "settings"))
         self.busy = True
 
-        def finish(ok, value=None):
+        def finish(ok, value=None, error=""):
             self.busy = False
             if ok and value is not False:
                 ui._refresh_continuation_settings()
@@ -159,7 +170,13 @@ class MemoryActions:
             if ui.closed or origin[0] != ui.settings_page or origin[1] not in ui.surface_ids.values():
                 return
             if not ok or value is False:
-                self.failed()
+                if error == "portrait_private":
+                    ui.notice(self.core.tr("portrait_private"), "warn")
+                elif error == "portrait_evidence":
+                    ui.notice(self.core.tr("portrait_evidence"), "warn")
+                    self.show()
+                else:
+                    self.failed()
                 return
             if done:
                 done(value)
@@ -171,6 +188,9 @@ class MemoryActions:
         def worker():
             try:
                 value = work()
+            except ValueError as exc:
+                code = exc.args[0] if exc.args and exc.args[0] in {"portrait_private", "portrait_evidence"} else ""
+                ui.post(lambda: finish(False, error=code))
             except Exception as exc:
                 self.core.log(f"memory operation failed: {type(exc).__name__}")
                 ui.post(lambda: finish(False))
@@ -292,6 +312,8 @@ class MemoryActions:
             ui.memory_state = args["state"]
             self.report = ""
             self.show()
+        elif name.startswith("portrait_") or (name == "memory_file" and args.get("kind") == "portrait_export"):
+            self._portrait_action(name, args, model.get("portrait"))
         elif name == "memory_local":
             self._run(lambda: m.configure(learn=args["enabled"]))
         elif name == "memory_evidence" and has("preferences"):
@@ -330,3 +352,52 @@ class MemoryActions:
         elif name == "memory_remove" and has("examples"):
             ui._ask(tr("aoi_delete_example") + "?", tr("delete"), lambda: self._run(
                 lambda: m.delete_example(uid)), danger=True)
+
+    def _portrait_action(self, name, args, data):
+        if not data:
+            return
+        ui, tr, memory = self.ui, self.core.tr, self.core.aoi_memory
+        settings = self.core.continuation_settings()
+        scope_key = data["scope"]
+        if not settings.profile_available or portrait.distinct_scope(settings.scenario, settings.project) != scope_key:
+            self.show()
+            return
+
+        def run(work):
+            def apply():
+                current = self.core.continuation_settings()
+                if not current.profile_available or portrait.distinct_scope(current.scenario, current.project) != scope_key:
+                    return False
+                result = work()
+                memory.evidence.refresh()
+                return result
+            self._run(apply)
+
+        if name == "portrait_policy":
+            changes = {key: args[key] for key in portrait.FLAGS if bool(data["policy"][key]) != args[key]}
+            if changes:
+                run(lambda: memory.configure(**changes))
+        elif name == "portrait_save":
+            run(lambda: portrait.set_note(memory.store, scope_key, args["key"], args["text"]))
+        elif name in {"portrait_approve", "portrait_manual", "portrait_forget"}:
+            key, operation = args["key"], name.removeprefix("portrait_")
+            if operation == "forget":
+                ui._ask(tr("portrait_forget"), tr("aoi_forget"), lambda: run(
+                    lambda: portrait.edit_choice(memory.store, scope_key, key, operation)), danger=True)
+            elif key in portrait.STYLES:
+                ui._ask(tr("portrait_approve", style=tr("portrait_style_"+key)), tr("portrait_confirm"), lambda: run(
+                    lambda: portrait.edit_choice(memory.store, scope_key, key, operation)))
+        elif name == "portrait_clear":
+            ui._ask(tr("portrait_confirm_clear"), tr("delete"), lambda: run(
+                lambda: portrait.clear_all(memory.store)), danger=True)
+        elif name == "memory_file":
+            path = Path(args["path"])
+            if not path.is_absolute() or str(path).startswith("\\\\") or path.suffix.lower() != ".json":
+                raise ValueError("portrait_export_path")
+
+            def export():
+                summary = portrait.digest(memory.store, settings.scenario, settings.project)
+                content = {key: summary[key] for key in ("samples", "sources", "latest", "habits", "notes")}
+                with path.open("x", encoding="utf-8") as out:
+                    json.dump({"schema_version": 1, **content}, out, ensure_ascii=False, indent=2)
+            run(export)

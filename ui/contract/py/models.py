@@ -100,6 +100,7 @@ class SettingsValues(TypedDict):
     manual_text: NotRequired[str]
     manual_min: NotRequired[int]
     manual_max: NotRequired[int]
+    portrait_attestation: NotRequired[bool]
     manual_token: NotRequired[str]
 
 
@@ -253,6 +254,7 @@ class Settings(TypedDict):
 
 
 class Memory(TypedDict):
+    portrait: NotRequired[Portrait]
     manual_available: NotRequired[bool]
     page: Literal['memory']
     state: Literal['prefs', 'examples', 'empty', 'auth', 'pending', 'failed', 'revoked']
@@ -266,6 +268,24 @@ class Memory(TypedDict):
     local: NotRequired[bool]
     build: NotRequired[str]
     loading: NotRequired[bool]
+
+
+class Portrait(TypedDict):
+    policy: Mapping[str, object]
+    scope: str
+    source_revoked: bool
+    samples: int
+    sources: Mapping[str, object]
+    latest: str
+    habits: list[PortraitHabit]
+    notes: Mapping[str, object]
+
+
+class PortraitHabit(TypedDict):
+    key: str
+    count: int
+    state: Literal['suggested', 'approved', 'manual', 'needs_review', 'recent']
+    sources: Mapping[str, object]
 
 
 class MemoryPreference(TypedDict):
@@ -646,7 +666,7 @@ class Args_history_filter(TypedDict):
     outcome: Literal['all', 'verified', 'not_replaced', 'unconfirmed']
 
 
-type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86
+type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90
 
 
 class Args_candidate_voice(TypedDict):
@@ -667,9 +687,29 @@ class Args_voice_input(TypedDict):
     text: NotRequired[str]
 
 
+class Args_portrait_policy(TypedDict):
+    portrait_learn: bool
+    portrait_drafts: bool
+    portrait_apply: bool
+
+
+class Args_portrait_save(TypedDict):
+    key: Literal['identity', 'preference', 'domain', 'goal', 'avoid']
+    text: str
+
+
+class Args_portrait_choice(TypedDict):
+    key: str
+
+
+class Args_portrait_clear(TypedDict):
+    pass
+
+
 class Args_manual_send(TypedDict):
     text: str
     token: str
+    portrait_author: NotRequired[bool]
 
 
 class Args_manual_back(TypedDict):
@@ -802,7 +842,7 @@ class Args_memory_remove(TypedDict):
 
 
 class Args_memory_file(TypedDict):
-    kind: Literal['file', 'directory', 'legacy', 'backup', 'export']
+    kind: Literal['file', 'directory', 'legacy', 'backup', 'export', 'portrait_export']
     generalize: bool
     attested: bool
     local_time: bool
@@ -924,6 +964,7 @@ class ViewPatch(TypedDict):
     history_filter: NotRequired[Literal['all', 'verified', 'not_replaced', 'unconfirmed']]
     profiles: NotRequired[list[Profile]]
     style_entries: NotRequired[list[str]]
+    portrait: NotRequired[Portrait]
     preferences: NotRequired[list[MemoryPreference]]
     consented: NotRequired[bool]
     step: NotRequired[int]
@@ -1557,6 +1598,30 @@ class Intent_86(TypedDict):
     surface_id: str
     name: Literal['shortcut_action']
     args: Args_shortcut_action
+
+
+class Intent_87(TypedDict):
+    surface_id: str
+    name: Literal['portrait_policy']
+    args: Args_portrait_policy
+
+
+class Intent_88(TypedDict):
+    surface_id: str
+    name: Literal['portrait_save']
+    args: Args_portrait_save
+
+
+class Intent_89(TypedDict):
+    surface_id: str
+    name: Literal['portrait_approve', 'portrait_manual', 'portrait_forget']
+    args: Args_portrait_choice
+
+
+class Intent_90(TypedDict):
+    surface_id: str
+    name: Literal['portrait_clear']
+    args: Args_portrait_clear
 
 
 class Params_surface_show_1(TypedDict):

@@ -13,7 +13,7 @@ VERSION = 6
 SCENARIOS = frozenset(("development", "everyday", "learning", "writing", "work"))
 FLAGS = frozenset(("enabled", "learn", "apply", "retain_full", "retain_days", "external_examples", "target_ai",
                    "learn_selected", "learn_attested", "cloud_selected", "local_time_assumed",
-                   "personal_examples", "personal_send"))
+                   "personal_examples", "personal_send", "portrait_learn", "portrait_drafts", "portrait_apply"))
 # Attribution for drafts the user handed to the optimizer themselves. Kept separate from
 # author_kind so `human_verified` keeps meaning "the user confirmed this text".
 DRAFT_AUTHORS = frozenset(("user_selected_draft", "user_attested"))
@@ -101,6 +101,7 @@ class Store:
                     except BaseException:
                         db.rollback()
                         raise
+                self._ensure_portrait(db)
                 try:
                     journal = db.execute("PRAGMA journal_mode=WAL").fetchone()[0]
                 except sqlite3.OperationalError:
@@ -109,6 +110,20 @@ class Store:
                 self.capabilities = {"sqlite": sqlite3.sqlite_version, "journal_mode": journal,
                                      "trigram": trigram, "synchronous": db.execute("PRAGMA synchronous").fetchone()[0]}
             self._ready = True
+
+    def _ensure_portrait(self, db):
+        present = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portrait_policy'").fetchone()
+        if present:
+            version = db.execute("SELECT extension_version FROM portrait_policy WHERE id=1").fetchone()
+            if version is None or version[0] != 1:
+                raise sqlite3.DatabaseError("portrait_schema_version")
+            return
+        script = Path(__file__).with_name("portrait.sql").read_text(encoding="utf-8")
+        try:
+            db.executescript("BEGIN IMMEDIATE;\n" + script + "\nCOMMIT;")
+        except sqlite3.Error:
+            db.rollback()
+            raise
 
     def _ensure_fts(self, db):
         names = ("aoi_example_insert", "aoi_example_delete", "aoi_example_update")
@@ -170,6 +185,12 @@ class Store:
             elif type(value) is not bool:
                 raise ValueError("invalid_policy")
         with self.write() as db:
+            portrait = {key: value for key, value in changes.items() if key.startswith("portrait_")}
+            if portrait:
+                from .portrait import configure
+
+                configure(db, portrait)
+            changes = {key: value for key, value in changes.items() if key not in portrait}
             for key, value in changes.items():
                 db.execute(f"UPDATE aoi_meta SET {key}=? WHERE id=1", (value,))
             if changes.get("personal_examples") is False:

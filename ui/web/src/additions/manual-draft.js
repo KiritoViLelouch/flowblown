@@ -132,6 +132,7 @@ export function draftPage(PO, data = {}) {
         <div id="fb-draft-msg" class="fb-draft-msg t-caption" role="status" aria-live="polite"></div>
       </div>
       <div class="fb-draft-foot">
+        ${data.portrait_attestation ? `<label class="po-check fb-draft-note"><input type="checkbox" data-field="portrait_author"${disabled}>${t('I wrote this draft. Learn its style on this PC.', '这是我的原稿，允许在本机学习表达方式。')}</label>` : ''}
         <p class="t-caption fb-draft-note">${t('Drafts last until you quit. “Send & optimize” sends the text and any approved preferences to the models above. Charges may apply.', '草稿暂存到退出。点“发送并优化”才会把文字和已授权的偏好发给上方模型，可能产生费用。')}</p>
         ${send}
       </div>

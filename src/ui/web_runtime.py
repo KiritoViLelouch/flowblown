@@ -1969,7 +1969,7 @@ class WebRuntime(SettingsActions):
         if self.settings_page == "draft" and "settings" in self.surface_ids:
             self._show_settings()
 
-    def _manual_send(self, text, token):
+    def _manual_send(self, text, token, portrait_author=False):
         if (self.voice.busy or not self._manual_available() or self.settings_page != "draft"
                 or "settings" not in self.surface_ids):
             return
@@ -2000,7 +2000,10 @@ class WebRuntime(SettingsActions):
 
         def worker():
             try:
-                self.core.optimize_manual_text(draft, anchor, request)
+                if portrait_author is True and self.core.aoi_evidence.portrait_drafts:
+                    self.core.optimize_manual_text(draft, anchor, request, portrait_author=True)
+                else:
+                    self.core.optimize_manual_text(draft, anchor, request)
             except Exception as exc:
                 self.core.log(model_failure_log("request_guard", exc))
             finally:
@@ -2089,7 +2092,8 @@ class WebRuntime(SettingsActions):
             low, high = self._manual_bounds()
             model["values"].update(models)
             model["values"].update(manual_text=self.manual_draft, manual_min=low,
-                                   manual_max=high, manual_token=token, voice_state=self.voice.display_state)
+                                   manual_max=high, manual_token=token, voice_state=self.voice.display_state,
+                                   portrait_attestation=self.core.aoi_evidence.portrait_drafts)
         if self.settings_page == "shortcuts":
             model["values"].update(self._shortcut_values())
             model["values"]["dot_status"] = getattr(self.dots, "last_status", "waiting")
@@ -2726,7 +2730,7 @@ class WebRuntime(SettingsActions):
         elif surface == "settings" and name == "voice_input":
             self.voice.act(args)
         elif surface == "settings" and name == "manual_send":
-            self._manual_send(args.get("text"), args.get("token"))
+            self._manual_send(args.get("text"), args.get("token"), args.get("portrait_author", False))
         elif surface == "settings" and name == "set_preference":
             self._setting(args["name"], args["value"])
         elif surface == "settings" and name in PROMPT_ACTIONS:
@@ -2745,7 +2749,7 @@ class WebRuntime(SettingsActions):
             self._profile_action(name, args)
         elif surface == "settings" and name in {"history_delete", "history_clear"}:
             self._delete_history(args.get("id"))
-        elif surface in {"memory", "settings"} and name.startswith("memory_"):
+        elif surface in {"memory", "settings"} and name.startswith(("memory_", "portrait_")):
             self.memory.act(surface, name, args)
         elif surface == "onboarding":
             if name in {"onboarding_next", "onboarding_back", "onboarding_skip"}:

@@ -6,6 +6,21 @@ from product import NAME
 
 # Each entry is (English, Simplified Chinese). Keep format fields identical.
 STRINGS = {
+    "portrait_private": ("This entry contains sensitive or instruction-like text. It was not saved.", "该条包含敏感内容或疑似系统指令，未保存。"),
+    "portrait_evidence": ("The evidence changed. Review the new summary before approving.", "依据已变化，请查看当前总结后再确认。"),
+    "portrait_approve": ("Approve this preference for future writing requests in the current scenario and project when application is on?\n\n{style}", "允许在开启应用时，将这条风格偏好随当前场景和项目的写作请求发送？\n\n{style}"),
+    "portrait_confirm": ("Approve preference", "确认偏好"),
+    "portrait_forget": ("Forget this entry? A forgotten observation won't be suggested again in this context.", "忘记此条？在此场景和项目中不会再次推荐已忘记的观察。"),
+    "portrait_confirm_clear": ("Clear both summaries, observations and approvals in all local projects and scenarios? Learning and application will turn off.", "清空此配置中所有项目和场景的自画像、发言习惯、观察及批准记录？学习与应用会关闭。"),
+    "portrait_style_concise": ("Keep the wording concise without omitting requirements.", "措辞简明，保留全部要求。"),
+    "portrait_style_short_sentences": ("Prefer short, complete sentences.", "优先使用完整的短句。"),
+    "portrait_style_connected_sentences": ("Use connected sentences where the meaning benefits.", "需要时用连贯的句子表达。"),
+    "portrait_style_natural": ("Use natural and conversational wording.", "使用自然的口语措辞。"),
+    "portrait_style_formal": ("Use a formal register appropriate to the audience.", "使用适合读者的正式措辞。"),
+    "portrait_style_direct": ("State the main request directly.", "直接说清主要请求。"),
+    "portrait_style_courteous": ("Use courteous wording suited to the audience.", "使用适合读者的礼貌措辞。"),
+    "portrait_style_keep_terms": ("Keep the author's established English terms where they already occur.", "保留作者已经使用的英文术语。"),
+    "portrait_style_safety": ("Keep uncertainty visible and avoid unsupported claims.", "明确不确定之处，避免无依据的断言。"),
     'web_delete_profile': ('Delete this profile and its instructions?', '删除此配置及其指令？'),
     'delete_template': ('Delete this local template and its source note?', '删除此本地模板及其来源说明？'),
     'web_clear_history': ('Permanently remove the selected local history? This cannot be undone.', '永久删除所选本地历史记录？此操作无法撤销。'),

@@ -2,24 +2,30 @@ using System.Text.Json;
 
 namespace PromptOptimizer.Shell;
 
-/// <summary>Only an explicit local dialog selection can grant a file or directory to the Privacy page.</summary>
+/// <summary>Only an explicit local dialog selection can grant a path to a memory action.</summary>
 internal static class MemoryFilePicker
 {
+    internal static bool Allows(SurfaceKind surface, string? operation) => operation == "portrait_export"
+        ? surface == SurfaceKind.Memory
+        : surface == SurfaceKind.Settings && operation is ("file" or "directory" or "legacy" or "export" or "backup");
+
     internal static JsonElement? Choose(SurfaceWindow window, string id, JsonElement args)
     {
-        if (window.ForceOffScreen || window.Kind != SurfaceKind.Settings || window.SurfaceId != id ||
+        if (window.ForceOffScreen || window.SurfaceId != id ||
             !Native.IsWindowVisible(window.Handle) || args.ValueKind != JsonValueKind.Object ||
             args.TryGetProperty("path", out _) || !args.TryGetProperty("kind", out var operation) ||
             operation.ValueKind != JsonValueKind.String) return null;
         var kind = operation.GetString();
-        if (kind is not ("file" or "directory" or "export" or "backup")) return null;
+        if (kind is null || kind == "legacy" || !Allows(window.Kind, kind)) return null;
         if (!Flag(args, "attested", out var attested) || !Flag(args, "generalize", out var generalize) ||
             !Flag(args, "local_time", out var local_time)) return null;
         var path = SelectPath(window, kind);
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path) ||
             path.StartsWith(@"\\", StringComparison.Ordinal) || path.Length > 4096 ||
             !Native.IsWindowVisible(window.Handle) || window.SurfaceId != id ||
-            window.Kind != SurfaceKind.Settings) return null;
+            !Allows(window.Kind, kind)) return null;
+        if (kind == "portrait_export" && new DriveInfo(Path.GetPathRoot(path)!).DriveType == DriveType.Network)
+            return null;
         // Reconstruct the envelope from an allow-list. No raw path ever comes from the page.
         return JsonSerializer.SerializeToElement(new
         {

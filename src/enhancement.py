@@ -675,7 +675,7 @@ def _draft_hint(text: str) -> str:
     return text
 
 
-def rewrite_input(draft, settings, action="initial", *, previous="", feedback=""):
+def rewrite_input(draft, settings, action="initial", *, previous="", feedback="", approved_preferences=()):
     original = draft
     _, draft = split_depth(draft, settings.depth)
     industrial_mode = settings.engineering != "off"
@@ -710,6 +710,9 @@ def rewrite_input(draft, settings, action="initial", *, previous="", feedback=""
             "preferences. Explicit current requirements and revision feedback, the selected depth, project "
             "instructions, and manual style settings take priority. Examples illustrate expression only. "
             "Never carry over their facts, identifiers, or tasks.\n" + settings.aoi.content)
+    if approved_preferences and not industrial_mode and not no_expand:
+        instruction.append("Optional approved expression preferences. Current instructions and project settings "
+                           "take precedence.\n" + "\n".join(approved_preferences))
     if revision:
         instruction.append("Use the selected version and original draft as context. Apply explicit feedback "
                            "as the user's latest instructions and retain all other effective requirements. "
@@ -758,6 +761,7 @@ class Pending:
     feedback: str = ""
     base_id: str | None = None
     switched: bool = False
+    portrait_revision: int | None = None
 
     @property
     def task(self):
@@ -826,7 +830,7 @@ class CandidateSnapshot:
 
 
 class Session:
-    def __init__(self, draft, slot_settings):
+    def __init__(self, draft, slot_settings, *, portrait_revision=lambda: None):
         self._id = uuid4().hex
         self._route_session = uuid4().hex
         self._original_draft = draft
@@ -834,6 +838,7 @@ class Session:
         self._lock = RLock()
         self._opencode_slots = Semaphore(2)
         self._closed = False
+        self._portrait_revision = portrait_revision
 
     @property
     def id(self):
@@ -916,7 +921,7 @@ class Session:
                switched=False):
         candidate = self._candidate(candidate_id)
         ids = RequestId(self.id, candidate_id, uuid4().hex, uuid4().hex)
-        pending = Pending(ids, settings, action, previous, feedback, base_id, switched)
+        pending = Pending(ids, settings, action, previous, feedback, base_id, switched, self._portrait_revision())
         candidate.pending, candidate.preview, candidate.error = pending, "", None
         candidate.latest, candidate.failed_request = ids, None
         candidate.claimed = False

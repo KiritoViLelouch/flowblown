@@ -761,9 +761,10 @@ internal abstract class SurfaceWindow : Form
             }
             if (name.GetString() == "memory_file")
             {
-                if (Kind != SurfaceKind.Settings || !parameters.TryGetProperty("args", out var fields) ||
+                if (args.Source != $"https://{VirtualHost}/index.html" || !parameters.TryGetProperty("args", out var fields) ||
                     fields.ValueKind != JsonValueKind.Object || fields.TryGetProperty("path", out _) ||
-                    !fields.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String) return;
+                    !fields.TryGetProperty("kind", out var kind) || kind.ValueKind != JsonValueKind.String ||
+                    !MemoryFilePicker.Allows(Kind, kind.GetString())) return;
                 if (kind.GetString() != "legacy")
                 {
                     if (_choosingFile || ForceOffScreen) return;

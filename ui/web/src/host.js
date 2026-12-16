@@ -461,6 +461,9 @@ function post(control) {
       field.focus({ preventScroll: true });
       return false;
     }
+    if (draftValues.portrait_attestation && root.querySelector('[data-field=portrait_author]')?.checked) {
+      args.portrait_author = true;
+    }
   }
   if (action === 'voice_input' && draftPage) {
     const field = root.querySelector('#fb-draft');

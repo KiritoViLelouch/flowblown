@@ -64,6 +64,9 @@ export function privacy({ t, chip }, { privacy: data }) {
     row(t('Local learning','本机学习'), `<span class='t-caption'>${policyState(memoryOn, p.learn)}</span>`, t('Needs memory and learning','需本机记忆和学习')) +
     row(t('Used in optimization','用于优化'), `<span class='t-caption'>${policyState(applyOn, p.apply)}</span>`, t('Needs local memory and rule application.','需开启本机记忆和应用规则。')) +
     row(t('Cloud learning for selected drafts','选中草稿的云学习'), `<span class='t-caption'>${cloudState}</span>`, t('Also needs cloud learning, source consent and budget.','还需开启云学习、授权相应来源并设置预算。'));
+  const portraitLink = row(t('Self-portrait and writing habits','自画像与发言习惯'),
+    button('settings', t('Memory Center','记忆中心'), {page:'memory'}),
+    t('Learning and application are separate. Only approved style preferences can accompany writing requests. The portrait and evidence stay on this PC.', '学习和应用独立授权。随写作请求发送的仅为已确认风格偏好。自画像与依据保留在本机。'));
   const liveResume = data.live_revoked ? row(
     t('Recording edits and feedback is off on this PC','已停用本机编辑与反馈记录'),
     button('memory_source', t('Restore this source','恢复此来源'), { id: 'optimizer:live', operation: 'resume_local' }),
@@ -104,7 +107,7 @@ export function privacy({ t, chip }, { privacy: data }) {
     ['cost_limit',t('Budget (micro-USD)','预算（微美元）')],['input_price',t('Input per million tokens (micro-USD)','每百万输入 Token（微美元）')],
     ['output_price',t('Output per million tokens (micro-USD)','每百万输出 Token（微美元）')]];
   return head(title, t('Permissions are separate. Choose Save permissions to apply changes.','各项权限分别授权。修改后请点击“保存权限”。')) +
-    area(t('Current status','当前生效状态'), policySummary) +
+    area(t('Current status','当前生效状态'), policySummary + portraitLink) +
     area(t('Permissions','权限设置'), stack(permissions +
       bar(save('memory_policy', t('Save permissions','保存权限')) + button('settings', t('Memory Center','记忆中心'), {page:'memory'}) + `<span class='t-caption' data-policy-status role='status'></span>`))) +
     area(t('Local data','本地数据'), row(t('Activity','使用情况'), button('memory_learn', t('Learn now','立即学习')), esc(data.summary)) + files) +
@@ -115,6 +118,83 @@ export function privacy({ t, chip }, { privacy: data }) {
         select('model',t('Model','模型'), [{id:'',label:t('Select model','选择模型')}, ...data.choices.map(id => ({id,label:id}))],cloud.model) +
         costs.map(([key,label,max]) => number(key,label,cloud[key],1,max ?? 100000000)).join('') +
         bar(save('memory_authorize',t('Authorize cloud learning','授权云端学习'))))));
+}
+
+function portraitPanels({t}, data, canDraft) {
+  if (!data) return '';
+  const {policy, samples, sources, habits, notes, latest, source_revoked: revoked} = data;
+  const fields = {
+    identity: t('How I describe myself', '我的自述'), preference: t('Long-term preferences', '长期偏好'),
+    domain: t('Common situations or fields', '常用场景或领域'), goal: t('Communication goals', '沟通目标'),
+    avoid: t('What I prefer to avoid', '我想避免的事'),
+  };
+  const labels = {
+    concise: t('Concise wording', '措辞简明'), short_sentences: t('Short sentences', '偏用短句'),
+    connected_sentences: t('Connected sentences', '连贯句式'), natural: t('Conversational register', '自然口语'),
+    formal: t('Formal register', '正式措辞'), direct: t('Direct requests', '直接表达请求'),
+    courteous: t('Courteous wording', '礼貌措辞'), keep_terms: t('Mixed Chinese and English', '中英混写'),
+    safety: t('Clear about uncertainty', '明确不确定性'), first_person: t('First person', '常用第一人称'),
+    question: t('Question phrasing', '常用问句'), punctuation: t('Closing punctuation', '常有句末标点'),
+    planning: t('Planning and checklists', '计划与清单'), correspondence: t('Messages and replies', '消息与回复'),
+    learning_goal: t('Learning and practice', '学习与练习'),
+  };
+  const styleKeys = ['concise','short_sentences','connected_sentences','natural','formal','direct','courteous','keep_terms','safety'];
+  const topics = new Set(['planning','correspondence','learning_goal']);
+  const localStatus = {
+    recent: t('Recent observation', '近期观察'), suggested: t('Repeated pattern', '重复趋势'),
+    approved: t('Approved', '已确认'), manual: t('Set by you', '本人设置'),
+    needs_review: t('Evidence changed · inactive', '依据变化 · 已停用'),
+  };
+  const sourceLabel = {edit:t('Saved edits','已保存编辑'), feedback:t('Submitted feedback','已提交反馈'), draft:t('Own drafts','本人草稿')};
+  const countSources = counts => Object.keys(sourceLabel).filter(key => counts[key])
+    .map(key => `${sourceLabel[key]} ${counts[key]}`).join(' · ');
+  const summary = samples < 3
+    ? t(`${samples} independent samples. At least 3 are needed to suggest a repeated pattern.`, `${samples} 份独立样本。至少 3 份才能提出重复趋势。`)
+    : t(`${samples} independent samples. A pattern needs at least 3 supporting samples and two thirds of those seen.`, `${samples} 份独立样本。形成趋势需至少 3 份支持，且占比达到三分之二。`);
+  const pending = habits.filter(item => item.state === 'suggested' && styleKeys.includes(item.key)).length;
+  const confidence = `<div class="t-desc">${summary}${latest ? ` · ${t('Latest sample','最近样本')} ${esc(latest)}` : ''}</div>` +
+    (samples ? `<div class="t-caption">${esc(countSources(sources))}</div>` : '') +
+    `<div class="t-caption" role="status">${t(`${pending} style suggestions to review`, `待确认的风格建议 ${pending} 条`)}</div>`;
+  const toggles = [
+    ['portrait_learn', t('Learn from my submitted edits and feedback', '从本人提交的编辑和反馈学习')],
+    ['portrait_drafts', t('Include drafts I mark as my own', '也学习我认领的本人草稿')],
+    ['portrait_apply', t('Apply approved styles to future requests', '在后续请求中应用已确认风格')],
+  ].map(([key, label]) => `<label class="po-check"><input type="checkbox" name="${key}" data-field="${key}" ${policy[key] ? 'checked' : ''}>${label}</label>`).join('');
+  const permissions = area(t('Portrait permissions','画像权限'), stack(
+    `<div class="t-desc">${t('These switches apply to all scenarios and projects on this PC. Summaries and approved styles are kept separate for each scenario and project.', '开关适用于此配置的所有场景与项目。画像和已确认风格按场景与项目分别保留。')}</div>` +
+    toggles + `<div class="t-caption">${t('Withdrawing draft permission removes its samples in all contexts and requires fresh approval for learned styles. Each request can use up to three approved instructions.', '撤回本人草稿许可会删除所有范围内的草稿样本，并要求重新确认习得的风格。每次请求最多应用三条已确认提示。')}</div>` +
+    (revoked ? `<p class="t-desc">${t('The local source is revoked or unavailable for this project. Learning and application are suspended here.', '本机来源已撤回或不适用于此项目。此处的学习和应用暂停。')}</p>` : '') +
+    bar(save('portrait_policy',t('Save choices','保存选择')) + (canDraft ? button('settings',t('Write draft','写草稿'),{page:'draft'}) : ''))));
+  const notesRows = Object.entries(fields).map(([key, label]) => `<div data-portrait-note="${key}">` +
+    (notes[key] ? row(label, '', esc(notes[key])) : '') + fold(notes[key] ? t('Edit','编辑') : label,
+      stack(entry('text',label,notes[key] ?? '',200,false,true) + bar(save('portrait_save',t('Save','保存'),{key}) +
+        (notes[key] ? remove('portrait_forget',t('Forget','忘记'),{key}) : '')))) + '</div>').join('');
+  const habit = item => {
+    const key = item.key;
+    const support = item.count ? t(`${item.count} samples`,`${item.count} 份样本`) : '';
+    const sources = countSources(item.sources);
+    const approve = item.state === 'suggested' && styleKeys.includes(key)
+      ? button('portrait_approve',t('Approve','确认'),{key},'primary') : '';
+    return `<div data-portrait-key="${esc(key)}">${row(labels[key] ?? esc(key), approve + remove('portrait_forget',t('Forget','忘记'),{key}),
+      esc([localStatus[item.state], support, sources].filter(Boolean).join(' · ')))}</div>`;
+  };
+  const portraitTopics = habits.filter(item => topics.has(item.key));
+  const stable = habits.filter(item => !topics.has(item.key) && item.state !== 'recent');
+  const recent = habits.filter(item => !topics.has(item.key) && item.state === 'recent');
+  const manual = fold(t('Set or correct a style','手动设置或纠正风格'), stack(
+    select('key',t('Style','风格'),styleKeys.map(key => ({id:key,label:labels[key]})),styleKeys[0]) +
+    bar(save('portrait_manual',t('Review and confirm','查看并确认')))));
+  const exportFile = button('memory_file',t('Export local JSON','导出本地 JSON'),
+    {kind:'portrait_export',generalize:false,attested:false,local_time:false});
+  return permissions +
+    area(t('Self-portrait','自画像'), row(t('Your own notes','本人填写'), '',
+      t('Identity, goals and boundaries are yours to describe. These notes stay local.', '身份、目标和边界由本人填写，始终保留在本机。')) + notesRows +
+      (portraitTopics.length ? fold(t('Observed contexts','观察到的场景'),portraitTopics.map(habit).join('')) : '')) +
+    area(t('Writing habits','发言习惯'), stack(confidence) + stable.map(habit).join('') +
+      (recent.length ? fold(t('Recent observations','近期观察'),recent.map(habit).join('')) : '') + manual) +
+    area(t('Portrait data','画像数据'), row(t('Export this context or clear all contexts','导出当前范围或清空所有范围'),
+      exportFile + remove('portrait_clear', t('Clear portrait data','清空画像数据')),
+      t('The export includes your notes and counts by source. One-off instructions and other people’s drafts are excluded from learning.', '导出含本人填写内容和各来源计数。一次性指令和第三方草稿不参与学习。')));
 }
 
 export function memory({t, chip}, data) {
@@ -145,6 +225,7 @@ export function memory({t, chip}, data) {
   return head(t('Memory Center','记忆中心'),t('Review the preferences used for optimization.','查看优化时使用的偏好。')) +
     area(t('Learning','学习'),row(data.local ? chip(t('Local learning on','本地学习已开启'),'success') : chip(t('Local learning off','本地学习已关闭')),
       button('settings',t('Permissions','权限'),{page:'privacy'}),data.consented?t('Cloud learning authorized','已授权云端学习'):'')) +
+    portraitPanels({t}, data.portrait, data.manual_available) +
     (data.report ? area(t('Details','详情'),row(esc(data.report),'')) : '') + tabs + (state==='examples'?shots:rules) +
     area(t('Preview applied memory','预览应用的记忆'),stack(entry('text',t('Sample query','示例问题'),'',2000,true,true) + bar(save('memory_preview',t('Preview','预览')))));
 }

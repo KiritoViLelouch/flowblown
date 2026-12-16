@@ -293,6 +293,7 @@ class Event:
     action: str = "draft"
     outcome: str = "observed"
     draft_author: str | None = None
+    portrait_scope_verified: bool = False
 
     def __post_init__(self):
         if (not self.group or not self.namespace or not self.source_id or self.origin not in SCOPED_EVENTS
@@ -417,6 +418,10 @@ class EvidenceService:
         self.queue = Queue(maxsize=queue_size)
         self.active = False
         self.revision = None
+        self.portrait_learning = False
+        self.portrait_drafts = False
+        self.portrait_apply = False
+        self.portrait_revision = None
         self._state_lock = Lock()
         self._worker = None
         self.dropped = 0
@@ -426,13 +431,27 @@ class EvidenceService:
     def refresh(self):
         try:
             policy = self.store.policy()
+            portrait = {}
+            if policy:
+                self.store.initialize()
+                with self.store.read() as db:
+                    portrait = dict(db.execute("SELECT * FROM portrait_policy WHERE id=1").fetchone())
             with self._state_lock:
                 self.revision = policy.get("revision")
                 self.active = bool(policy.get("enabled"))
+                self.portrait_learning = bool(portrait.get("portrait_learn"))
+                self.portrait_drafts = self.portrait_learning and bool(portrait.get("portrait_drafts"))
+                self.portrait_apply = bool(portrait.get("portrait_apply"))
+                self.portrait_revision = portrait.get("portrait_revision")
         except (OSError, sqlite3.Error):
             self.active = False
+            self.portrait_learning = self.portrait_drafts = self.portrait_apply = False
             self.status = "database_unavailable"
         return self.active
+
+    @property
+    def collecting(self):
+        return self.active or self.portrait_learning
 
     def startup(self):
         def load():
@@ -450,7 +469,7 @@ class EvidenceService:
             self._submit(("injection", snapshot.revision, len(snapshot.rules), len(snapshot.examples)))
 
     def submit(self, event):
-        if not self.active:
+        if not self.collecting:
             return False
         return self._submit(event.bounded())
 
@@ -468,9 +487,10 @@ class EvidenceService:
     def _submit(self, item):
         with self._state_lock:
             try:
-                if not self.active:
+                if not (self.active or (self.portrait_learning and isinstance(item, Event))):
                     return False
-                self.queue.put_nowait((self.revision, item))
+                portrait_revision = self.portrait_revision if self.portrait_learning else None
+                self.queue.put_nowait((self.revision, portrait_revision, item))
             except Full:
                 self.dropped += 1
                 self.status = "queue_full"
@@ -481,9 +501,11 @@ class EvidenceService:
             return True
 
     def _archive(self):
+        from .portrait import record_observation, unsafe
+
         while True:
             try:
-                revision, event = self.queue.get(timeout=.25)
+                revision, portrait_revision, event = self.queue.get(timeout=.25)
             except Empty:
                 with self._state_lock:
                     if self.queue.empty():
@@ -494,6 +516,10 @@ class EvidenceService:
                 with self.store.write() as db:
                     policy = db.execute("SELECT enabled,revision FROM aoi_meta WHERE id=1").fetchone()
                     created = False
+                    if isinstance(event, Event) and portrait_revision is not None:
+                        portrait = db.execute("SELECT * FROM portrait_policy WHERE id=1").fetchone()
+                        if portrait_revision == portrait["portrait_revision"]:
+                            record_observation(db, event, portrait)
                     if policy["enabled"] and revision == policy["revision"]:
                         if isinstance(event, tuple):
                             if event[0] == "finalize":
@@ -503,7 +529,8 @@ class EvidenceService:
                             elif event[1] == revision:
                                 audit = {"at":now(),"rules":event[2],"examples":event[3]}
                                 db.execute("UPDATE aoi_meta SET last_injection=? WHERE id=1",(json_text(audit),))
-                        else:
+                        elif (event.provenance != "portrait_attested_draft"
+                              and not any(unsafe(value) for value in (event.raw, event.ai, event.final, event.feedback))):
                             if event.namespace == LIVE:
                                 db.execute("INSERT OR IGNORE INTO source_grants(namespace) VALUES(?)", (LIVE,))
                             created = record(db, event)

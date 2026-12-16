@@ -2335,6 +2335,46 @@
           },
           "required": ["surface_id", "name", "args"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_policy" },
+            "args": { "$ref": "#/$defs/Args_portrait_policy" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_save" },
+            "args": { "$ref": "#/$defs/Args_portrait_save" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "enum": ["portrait_approve", "portrait_manual", "portrait_forget"] },
+            "args": { "$ref": "#/$defs/Args_portrait_choice" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_clear" },
+            "args": { "$ref": "#/$defs/Args_portrait_clear" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
         }
       ]
     },
@@ -2364,11 +2404,45 @@
       "required": ["command", "token"],
       "additionalProperties": false
     },
+    "Args_portrait_policy": {
+      "type": "object",
+      "properties": {
+        "portrait_learn": { "type": "boolean" },
+        "portrait_drafts": { "type": "boolean" },
+        "portrait_apply": { "type": "boolean" }
+      },
+      "required": ["portrait_learn", "portrait_drafts", "portrait_apply"],
+      "additionalProperties": false
+    },
+    "Args_portrait_save": {
+      "type": "object",
+      "properties": {
+        "key": { "enum": ["identity", "preference", "domain", "goal", "avoid"] },
+        "text": { "type": "string", "minLength": 1, "maxLength": 200 }
+      },
+      "required": ["key", "text"],
+      "additionalProperties": false
+    },
+    "Args_portrait_choice": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[a-z_]+$" }
+      },
+      "required": ["key"],
+      "additionalProperties": false
+    },
+    "Args_portrait_clear": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
     "Args_manual_send": {
       "type": "object",
       "properties": {
         "text": { "type": "string", "maxLength": 12000 },
-        "token": { "type": "string", "minLength": 1, "maxLength": 128 }
+        "token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "portrait_author": { "type": "boolean" }
       },
       "required": ["text", "token"],
       "additionalProperties": false
@@ -2789,7 +2863,8 @@
             "directory",
             "legacy",
             "backup",
-            "export"
+            "export",
+            "portrait_export"
           ]
         },
         "generalize": {

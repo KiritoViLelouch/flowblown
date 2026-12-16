@@ -463,6 +463,7 @@
           "minimum": 1,
           "maximum": 12000
         },
+        "portrait_attestation": { "type": "boolean" },
         "manual_token": {
           "type": "string",
           "minLength": 1,
@@ -1066,6 +1067,7 @@
     "Memory": {
       "type": "object",
       "properties": {
+        "portrait": { "$ref": "#/$defs/Portrait" },
         "manual_available": { "type": "boolean" },
         "page": {
           "const": "memory"
@@ -1140,6 +1142,32 @@
         "page",
         "state"
       ],
+      "additionalProperties": false
+    },
+    "Portrait": {
+      "type": "object",
+      "properties": {
+        "policy": { "type": "object" },
+        "scope": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "source_revoked": { "type": "boolean" },
+        "samples": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "sources": { "type": "object" },
+        "latest": { "type": "string", "maxLength": 10 },
+        "habits": { "type": "array", "items": { "$ref": "#/$defs/PortraitHabit" }, "maxItems": 40 },
+        "notes": { "type": "object" }
+      },
+      "required": ["policy", "scope", "source_revoked", "samples", "sources", "latest", "habits", "notes"],
+      "additionalProperties": false
+    },
+    "PortraitHabit": {
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 32, "pattern": "^[a-z_]+$" },
+        "count": { "type": "integer", "minimum": 0, "maximum": 90 },
+        "state": { "enum": ["suggested", "approved", "manual", "needs_review", "recent"] },
+        "sources": { "type": "object" }
+      },
+      "required": ["key", "count", "state", "sources"],
       "additionalProperties": false
     },
     "MemoryPreference": {

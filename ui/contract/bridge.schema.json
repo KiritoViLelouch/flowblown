@@ -306,6 +306,9 @@
           },
           "maxItems": 50
         },
+        "portrait": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Portrait"
+        },
         "preferences": {
           "type": "array",
           "items": {

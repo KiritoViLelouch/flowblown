@@ -103,6 +103,7 @@ export interface SettingsValues {
   manual_text?: string;
   manual_min?: number;
   manual_max?: number;
+  portrait_attestation?: boolean;
   manual_token?: string;
 }
 
@@ -269,6 +270,7 @@ export interface Settings {
 
 
 export interface Memory {
+  portrait?: Portrait;
   manual_available?: boolean;
   page: "memory";
   state: "prefs" | "examples" | "empty" | "auth" | "pending" | "failed" | "revoked";
@@ -282,6 +284,26 @@ export interface Memory {
   local?: boolean;
   build?: string;
   loading?: boolean;
+}
+
+
+export interface Portrait {
+  policy: Record<string, unknown>;
+  scope: string;
+  source_revoked: boolean;
+  samples: number;
+  sources: Record<string, unknown>;
+  latest: string;
+  habits: Array<PortraitHabit>;
+  notes: Record<string, unknown>;
+}
+
+
+export interface PortraitHabit {
+  key: string;
+  count: number;
+  state: "suggested" | "approved" | "manual" | "needs_review" | "recent";
+  sources: Record<string, unknown>;
 }
 
 
@@ -711,7 +733,7 @@ export interface Args_history_filter {
 }
 
 
-export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86;
+export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90;
 
 
 export interface Args_candidate_voice {
@@ -734,9 +756,32 @@ export interface Args_voice_input {
 }
 
 
+export interface Args_portrait_policy {
+  portrait_learn: boolean;
+  portrait_drafts: boolean;
+  portrait_apply: boolean;
+}
+
+
+export interface Args_portrait_save {
+  key: "identity" | "preference" | "domain" | "goal" | "avoid";
+  text: string;
+}
+
+
+export interface Args_portrait_choice {
+  key: string;
+}
+
+
+export interface Args_portrait_clear {
+}
+
+
 export interface Args_manual_send {
   text: string;
   token: string;
+  portrait_author?: boolean;
 }
 
 
@@ -884,7 +929,7 @@ export interface Args_memory_remove {
 
 
 export interface Args_memory_file {
-  kind: "file" | "directory" | "legacy" | "backup" | "export";
+  kind: "file" | "directory" | "legacy" | "backup" | "export" | "portrait_export";
   generalize: boolean;
   attested: boolean;
   local_time: boolean;
@@ -1019,6 +1064,7 @@ export interface ViewPatch {
   history_filter?: "all" | "verified" | "not_replaced" | "unconfirmed";
   profiles?: Array<Profile>;
   style_entries?: Array<string>;
+  portrait?: Portrait;
   preferences?: Array<MemoryPreference>;
   consented?: boolean;
   step?: number;
@@ -1748,6 +1794,34 @@ export interface Intent_86 {
   surface_id: string;
   name: "shortcut_action";
   args: Args_shortcut_action;
+}
+
+
+export interface Intent_87 {
+  surface_id: string;
+  name: "portrait_policy";
+  args: Args_portrait_policy;
+}
+
+
+export interface Intent_88 {
+  surface_id: string;
+  name: "portrait_save";
+  args: Args_portrait_save;
+}
+
+
+export interface Intent_89 {
+  surface_id: string;
+  name: "portrait_approve" | "portrait_manual" | "portrait_forget";
+  args: Args_portrait_choice;
+}
+
+
+export interface Intent_90 {
+  surface_id: string;
+  name: "portrait_clear";
+  args: Args_portrait_clear;
 }
 
 
