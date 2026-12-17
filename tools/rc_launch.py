@@ -173,12 +173,44 @@ def deny_cloud(*_args, **_kwargs):
     raise ValueError("qa_cloud_disabled")
 
 
+def _offline_continuation(messages):
+    """Match the actual Continue request, not a rewrite of a JSON-looking draft."""
+    if len(messages) != 2 or not all(isinstance(item, dict) for item in messages):
+        return None
+    first, last = messages
+    if first.get("role") != "system" or last.get("role") != "user":
+        return None
+    try:
+        payload = json.loads(last.get("content"))
+    except (TypeError, ValueError, RecursionError):
+        return None
+    if not isinstance(payload, dict) or not set(payload) <= {"prefix", "preferences"}:
+        return None
+    prefix = payload.get("prefix")
+    preferences = payload.get("preferences", [])
+    if (not isinstance(prefix, str) or not prefix.strip() or not isinstance(preferences, list)
+            or not all(isinstance(item, str) for item in preferences)):
+        return None
+
+    from enhancement import continuation_messages
+    if first.get("content") != continuation_messages(prefix)[0]:
+        return None
+    if any("\u3400" <= char <= "\u4dbf" or "\u4e00" <= char <= "\u9fff" for char in prefix):
+        return "还想核对哪些地方需要进一步说明。"
+    return "I would also like to check which details still need clarification."
+
+
 def offline_candidate(request, *, timeout):
     wire = json.loads(request.data)
-    action = wire["messages"][-1]["content"]
-    result = ("请先给出结论，再列出两项可以验证的改进建议。"
-              if '"feedback"' in action else "请审阅这份示例说明，并给出两项可以验证的改进建议。")
     stream = wire["stream"]
+    messages = wire["messages"]
+    action = messages[-1]["content"]
+    suffix = None if stream else _offline_continuation(messages)
+    if suffix is not None:
+        result = json.dumps({"suffix": suffix}, ensure_ascii=False)
+    else:
+        result = ("请先给出结论，再列出两项可以验证的改进建议。"
+                  if '"feedback"' in action else "请审阅这份示例说明，并给出两项可以验证的改进建议。")
     choice = {"delta" if stream else "message": {"content": result}, "finish_reason": "stop"}
     response = json.dumps({"choices": [choice], "usage": {"prompt_tokens": 0, "completion_tokens": 0}})
     return BytesIO((f"data: {response}\n\ndata: [DONE]\n\n" if stream else response).encode("utf-8"))
