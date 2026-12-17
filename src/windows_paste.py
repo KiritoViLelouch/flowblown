@@ -42,6 +42,7 @@ class WindowsPaste:
         self.sequence = None
         self.data = None
         self.committed = False
+        self.restore_consumed = False
         self.failure = None
         _bind(user.CreateWindowExW, w.HWND, w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD,
               c.c_int, c.c_int, c.c_int, c.c_int, w.HWND, w.HMENU, w.HINSTANCE, c.c_void_p)
@@ -149,6 +150,10 @@ class WindowsPaste:
     def commit(self):
         self.committed = True
 
+    def restore_on_exit(self):
+        """Permit restoration again once independent readback proves consumption."""
+        self.restore_consumed = True
+
     def _refuse(self, reason):
         self.failure = reason
         return False
@@ -200,10 +205,15 @@ class WindowsPaste:
             yield self if self._stage(text, check) else None
         finally:
             try:
-                if not self.committed and self._same_owner():
-                    with self._open():
-                        if self._owned_open():
-                            self._restore_open()
+                if (not self.committed or self.restore_consumed) and self._same_owner():
+                    try:
+                        with self._open():
+                            if self._owned_open():
+                                self._restore_open()
+                    except Exception:
+                        if not self.restore_consumed:
+                            raise
+                        self.log("writeback stage=clipboard code=restore_unavailable")
             finally:
                 for handle in self.originals.values():
                     self.kernel.GlobalFree(handle)

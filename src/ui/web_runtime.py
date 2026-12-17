@@ -23,7 +23,7 @@ from .web_tutorial import TutorialActions
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
 from undo_replacement import EditorState, fingerprint
-from windows_uia_edit import UIA_RANGE, UIA_VALUE
+from windows_uia_edit import UIA_BACKENDS, UIA_RANGE
 from .contract.py.models import WritebackReason
 from .contract.py.transport import ContractError, ShellTransport, notification, validate, validate_view
 
@@ -648,7 +648,7 @@ class WebRuntime(SettingsActions):
                                   "phase": state.phase, "version": state.version, "prefix": state.prefix,
                                   "suffix": state.suffix, "from_editor": state.field is not None,
                                   "can_append": self._can_append_continuation(state),
-                                  "editor_limits_known": bool(state.field and state.field.identity[0] != UIA_VALUE),
+                                  "editor_limits_known": bool(state.field and state.field.identity[0] not in UIA_BACKENDS),
                                   "detached": state.detached, "status": state.status, "memory": memory,
                                   "failure": state.failure,
                                   "route": f"{PROVIDER_NAMES.get(provider, provider)} · {model_name(state.settings.model)}",

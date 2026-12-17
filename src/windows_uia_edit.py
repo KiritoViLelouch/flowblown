@@ -1,6 +1,8 @@
-"""Read and replace a selection scoped to one focused Windows UI Automation Edit."""
+"""Read and verify one focused Windows UI Automation field."""
 
 import ctypes
+from contextlib import contextmanager
+from dataclasses import dataclass
 from ctypes import wintypes
 from time import monotonic, sleep
 
@@ -10,8 +12,13 @@ from windows_edit import EditCapacityExceeded, MAX_READ_UNITS
 
 UIA_VALUE = "uia_value"
 UIA_RANGE = "uia_range"
+UIA_RICH = "uia_rich"
+UIA_BACKENDS = (UIA_VALUE, UIA_RANGE, UIA_RICH)
+PASTE_BACKENDS = (UIA_RANGE, UIA_RICH)
 UNDO_READBACK_SECONDS = 0.5
 UNDO_READBACK_INTERVAL = 0.025
+SELECTION_READBACK_SECONDS = .12
+MAX_FIELD_NODES = 32
 
 
 def range_owned_by_edit(span, pid, key, *, allow_direct_text=False):
@@ -28,9 +35,128 @@ def matches_value_document(document, value):
     return document in (value, value + "\n")
 
 
+def _aria(node):
+    return dict(item.split("=", 1) for item in (node.AriaProperties or "")[:512].split(";") if "=" in item)
+
+
+def _chromium_rich(node):
+    if getattr(node, "FrameworkId", None) != "Chrome":
+        return False
+    if node.ControlTypeName == "EditControl":
+        return node.AriaRole == "textbox" and node.GetFirstChildControl() is not None
+    if node.ControlTypeName != "GroupControl" or node.AriaRole != "group":
+        return False
+    props = _aria(node)
+    return props.get("multiline") == "true" and not any(
+        props.get(key) == "true" for key in ("readonly", "disabled", "hidden", "multiselectable", "hasactions"))
+
+
+def _node_id(node, pid):
+    return tuple(node.GetRuntimeId() or ()) if node is not None and node.ProcessId == pid else ()
+
+
+def _field_family(node):
+    return {"EditControl": "edit", "GroupControl": "group", "DocumentControl": "document"}.get(
+        getattr(node, "ControlTypeName", None), "other")
+
+
+def _in_composition(auto, node):
+    kind = getattr(auto.PatternId, "TextEditPattern", None)
+    composition = node.GetPattern(kind) if kind is not None else None
+    return composition is not None and composition.GetActiveComposition() is not None
+
+
+@dataclass(frozen=True)
+class _FieldScope:
+    pid: int
+    root: tuple
+    children: frozenset
+    read_only: int
+
+    def owns(self, span):
+        owner = _node_id(span.GetEnclosingControl(), self.pid)
+        return owner == self.root or owner in self.children
+
+    def writable(self, span):
+        return self.owns(span) and span.GetAttributeValue(self.read_only) is False
+
+
+def _field_scope(auto, node, pid, key):
+    """Follow only local text leaves and paragraph containers. Never read their names."""
+    known = {key}
+
+    def visit(parent, parent_key, depth):
+        child = parent.GetFirstChildControl()
+        while child is not None:
+            identity = _node_id(child, pid)
+            if (not identity or identity in known or len(known) >= MAX_FIELD_NODES
+                    or _node_id(child.GetParentControl(), pid) != parent_key
+                    or child.IsPassword is not False):
+                return False
+            known.add(identity)
+            if child.ControlTypeName == "TextControl":
+                if child.GetFirstChildControl() is not None:
+                    return False
+            elif (depth != 0 or not _chromium_paragraph(child) or not visit(child, identity, depth + 1)):
+                return False
+            child = child.GetNextSiblingControl()
+        return True
+
+    if visit(node, key, 0):
+        return _FieldScope(pid, key, frozenset(known - {key}), auto.TextAttributeId.IsReadOnlyAttribute)
+    return None
+
+
+def _chromium_paragraph(node):
+    if (node.ControlTypeName != "GroupControl" or node.FrameworkId != "Chrome" or node.AriaRole != "group"
+            or node.IsKeyboardFocusable is not False or node.HasKeyboardFocus is not False):
+        return False
+    props = _aria(node)
+    return props.get("multiline") == "false" and not any(
+        props.get(key) == "true" for key in ("readonly", "disabled", "hidden", "multiselectable", "hasactions"))
+
+
+def scoped_chromium_ranges(auto, node, pattern, selection, key):
+    """Positive rich-field proof shared by the sampler and the read/write adapter."""
+    if not _chromium_rich(node) or not pattern or not pattern.SupportedTextSelection or len(selection) != 1:
+        return None
+    scope = _field_scope(auto, node, node.ProcessId, key)
+    if scope is None or _in_composition(auto, node):
+        return None
+    whole = pattern.DocumentRange
+    if not whole or not scope.writable(whole) or not scope.writable(selection[0]):
+        return None
+    children = whole.GetChildren() or []
+    if len(children) >= MAX_FIELD_NODES or any(_node_id(child, scope.pid) not in scope.children for child in children):
+        return None
+    return scope, whole
+
+
+@dataclass(frozen=True)
+class _RichField:
+    target: tuple
+    scope: _FieldScope
+    pattern: object
+    whole: object
+    selected: object
+    value: object
+
+    @property
+    def identity(self):
+        return UIA_RICH, self.target[0], self.scope.pid, self.scope.root
+
+
+@dataclass
+class RangePlacement:
+    check: object
+    sent: bool = False
+
+
 class UIAEdit:
-    def __init__(self, automation, user, current_target):
+    def __init__(self, automation, user, current_target, *, restore_rich=None):
         self.automation, self.user, self.current_target = automation, user, current_target
+        self.restore_rich = restore_rich
+        self.failure = ("unresolved", "scope_unverified")
 
     def _pid(self, hwnd):
         pid = wintypes.DWORD()
@@ -46,18 +172,18 @@ class UIAEdit:
         return None
 
     def _node_key(self, node, pid):
-        if (node is None or node.ControlTypeName != "EditControl" or node.ProcessId != pid
+        if (node is None or node.ControlTypeName not in ("EditControl", "GroupControl") or node.ProcessId != pid
                 or node.HasKeyboardFocus is not True or node.IsPassword is not False
                 or node.IsEnabled is not True or node.IsOffscreen is not False):
             return None
-        return tuple(node.GetRuntimeId() or ()) or None
+        return _node_id(node, pid) or None
 
     @staticmethod
     def _compare(left, end, right, other_end):
         # The installed wrapper does not unwrap the range argument for this method.
         return left.textRange.CompareEndpoints(end, right.textRange, other_end)
 
-    def _span(self, whole, selected, value, pid, key, *, allow_direct_text):
+    def _span(self, whole, selected, value, owns):
         start = self.automation.TextPatternRangeEndpoint.Start
         end = self.automation.TextPatternRangeEndpoint.End
         if (self._compare(whole, start, selected, start) > 0
@@ -75,7 +201,7 @@ class UIAEdit:
             terminal = whole.Clone()
             if (not terminal.MoveEndpointByRange(end, selected, end, waitTime=0)
                     or self._compare(terminal, end, selected, end) != 0
-                    or not range_owned_by_edit(terminal, pid, key, allow_direct_text=allow_direct_text)):
+                    or not owns(terminal)):
                 return None
             extended = terminal.GetText(limit)
             if extended not in (document, value + "\n") or not extended.startswith(document):
@@ -95,17 +221,85 @@ class UIAEdit:
         last = first + len(utf16(chosen)) // 2
         return min(first, length), min(last, length)
 
+    def _rich_field(self, target, node, key, value, pattern, ranges):
+        if node.ControlTypeName == "EditControl" and value is None:
+            return None
+        scoped = scoped_chromium_ranges(self.automation, node, pattern, ranges, key)
+        if scoped is None:
+            return None
+        scope, whole = scoped
+        data = _RichField(target, scope, pattern, whole, ranges[0], value)
+        return data if self._rich_current(data) else None
+
+    def _rich_current(self, data):
+        target, pid, key = data.target, data.scope.pid, data.scope.root
+        if self._target_pid(target) != pid:
+            return False
+        node = self.automation.GetFocusedControl()
+        return (self._node_key(node, pid) == key and _chromium_rich(node) and not _in_composition(self.automation, node)
+                and (data.value is None or data.value.IsReadOnly is False)
+                and self.current_target() == target)
+
+    def _rich_state(self, data):
+        if not self._rich_current(data):
+            return None
+        value = data.value
+        text = value.Value if value is not None else data.whole.GetText(MAX_READ_UNITS + 2)
+        if (not isinstance(text, str) or "\0" in text or len(utf16(text)) > MAX_READ_UNITS * 2
+                or (value is None and text.endswith(("\n", "\r")))):
+            return None
+        selection = self._span(data.whole, data.selected, text, data.scope.owns)
+        fresh = data.pattern.GetSelection() or []
+        if (selection is None or len(fresh) != 1 or not data.scope.writable(fresh[0])
+                or not data.selected.textRange.Compare(fresh[0].textRange) or not self._rich_current(data)):
+            return None
+        if value is None:
+            whole = data.pattern.DocumentRange
+            if (not whole or not data.scope.writable(whole) or not data.whole.textRange.Compare(whole.textRange)
+                    or whole.GetText(MAX_READ_UNITS + 2) != text):
+                return None
+        elif value.Value != text:
+            return None
+        if self._rich_current(data):
+            return EditorState(data.identity, text, selection)
+        return None
+
     def _snapshot(self, target, *, identity=None, editor=None, allow_direct_text=False):
         pid = self._target_pid(target)
         if pid is None or (identity is not None and identity[1:3] != (target[0], pid)):
             return None
         auto = self.automation
         node = auto.GetFocusedControl()
+        family = _field_family(node)
+        self.failure = (family, "unsupported")
         key = self._node_key(node, pid)
         if not key or (identity is not None and identity[3] != key) or (editor and editor != key):
+            if node is not None and node.IsPassword is not False:
+                self.failure = (family, "protected")
+            elif node is not None and (node.IsEnabled is not True or node.IsOffscreen is not False):
+                self.failure = (family, "unavailable")
             return None
+        if getattr(node, "FrameworkId", None) == "Chrome":
+            self.failure = (family, "range_unverified")
         value = node.GetPattern(auto.PatternId.ValuePattern)
         pattern = node.GetPattern(auto.PatternId.TextPattern)
+        if value is not None and value.IsReadOnly is not False:
+            self.failure = (family, "protected")
+            return None
+        if _in_composition(auto, node):
+            self.failure = (family, "composition")
+            return None
+        if _chromium_rich(node):
+            self.failure = (family, "range_unverified")
+            ranges = (pattern.GetSelection() or []) if pattern else []
+            data = self._rich_field(target, node, key, value, pattern, ranges)
+            if data is not None and (identity is None or data.identity == identity):
+                state = self._rich_state(data)
+                if state is not None:
+                    return state, data
+            return None
+        if node.ControlTypeName != "EditControl":
+            return None
         if value is None or value.IsReadOnly is not False or not pattern or not pattern.SupportedTextSelection:
             return None
         whole = pattern.DocumentRange
@@ -135,7 +329,8 @@ class UIAEdit:
         if not isinstance(text, str) or "\0" in text or len(utf16(text)) > MAX_READ_UNITS * 2:
             return None
         allow_direct_text = allow_direct_text and mode == UIA_RANGE
-        selection = self._span(whole, ranges[0], text, pid, key, allow_direct_text=allow_direct_text)
+        owns = lambda span: range_owned_by_edit(span, pid, key, allow_direct_text=allow_direct_text)
+        selection = self._span(whole, ranges[0], text, owns)
         fresh = pattern.GetSelection() or []
         if (selection is None or len(fresh) != 1
                 or not range_owned_by_edit(fresh[0], pid, key, allow_direct_text=allow_direct_text)
@@ -158,6 +353,135 @@ class UIAEdit:
             data = self._snapshot(target, editor=editor, allow_direct_text=True)
             return data[0] if data else None
 
+    def capsule_selection(self, target, editor, *, caret=None, is_live=None):
+        """Return (handled, snapshot); leave classic provider behavior to the caller."""
+        with self.automation.UIAutomationInitializerInThread(debug=False):
+            pid = self._target_pid(target)
+            auto = self.automation
+            node = auto.GetFocusedControl()
+            self.failure = (_field_family(node), "range_unverified")
+            if node is None or (node.ControlTypeName != "GroupControl" and not _chromium_rich(node)):
+                return False, None
+            key = self._node_key(node, pid)
+            if not key or (editor is not None and key != editor):
+                self.failure = (_field_family(node), "protected" if node.IsPassword is not False else "unavailable")
+                return True, None
+            value = node.GetPattern(auto.PatternId.ValuePattern)
+            pattern = node.GetPattern(auto.PatternId.TextPattern)
+            if pattern is None or (value is not None and value.IsReadOnly is not False):
+                self.failure = (_field_family(node), "protected" if value is not None else "range_unverified")
+                return True, None
+            data = self._rich_field(target, node, key, value, pattern, pattern.GetSelection() or [])
+            if data is None:
+                return True, None
+            start, end = auto.TextPatternRangeEndpoint.Start, auto.TextPatternRangeEndpoint.End
+            distance = self._compare(data.selected, start, data.selected, end)
+            if distance > 0:
+                return True, None
+            if distance < 0:
+                state = self._rich_state(data)
+                text = state.selected_text() if state else None
+                return True, (text, state.stamp()) if text and caret is None else None
+            boxes = data.selected.GetBoundingRectangles()
+            stamp = (data.identity, tuple((r.left, r.top, r.right, r.bottom) for r in boxes))
+            fresh = pattern.GetSelection() or []
+            if (len(fresh) != 1 or not data.scope.writable(fresh[0])
+                    or not data.selected.textRange.Compare(fresh[0].textRange) or not self._rich_current(data)):
+                return True, None
+            if caret is None:
+                return True, ("", stamp)
+            if stamp != caret or not is_live():
+                return True, None
+            state = self._rich_state(data)
+            if state is None or not state.text.strip():
+                return True, None
+            whole = self._exact_document(data, state.text)
+            if whole is None or not self._select_once(data, state, whole, is_live):
+                return True, None
+            deadline = monotonic() + SELECTION_READBACK_SECONDS
+            while is_live():
+                selected = self._snapshot(target, identity=state.identity)
+                if selected is None or selected[0].text != state.text:
+                    return True, None
+                snapshot, _ = selected
+                if snapshot.selection == (0, len(utf16(state.text)) // 2) and is_live():
+                    return True, (snapshot.selected_text(), snapshot.stamp())
+                if snapshot.selection != state.selection or monotonic() >= deadline:
+                    break
+                sleep(.01)
+            return True, None
+
+    def _exact_document(self, data, text):
+        span = data.whole.Clone()
+        document = span.GetText(MAX_READ_UNITS + 2)
+        if document == text:
+            return span
+        # Do not position at a virtual terminal newline reported only by TextPattern.
+        if (document == text + "\n" and data.value is not None
+                and span.MoveEndpointByUnit(self.automation.TextPatternRangeEndpoint.End,
+                                            self.automation.TextUnit.Character, -1, waitTime=0) == -1
+                and data.scope.writable(span) and span.GetText(MAX_READ_UNITS + 2) == text):
+            return span
+        return None
+
+    def _select_once(self, data, state, span, is_live):
+        return (data.scope.writable(span) and is_live() and self._rich_state(data) == state
+                and is_live() and self._rich_current(data) and span.Select(waitTime=0))
+
+    @contextmanager
+    def position_rich(self, target, plan, *, is_live, inverse=False):
+        """Stage one scoped range for write, rolling back only our own unsent selection."""
+        with self.automation.UIAutomationInitializerInThread(debug=False):
+            snapshot = self._snapshot(target, identity=plan.identity)
+            matches = plan.matches_after if inverse else plan.matches_before
+            if not snapshot or not matches(snapshot[0]) or not is_live():
+                yield None
+                return
+            state, data = snapshot
+            start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
+            span, expected = data.selected, state.selection
+            moving = inverse or plan.append
+            if inverse:
+                span = data.selected.Clone()
+                span.MoveEndpointByUnit(start, self.automation.TextUnit.Character, -len(plan.replacement), waitTime=0)
+                expected = plan.replacement_span
+            elif plan.append:
+                span = self._exact_document(data, state.text)
+                if span is not None and not span.MoveEndpointByRange(start, span, end, waitTime=0):
+                    span = None
+                expected = (plan.replacement_span[0],) * 2
+            if (span is None or not data.scope.writable(span)
+                    or self._span(data.whole, span, state.text, data.scope.owns) != expected):
+                yield None
+                return
+
+            def at_position():
+                actual = self._snapshot(target, identity=plan.identity)
+                return (actual is not None and actual[0].text == state.text and actual[0].selection == expected
+                        and span.textRange.Compare(actual[1].selected.textRange))
+
+            placement = RangePlacement(lambda: is_live() and at_position() and is_live())
+            changed = moving and not data.selected.textRange.Compare(span.textRange)
+            attempted = False
+            try:
+                if changed:
+                    # Mark the attempted selection before the provider call. An exception can arrive
+                    # after the selection changes, so its return is not enough to decide rollback.
+                    attempted = True
+                    if not self._select_once(data, state, span, is_live):
+                        yield None
+                        return
+                    deadline = monotonic() + SELECTION_READBACK_SECONDS
+                    while is_live() and not at_position():
+                        if self._rich_state(data) != state or monotonic() >= deadline:
+                            break
+                        sleep(.01)
+                yield placement if placement.check() else None
+            finally:
+                if attempted and not placement.sent and at_position() and self._rich_current(data):
+                    if data.scope.writable(data.selected) and self._rich_current(data):
+                        data.selected.Select(waitTime=0)
+
     def has_focus(self, target, identity):
         with self.automation.UIAutomationInitializerInThread(debug=False):
             _, frame, pid, key = identity
@@ -167,6 +491,9 @@ class UIAEdit:
             if self._node_key(node, pid) != key:
                 return False
             value = node.GetPattern(self.automation.PatternId.ValuePattern)
+            if identity[0] == UIA_RICH:
+                return (_chromium_rich(node) and not _in_composition(self.automation, node)
+                        and (value is None or value.IsReadOnly is False) and self._target_pid(target) == pid)
             return value is not None and self._current(target, pid, key, value)
 
     def read_after(self, target, identity):
@@ -210,6 +537,8 @@ class UIAEdit:
             return True
 
     def restore(self, target, plan, is_live):
+        if plan.identity[0] == UIA_RICH:
+            return self.restore_rich is not None and self.restore_rich(self, target, plan, is_live)
         if plan.identity[0] != UIA_VALUE or not is_live():
             return False
         with self.automation.UIAutomationInitializerInThread(debug=False):

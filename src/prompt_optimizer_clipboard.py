@@ -13,7 +13,7 @@ import sys
 import threading
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from datetime import datetime
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -38,10 +38,12 @@ from prompt_profiles import PreferenceError, ProfileStore
 from style_preferences import StylePreferences
 from ui_tokens import CAPSULE_SIZE, SPACE, palette
 from ui_strings import ANGLE_KEYS, DETAIL_KEYS, resolve_language, translate
-from undo_replacement import Replacement, UndoState, utf16
+from undo_replacement import Replacement, UndoState, fingerprint, utf16
 from windows_edit import EditCapacityExceeded, edit_line_endings, native_edit_class
 from windows_paste import ClipboardStageError, WindowsPaste
-from windows_uia_edit import UIA_RANGE, UIA_VALUE, UIAEdit, matches_value_document, range_owned_by_edit
+from windows_uia_edit import (
+    PASTE_BACKENDS, UIA_BACKENDS, UIA_RANGE, UIA_RICH, UIA_VALUE, UIAEdit, matches_value_document, range_owned_by_edit,
+)
 
 
 def _load_tk():
@@ -475,8 +477,8 @@ CHIP_FIELD_MAX_H = int(os.environ.get("PROMPT_OPT_CHIP_MAX_H", str(_cfg.get("chi
 # Self-drawn apps (Qt shells like WeChat) expose no edit control; fall back to the
 # bottom strip of their window. Matched against the window class name, lowercased.
 QT_FALLBACK_CLASSES = [c.lower() for c in _cfg.get("qt_fallback_classes", ["qt5", "mmuirendersubwindow"])]
-# Process names (lowercase substrings) where the chip must stay hidden — Edge conflicts.
-CHIP_EXCLUDE = [p.lower() for p in _cfg.get("chip_exclude", ["msedge.exe", "msedgewebview2.exe"])]
+# Preserve explicit exclusions. The verified editor gate also supports Edge.
+CHIP_EXCLUDE = [p.lower() for p in _cfg.get("chip_exclude", ["msedgewebview2.exe"])]
 # Preserve configured geometry. The larger default gives the action room for a label.
 CHIP_W = max(108, int(_cfg.get("chip_width", CAPSULE_SIZE[0])))
 CHIP_H = max(28, int(_cfg.get("chip_height", CAPSULE_SIZE[1])))
@@ -515,6 +517,7 @@ VK_SHIFT = 0x10
 VK_MENU = 0x12
 VK_C = 0x43
 VK_V = 0x56
+VK_DELETE = 0x2E
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -2339,7 +2342,7 @@ def _target_app(target) -> str:
 
 
 def _is_excluded(proc: str) -> bool:
-    """True when this process must not show the chip (Edge conflicts with it)."""
+    """True when this process must not show the chip."""
     if not proc:
         return False
     for pat in CHIP_EXCLUDE:
@@ -3942,6 +3945,10 @@ def _read_selection(target, *, retry=False, validate_editor=None):
 
 
 def _log_read_failure(target):
+    scope = _last_read.get("scope")
+    if scope:
+        log(f"selection read failed: {scope}")
+        return
     app = _proc_name_of(target[0]) if target else "?"
     details = ", ".join(f"{key}={value}" for key, value in _last_read.items())
     log(f"selection read failed: app={app} | {details}")
@@ -3956,11 +3963,27 @@ def _replacement_editor():
 
 
 def _uia_replacement_editor():
-    return UIAEdit(auto, user32, _selection_target) if UIA_OK else None
+    return UIAEdit(auto, user32, _selection_target, restore_rich=_restore_rich_range) if UIA_OK else None
 
 
 def _replacement_reader(plan):
-    return _uia_replacement_editor() if plan.identity[0] in (UIA_VALUE, UIA_RANGE) else _replacement_editor()
+    return _uia_replacement_editor() if plan.identity[0] in UIA_BACKENDS else _replacement_editor()
+
+
+def _rich_capsule_selection(target, editor, *, caret=None, is_live=None):
+    reader = _uia_replacement_editor()
+    if reader is None:
+        return False, None
+    try:
+        handled, result = reader.capsule_selection(target, editor, caret=caret, is_live=is_live)
+    except Exception:
+        family, _ = reader.failure
+        log(f"writeback stage=capsule family={family} code=local_error")
+        return True, None
+    if handled and result is None:
+        family, reason = reader.failure
+        log(f"writeback stage=capsule family={family} code={reason}")
+    return handled, (*result, False) if result is not None else None
 
 
 def continuation_selection(target, *, editor=None):
@@ -3975,6 +3998,9 @@ def continuation_selection(target, *, editor=None):
         if text is None and state.selection[0] != state.selection[1]:
             return None
         return (text or "", state.stamp(), True)
+    handled, result = _rich_capsule_selection(target, editor)
+    if handled:
+        return result
     result = _uia_selected_text(target, snapshot=True, editor=editor)
     return (*result, False) if result is not None else None
 
@@ -3986,7 +4012,18 @@ def continuation_field(target, *, editor=None):
     if _native_edit(target):
         return _replacement_editor().read(target)
     reader = _uia_replacement_editor()
-    return reader.read_continuation(target, editor) if reader else None
+    if reader is None:
+        return None
+    try:
+        state = reader.read_continuation(target, editor)
+    except Exception:
+        family, _ = reader.failure
+        log(f"continuation_selection family={family} code=local_error")
+        return None
+    if state is None:
+        family, reason = reader.failure
+        log(f"continuation_selection family={family} code={reason}")
+    return state
 
 
 def select_current_field(target, editor, caret, *, is_live):
@@ -4004,6 +4041,9 @@ def select_current_field(target, editor, caret, *, is_live):
         return None
     if _native_edit(target):
         return None
+    handled, result = _rich_capsule_selection(target, editor, caret=caret[1], is_live=is_live)
+    if handled:
+        return result
     result = _uia_selected_text(target, snapshot=True, editor=editor, select_all=caret[1], is_live=is_live)
     return (*result, False) if result is not None else None
 
@@ -4024,7 +4064,7 @@ _readback_now = time.monotonic
 _readback_pause = time.sleep
 
 
-def _confirm_undo(target, plan):
+def _confirm_undo(target, plan, *, unchanged_selection=None):
     """Classify the write by independent readback and provide a safe failure reason.
 
     verified: the readback matches the replacement (returns as soon as it does).
@@ -4037,7 +4077,7 @@ def _confirm_undo(target, plan):
         return "inconclusive", None, "readback_unavailable"
     try:
         editor = _replacement_reader(plan)
-        scoped_uia = plan.identity[0] in (UIA_VALUE, UIA_RANGE)
+        scoped_uia = plan.identity[0] in UIA_BACKENDS
         deadline = _readback_now() + PASTE_READBACK_SECONDS
         while True:
             _readback_pause(max(0.0, min(PASTE_READBACK_POLL, deadline - _readback_now())))
@@ -4053,7 +4093,9 @@ def _confirm_undo(target, plan):
             if token:
                 return "verified", token, None
             if _readback_now() >= deadline:
-                if plan.matches_before(state):
+                if (plan.matches_before(state)
+                        or (unchanged_selection is not None and state.selection == unchanged_selection
+                            and fingerprint(state.text) == plan.original_hash)):
                     return "unchanged", None, "unchanged"
                 return "inconclusive", None, "readback_mismatch"
     except Exception:
@@ -4151,7 +4193,7 @@ def _writeback_focus_reason(target):
 
 
 def _writeback_backend(identity):
-    return identity[0] if identity[0] in (UIA_VALUE, UIA_RANGE) else "win32"
+    return identity[0] if identity[0] in UIA_BACKENDS else "win32"
 
 
 class _SelectionGuard:
@@ -4167,7 +4209,7 @@ class _SelectionGuard:
 
     @property
     def editor_limits_unknown(self):
-        return self.original is not None and self.original[0][0] == UIA_VALUE
+        return self.original is not None and self.original[0][0] in (UIA_VALUE, UIA_RICH)
 
     def failure_reason(self):
         if _selection_target() != self.target:
@@ -4178,7 +4220,7 @@ class _SelectionGuard:
         if state is None:
             if _selection_target() != self.target:
                 return _writeback_focus_reason(self.target)
-            if self.original[0][0] in (UIA_VALUE, UIA_RANGE):
+            if self.original[0][0] in UIA_BACKENDS:
                 editor = _uia_replacement_editor()
                 if editor is None or not editor.has_focus(self.target, self.original[0]):
                     return "editor_changed"
@@ -4191,15 +4233,24 @@ class _SelectionGuard:
         return None
 
 
-def _writeback_state(target, *, identity=None):
+def _writeback_state(target, *, identity=None, capture=False):
     if not target or _selection_target() != target:
         return None
+    native = _native_edit(target)
+    editor = None
     try:
-        editor = _replacement_editor() if _native_edit(target) else _uia_replacement_editor()
-        return editor.read(target, identity=identity) if editor else None
+        editor = _replacement_editor() if native else _uia_replacement_editor()
+        state = editor.read(target, identity=identity) if editor else None
     except Exception:
         log("writeback stage=bind code=local_error")
-        return None
+        state = None
+    if capture and editor and not native and state is None:
+        family, reason = editor.failure
+        detail = f"family={family} code={reason}"
+        log(f"writeback stage=capture {detail}")
+        if family == "group" or reason in ("protected", "unavailable", "composition", "range_unverified"):
+            _last_read["scope"] = detail
+    return state
 
 
 def _bind_selection(target, gate, *, draft=None):
@@ -4213,11 +4264,14 @@ def _bind_selection(target, gate, *, draft=None):
 
 
 def _capture_selection(target, *, retry=False, validate_editor=None, before_fallback=None):
-    state = _writeback_state(target)
+    _last_read.clear()
+    state = _writeback_state(target, capture=True)
     if target:
         _log_writeback_capture(state)
     if state is not None:
         return state.selected_text(), _SelectionGuard(target, validate_editor, state)
+    if _last_read.get("scope"):
+        return None, _SelectionGuard(target, validate_editor, None)
     if before_fallback is not None:
         before_fallback()
     text = _read_selection(target, retry=retry, validate_editor=validate_editor)
@@ -4240,6 +4294,53 @@ def _paste_transaction(text, check):
         if staged is None and transaction.failure:
             raise ClipboardStageError(transaction.failure)
         yield staged
+
+
+def _restore_rich_range(editor, target, plan, is_live):
+    """Undo only the previously verified change, using one exact inverse edit."""
+    def permitted():
+        return is_live() and not _shortcut_modifiers_held()
+
+    def restored():
+        end = plan.replacement_span[0] if plan.append else plan.original_selection[1]
+        deadline = _readback_now() + PASTE_READBACK_SECONDS
+        while is_live():
+            _readback_pause(max(0.0, min(PASTE_READBACK_POLL, deadline - _readback_now())))
+            actual, state = editor.read_after(target, plan.identity)
+            if actual != _selection_target() or state is None:
+                return False
+            if plan.matches_restored(state, end):
+                return True
+            if (fingerprint(state.text) != plan.result_hash or state.selection != plan.replacement_span
+                    or _readback_now() >= deadline):
+                return False
+        return False
+
+    with editor.position_rich(target, plan, is_live=permitted, inverse=True) as position:
+        if position is None or not position.check():
+            return False
+        if plan.append:
+            position.sent = True
+            try:
+                user32.keybd_event(VK_DELETE, 0, 0, 0)
+                user32.keybd_event(VK_DELETE, 0, KEYEVENTF_KEYUP, 0)
+            except Exception:
+                log("writeback stage=undo code=delivery_uncertain")
+            return restored()
+        with _paste_transaction(plan.original, position.check) as staged:
+            if (staged is None or not position.check() or not editor.has_focus(target, plan.identity)
+                    or not staged.owned() or _selection_target() != target or not permitted()):
+                return False
+            staged.commit()
+            position.sent = True
+            try:
+                tap_ctrl(VK_V)
+            except Exception:
+                log("writeback stage=undo code=delivery_uncertain")
+            if restored():
+                staged.restore_on_exit()
+                return True
+            return False
 
 
 def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_editor=None,
@@ -4288,7 +4389,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
             backend = "win32" if native else "uia"
             stage = "prepare"
             if continuation is not None:
-                if (not native and continuation.identity[0] != UIA_VALUE
+                if (not native and continuation.identity[0] not in (UIA_VALUE, UIA_RICH)
                         or draft != continuation.text or not chosen.startswith(draft)):
                     return refuse()
                 state = _writeback_state(target, identity=continuation.identity)
@@ -4311,7 +4412,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 return refuse()
             backend = _writeback_backend(plan.identity)
             log(f"writeback stage=prepare editor={backend} code=bound")
-            if backend != UIA_RANGE:
+            if backend not in PASTE_BACKENDS:
                 log(f"writeback stage=clipboard editor={backend} code=unused")
             stage = "write"
             copied = False
@@ -4333,39 +4434,58 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                     log("writeback stage=write editor=uia code=provider_uncertain")
             else:
                 stage = "clipboard"
-                def still_bound():
-                    return current() and plan.matches_before(_writeback_state(target, identity=plan.identity))
-
+                editor = _uia_replacement_editor()
+                rich = backend == UIA_RICH
                 sent = False
                 clipboard_failure = None
-                with _paste_transaction(chosen, still_bound) as staged:
-                    eligible = staged is not None and still_bound()
-                    if eligible and not staged.owned():
-                        clipboard_failure = staged.failure or "clipboard_changed"
-                    elif (eligible and _uia_replacement_editor().has_focus(target, plan.identity)
-                          and _selection_target() == target):
-                        # The paste may be queued even if input delivery throws.
-                        # Restoring while it is queued could paste unrelated text.
-                        staged.commit()
-                        sent = True
-                        try:
-                            tap_ctrl(VK_V)
-                        except Exception:
-                            log("writeback stage=write editor=uia code=delivery_uncertain")
-                        log(f"writeback stage=write editor={backend} code=sent")
-                        undo_state.clear()
-                        stage = "readback"
-                        readback, token, reason = _confirm_undo(target, plan)
-                        # Export only this still-owned committed candidate on a
-                        # proven unchanged editor. Never copy to recover.
-                        if readback == "unchanged" and still_bound() and staged.committed:
-                            copied = staged.owned()
-                            if not copied and staged.failure:
-                                reason = staged.failure
-                                log(f"writeback stage=clipboard editor={backend} code={reason}")
+                position = (editor.position_rich(target, plan, is_live=lambda: current() and not _shortcut_modifiers_held())
+                            if rich else nullcontext())
+                with position as placed:
+                    if rich and placed is None:
+                        return refuse()
+
+                    def still_bound():
+                        if placed is not None:
+                            return placed.check()
+                        return current() and plan.matches_before(_writeback_state(target, identity=plan.identity))
+
+                    with _paste_transaction(plan.replacement, still_bound) as staged:
+                        eligible = (staged is not None and editor.has_focus(target, plan.identity)
+                                    and still_bound())
+                        if eligible and not staged.owned():
+                            clipboard_failure = staged.failure or "clipboard_changed"
+                        elif (eligible and _selection_target() == target
+                              and (not rich or not _shortcut_modifiers_held())):
+                            # The paste may be queued even if input delivery throws.
+                            # Restoring while it is queued could paste unrelated text.
+                            staged.commit()
+                            sent = True
+                            if placed is not None:
+                                placed.sent = True
+                            delivery_uncertain = False
+                            try:
+                                tap_ctrl(VK_V)
+                            except Exception:
+                                delivery_uncertain = True
+                                log("writeback stage=write editor=uia code=delivery_uncertain")
+                            log(f"writeback stage=write editor={backend} code=sent")
+                            undo_state.clear()
+                            stage = "readback"
+                            unchanged = (plan.replacement_span[0],) * 2 if rich and plan.append else None
+                            readback, token, reason = _confirm_undo(target, plan, unchanged_selection=unchanged)
+                            if rich and delivery_uncertain and readback == "unchanged":
+                                readback, reason = "inconclusive", "readback_unavailable"
+                            if rich and readback == "verified":
+                                staged.restore_on_exit()
+                            # Export only a still-owned committed candidate on a proven unchanged editor.
+                            elif readback == "unchanged" and still_bound() and staged.committed:
+                                copied = staged.owned()
+                                if not copied and staged.failure:
+                                    reason = staged.failure
+                                    log(f"writeback stage=clipboard editor={backend} code={reason}")
                 if not sent:
                     return refuse(reason=clipboard_failure)
-            if backend != UIA_RANGE:
+            if backend not in PASTE_BACKENDS:
                 log(f"writeback stage=write editor={backend} code=sent")
                 undo_state.clear()
                 stage = "readback"

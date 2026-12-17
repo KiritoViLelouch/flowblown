@@ -1,5 +1,5 @@
 """Writeback tests use strict UIA ranges, synthetic text and no system I/O."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import ctypes
 from types import SimpleNamespace
 from unittest import TestCase
@@ -9,9 +9,10 @@ from ui_fixture import UIFixture
 from enhancement import Session, Settings
 from ui.contract.py.transport import FakeShell
 from ui.web_runtime import WebRuntime
+from dot_trigger import NativeContext
 from undo_replacement import EditorState, Replacement, UndoState, utf16
 from windows_edit import EditCapacityExceeded, EM_GETLIMITTEXT, EM_REPLACESEL, EM_SETSEL, ES_MULTILINE, WindowsEdit
-from windows_paste import CF_UNICODETEXT, WindowsPaste
+from windows_paste import CF_UNICODETEXT, ClipboardStageError, WindowsPaste
 
 
 FRAME, CHILD, OTHER = 501, 502, 503
@@ -46,10 +47,15 @@ class TextRange:
         raise TypeError("The native COM argument is required")
 
     def GetEnclosingControl(self):
+        if self.span == (0, units(self.field.document)) and self.field.whole_owner is not None:
+            return self.field.whole_owner
         return self.field.range_owner or self.field
 
     def GetChildren(self):
         return self.field.children
+
+    def GetAttributeValue(self, _attribute):
+        return self.field.IsReadOnly
 
     def GetBoundingRectangles(self):
         return [SimpleNamespace(left=10, top=10, right=90, bottom=28)]
@@ -71,6 +77,20 @@ class TextRange:
         self.span = tuple(points)
         return True
 
+    def MoveEndpointByUnit(self, endpoint, unit, count, *, waitTime):
+        self.field.case.assertEqual((unit, waitTime), (0, 0))
+        boundaries = [units(self.field.document[:index]) for index in range(len(self.field.document) + 1)]
+        initial = boundaries.index(self.span[endpoint])
+        current = min(max(initial + count, 0), len(boundaries) - 1)
+        return current - initial if self.MoveEndpointByRange(
+            endpoint, TextRange(self.field, boundaries[current], boundaries[current]), endpoint, waitTime=0) else 0
+
+    def Select(self, *, waitTime):
+        self.field.case.assertEqual(waitTime, 0)
+        self.field.selections.append(self.span)
+        self.field.selection = self.span
+        return True
+
 
 class Field:
     ControlTypeName = "EditControl"
@@ -81,11 +101,14 @@ class Field:
     IsReadOnly = False
     SupportedTextSelection = 1
     range_owner = None
+    whole_owner = None
     child = None
     children = ()
     virtual = ""
     ClassName = ""
     AriaRole = "textbox"
+    FrameworkId = ""
+    AriaProperties = ""
 
     def __init__(self, case, runtime):
         self.case, self.runtime = case, runtime
@@ -93,6 +116,7 @@ class Field:
         start = units(f"{DRAFT}\nKeep ")
         self.selection = (start, start+units(DRAFT))
         self.writes = []
+        self.selections = []
 
     @property
     def document(self):
@@ -109,7 +133,7 @@ class Field:
         return self.child
 
     def GetPattern(self, key):
-        return self if key in ("value", "text") else None
+        return self if key == "text" or (key == "value" and self.ControlTypeName == "EditControl") else None
 
     @property
     def DocumentRange(self):
@@ -143,11 +167,14 @@ class WritebackTests(TestCase):
         self.core._ui_post = Mock()
         self.core.tap_ctrl = Mock(side_effect=AssertionError("Unexpected global input"))
         self.core.log = Mock()
+        self.core.user32.GetAsyncKeyState.return_value = 0
         self.core.user32.GetWindowThreadProcessId.side_effect = self.pid
         self.core.user32.IsChild.side_effect = lambda frame, child: frame == FRAME and child in (CHILD, OTHER)
         self.core.auto = SimpleNamespace(UIAutomationInitializerInThread=lambda **_: nullcontext(),
                                          GetFocusedControl=lambda: self.focused,
                                          PatternId=SimpleNamespace(ValuePattern="value", TextPattern="text"),
+                                         TextAttributeId=SimpleNamespace(IsReadOnlyAttribute=1),
+                                         TextUnit=SimpleNamespace(Character=0),
                                          TextPatternRangeEndpoint=SimpleNamespace(Start=0, End=1))
 
     @staticmethod
@@ -164,6 +191,220 @@ class WritebackTests(TestCase):
         self.core._apply_choice(DRAFT, CHOSEN, guard.target, validate_editor=guard, report_outcome=report)
         report.assert_called_once()
         return report.call_args.args
+
+    def rich_field(self, family):
+        field = self.a
+        field.FrameworkId = "Chrome"
+        field.AriaProperties = "expanded=false;multiline=true;multiselectable=false;required=false;hasactions=false"
+        if family == "group":
+            field.ControlTypeName, field.AriaRole = "GroupControl", "group"
+        child = SimpleNamespace(ControlTypeName="TextControl", ProcessId=field.ProcessId, IsPassword=False,
+                                GetRuntimeId=lambda: (9, 10), GetParentControl=lambda: field,
+                                GetFirstChildControl=lambda: None, GetNextSiblingControl=lambda: None)
+        field.child = field.range_owner = child
+        return field
+
+    def paragraph_field(self, family):
+        field = self.rich_field(family)
+        first = field.child
+        second = SimpleNamespace(**vars(first))
+        second.GetRuntimeId = lambda: (9, 13)
+
+        def paragraph(identity, leaf):
+            parent = SimpleNamespace(ControlTypeName="GroupControl", ProcessId=field.ProcessId, IsPassword=False,
+                                     FrameworkId="Chrome", AriaRole="group", AriaProperties="multiline=false",
+                                     IsKeyboardFocusable=False, HasKeyboardFocus=False,
+                                     GetRuntimeId=lambda: (9, identity), GetParentControl=lambda: field,
+                                     GetFirstChildControl=lambda: leaf, GetNextSiblingControl=lambda: None)
+            leaf.GetParentControl = lambda: parent
+            return parent
+
+        a, b = paragraph(11, first), paragraph(12, second)
+        a.GetNextSiblingControl = lambda: b
+        field.child, field.children, field.range_owner, field.whole_owner = a, (a, b), second, field
+        return field, b
+
+    def install_rich_paste(self):
+        clipboard = FakeClipboard()
+        self.core._paste_transaction = WindowsPaste(clipboard.user, clipboard.kernel).stage
+        writes = []
+
+        def paste(key):
+            self.assertEqual(key, self.core.VK_V)
+            field = self.focused
+            payload = clipboard.contents()[CF_UNICODETEXT][:-2].decode("utf-16-le")
+            start, end = field.selection
+            before = utf16(field.Value)
+            field.Value = (before[:start * 2] + utf16(payload) + before[end * 2:]).decode("utf-16-le")
+            field.selection = (start + units(payload),) * 2
+            writes.append(payload)
+
+        self.core.tap_ctrl = Mock(side_effect=paste)
+        return clipboard, writes
+
+    def test_chromium_textbox_captures_pastes_only_the_verified_occurrence_and_undoes(self):
+        field = self.rich_field("textbox")
+        clipboard, writes = self.install_rich_paste()
+        text, guard = self.core._capture_selection(self.target, before_fallback=lambda: self.fail("clipboard fallback"))
+        self.assertEqual(text, DRAFT)
+        result = self.apply(guard)
+        self.assertEqual((result[0], field.Value, self.b.Value, writes), ("verified", EXPECTED, VALUE, [CHOSEN]))
+        self.assertEqual(self.apply(guard)[0], "copy_only")
+        self.core.undo_optimization(result[2])
+        self.assertEqual((field.Value, self.b.Value, writes), (VALUE, VALUE, [CHOSEN, DRAFT]))
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual(field.writes, [])  # SetValue can discard markup and skip input handlers.
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_bare_chromium_editable_requires_an_explicit_whole_field_selection(self):
+        field = self.rich_field("group")
+        field.selection = (4, 4)
+        editor = field.GetRuntimeId()
+        with patch.object(TextRange, "GetText", side_effect=AssertionError("caret prompt must be text-free")):
+            caret = self.core.continuation_selection(self.target, editor=editor)
+        self.assertIsNotNone(caret)
+        self.assertEqual((caret[0], field.selections), ("", []))
+        self.assertIsNone(self.core.select_current_field(self.target, editor, caret, is_live=lambda: False))
+        self.assertEqual(field.selections, [])
+        snapshot = self.core.select_current_field(self.target, editor, caret, is_live=lambda: True)
+        self.assertEqual(snapshot[0], VALUE)
+        self.assertEqual(field.selections, [(0, units(VALUE))])
+        self.assertEqual(self.core.continuation_selection(self.target, editor=editor), snapshot)
+
+    def test_chromium_rich_continuation_reads_full_context_and_pastes_only_confirmed_suffix(self):
+        field = self.rich_field("textbox")
+        _clipboard, writes = self.install_rich_paste()
+        report = Mock()
+        source = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+        self.assertEqual((source.text, source.selected_text()), (VALUE, DRAFT))
+        self.assertEqual(field.selections, [])
+        self.core._apply_choice(VALUE, VALUE + " Continue.", self.target, continuation=source,
+                                report_outcome=report)
+        self.assertEqual((report.call_args.args[0], field.Value, self.b.Value, writes),
+                         ("verified", VALUE + " Continue.", VALUE, [" Continue."]))
+        self.assertEqual(field.selections, [(units(VALUE), units(VALUE))])
+
+    def test_scoped_paragraphs_allow_local_context_and_reject_interactive_children(self):
+        field, paragraph = self.paragraph_field("group")
+        field.BoundingRectangle = SimpleNamespace(left=20, top=20, right=260, bottom=260)
+        probe = NativeContext.__new__(NativeContext)
+        probe.core = self.core
+        with patch.object(TextRange, "GetText", side_effect=AssertionError("entry probe must be text-free")):
+            self.assertTrue(probe._inspect_editor(field, {field.ProcessId})[0])
+        captured = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+        self.assertEqual((captured.text, captured.selected_text()), (VALUE, DRAFT))
+        paragraph.IsKeyboardFocusable = True
+        self.assertFalse(probe._inspect_editor(field, {field.ProcessId})[0])
+        with patch.object(TextRange, "GetText", side_effect=AssertionError("unverified field text")):
+            self.assertIsNone(self.core.continuation_field(self.target, editor=field.GetRuntimeId()))
+
+    def test_rich_append_undo_deletes_only_the_proven_inserted_suffix(self):
+        field = self.rich_field("group")
+        clipboard, writes = self.install_rich_paste()
+        report = Mock()
+        source = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+        suffix = " End."
+        self.core._apply_choice(VALUE, VALUE + suffix, self.target, continuation=source, report_outcome=report)
+        token = report.call_args.args[2]
+
+        def delete(key, _scan, flags, _extra):
+            self.assertEqual(key, self.core.VK_DELETE)
+            if flags == 0:
+                start, end = field.selection
+                self.assertEqual((start, end), (units(VALUE), units(VALUE + suffix)))
+                field.Value = field.Value.removesuffix(suffix)
+                field.selection = (start, start)
+
+        self.core.user32.keybd_event.side_effect = delete
+        self.core.undo_optimization(token)
+        self.core.undo_optimization(token)
+        self.assertEqual(self.core.user32.keybd_event.call_count, 2)
+        self.assertEqual((field.Value, self.b.Value, writes), (VALUE, VALUE, [suffix]))
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_rich_clipboard_refusal_restores_only_the_unsent_caret_move(self):
+        field = self.rich_field("textbox")
+        clipboard, writes = self.install_rich_paste()
+        source = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+
+        @contextmanager
+        def busy(_text, check):
+            self.assertTrue(check())
+            self.assertEqual(field.selection, (units(VALUE),) * 2)
+            raise ClipboardStageError("clipboard_busy")
+            yield
+
+        report = Mock()
+        self.core._paste_transaction = busy
+        self.core._apply_choice(VALUE, VALUE + " End.", self.target, continuation=source, report_outcome=report)
+        self.assertEqual(report.call_args.args[0], "copy_only")
+        self.assertEqual((field.Value, field.selection, writes), (VALUE, source.selection, []))
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_rich_staged_paste_refuses_focus_selection_or_clipboard_change(self):
+        field = self.rich_field("textbox")
+        original_selection = field.selection
+        external = {CF_UNICODETEXT: utf16("synthetic external text") + b"\0\0"}
+        for change in ("focus", "selection", "clipboard"):
+            with self.subTest(change=change):
+                self.focused, field.selection = field, original_selection
+                clipboard, writes = self.install_rich_paste()
+                stage = self.core._paste_transaction
+                guard = self.bound()
+
+                @contextmanager
+                def raced(text, check):
+                    with stage(text, check) as staged:
+                        if change == "focus":
+                            self.focused = self.b
+                        elif change == "selection":
+                            field.selection = (0, units(DRAFT))
+                        else:
+                            clipboard.publish(external, 44)
+                        yield staged
+
+                self.core._paste_transaction = raced
+                self.assertEqual(self.apply(guard)[0], "copy_only")
+                self.assertEqual((field.Value, self.b.Value, writes), (VALUE, VALUE, []))
+                self.assertEqual(clipboard.contents(), external if change == "clipboard" else clipboard.original)
+
+    def test_rich_delivery_exception_is_uncertain_and_never_retries(self):
+        field = self.rich_field("textbox")
+        self.install_rich_paste()
+        self.core.tap_ctrl = Mock(side_effect=RuntimeError("private fixture text"))
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "unconfirmed")
+        self.assertEqual((field.Value, self.b.Value), (VALUE, VALUE))
+        self.core.tap_ctrl.assert_called_once_with(self.core.VK_V)
+        self.assertNotIn("private fixture text", str(self.core.log.call_args_list))
+
+    def test_composing_rich_capture_never_falls_back_to_clipboard(self):
+        field = self.rich_field("textbox")
+        pattern_for = field.GetPattern
+        self.core.auto.PatternId.TextEditPattern = "composition"
+        field.GetPattern = lambda key: (SimpleNamespace(GetActiveComposition=lambda: object())
+                                        if key == "composition" else pattern_for(key))
+        with patch.object(TextRange, "GetText", side_effect=AssertionError("composing field text")):
+            captured, guard = self.core._capture_selection(
+                self.target, before_fallback=lambda: self.fail("clipboard fallback"))
+        self.assertIsNone(captured)
+        self.assertIsNone(guard.original)
+        self.core.tap_ctrl.assert_not_called()
+        self.core.log.assert_any_call("writeback stage=capture family=edit code=composition")
+
+    def test_unsafe_rich_fields_fail_without_text_read(self):
+        field = self.rich_field("group")
+        for props in ({"IsReadOnly": True}, {"IsPassword": True}, {"IsEnabled": False},
+                      {"AriaProperties": ""}, {"FrameworkId": "Win32"}, {"range_owner": self.b},
+                      {"ControlTypeName": "DocumentControl"}):
+            with self.subTest(props=props):
+                old = {key: getattr(field, key) for key in props}
+                vars(field).update(props)
+                try:
+                    with patch.object(TextRange, "GetText", side_effect=AssertionError("unverified field text")):
+                        self.assertIsNone(self.core.continuation_field(self.target, editor=field.GetRuntimeId()))
+                finally:
+                    vars(field).update(old)
 
     def test_exact_uia_selection_captures_and_writes_without_clipboard(self):
         fallback = Mock(side_effect=AssertionError("Unexpected clipboard fallback"))

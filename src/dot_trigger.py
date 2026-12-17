@@ -5,6 +5,8 @@ import ctypes
 from ctypes import wintypes
 import time
 
+from windows_uia_edit import scoped_chromium_ranges
+
 
 MODES = ("hybrid", "inline", "docked", "shortcut", "legacy")
 
@@ -161,7 +163,7 @@ class NativeContext:
         if (not ctrl or ctrl.ProcessId not in pids or ctrl.IsPassword is not False
                 or ctrl.HasKeyboardFocus is not True):
             return False, None, None, ()
-        if ctrl.ControlTypeName not in ("EditControl", "DocumentControl"):
+        if ctrl.ControlTypeName not in ("EditControl", "DocumentControl", "GroupControl"):
             return False, None, None, ()
         if ctrl.IsEnabled is not True or ctrl.IsOffscreen is not False:
             return False, None, None, ()
@@ -175,7 +177,10 @@ class NativeContext:
         selection = (pattern.GetSelection() or []) if pattern else []
         # Some rich composers expose only TextPattern. Require an affirmative
         # writable range on that exact focused element. Never read its text.
-        if value is None:
+        if ctrl.ControlTypeName == "GroupControl":
+            if scoped_chromium_ranges(auto, ctrl, pattern, selection, editor) is None:
+                return False, None, None, ()
+        elif value is None:
             if (not 1 <= len(selection) <= 8
                     or not all(r.GetAttributeValue(auto.TextAttributeId.IsReadOnlyAttribute) is False
                                for r in selection)):

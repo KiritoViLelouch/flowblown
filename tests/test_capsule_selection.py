@@ -145,8 +145,8 @@ class CapsuleFixture(TestCase):
 
         self.core.continuation_selection.assert_not_called()
 
-    def ready_continuation(self, original, edited):
-        field = EditorState((501, 502, 8), original, (1, 4))
+    def ready_continuation(self, original, edited, *, identity=(501, 502, 8)):
+        field = EditorState(identity, original, (1, 4))
         self.core.continuation_field.return_value = field
         self.core.continuation_current = Mock(return_value=True)
         self.core.run_continuation = Mock(return_value=" Add a verification step.")
@@ -174,6 +174,18 @@ class CapsuleFixture(TestCase):
         self.continuation_intent("append")
         self.assertEqual(self.core._apply_choice.call_args.args,
                          (field.text, expected + " Add a verification step.", self.target))
+        self.assertEqual(self.core._apply_choice.call_args.kwargs["continuation"], field)
+
+    def test_scoped_rich_continuation_offers_append_and_waits_for_confirmation(self):
+        draft = "Original first line.\nCurrent draft."
+        field = self.ready_continuation(draft, draft, identity=("uia_rich", 501, 8, self.identity))
+        model = self.shell.model("review")["continuation"]
+        self.assertTrue(model["can_append"])
+        self.assertEqual(model["prefix"], field.text)
+        self.core._apply_choice.assert_not_called()
+        self.core.select_current_field.assert_not_called()
+        self.continuation_intent("append")
+        self.core._apply_choice.assert_called_once()
         self.assertEqual(self.core._apply_choice.call_args.kwargs["continuation"], field)
 
     def test_rewritten_prefix_can_generate_and_copy_but_cannot_append(self):
