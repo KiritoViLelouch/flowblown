@@ -237,8 +237,12 @@ internal sealed class FloatingSurfaceWindow : SurfaceWindow
             case Native.WM_MOUSEMOVE:
                 kind = CoreWebView2MouseEventKind.Move;
                 break;
+            // Win32 sends DBLCLK in place of the second DOWN on a double-click.
+            case Native.WM_LBUTTONDBLCLK when Kind == SurfaceKind.Result:
             case Native.WM_LBUTTONDOWN:
-                kind = CoreWebView2MouseEventKind.LeftButtonDown;
+                kind = message.Msg == Native.WM_LBUTTONDBLCLK
+                    ? CoreWebView2MouseEventKind.LeftButtonDoubleClick
+                    : CoreWebView2MouseEventKind.LeftButtonDown;
                 Capture = true;
                 break;
             case Native.WM_LBUTTONUP:
@@ -269,7 +273,7 @@ internal sealed class FloatingSurfaceWindow : SurfaceWindow
         {
             // Chromium's composition controller may coalesce identical client positions as
             // the window follows the pointer. Keep exact physical coordinates for the drag.
-            if (message.Msg == Native.WM_LBUTTONDOWN)
+            if (kind is CoreWebView2MouseEventKind.LeftButtonDown or CoreWebView2MouseEventKind.LeftButtonDoubleClick)
                 LeftDown = PointToScreen(point);
             if (LeftDown.HasValue && message.Msg is Native.WM_MOUSEMOVE or Native.WM_LBUTTONUP)
             {

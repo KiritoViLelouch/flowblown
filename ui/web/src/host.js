@@ -598,6 +598,9 @@ const candidateClick = listenForCandidateGesture(root, () => surface, intent, ch
 
 root.addEventListener('click', event => {
   if (candidateClick(event)) return;
+  // The composition host forwards the native second press so candidate rows can pair it.
+  // Result controls still act once per double-click.
+  if (surface?.type === 'result' && event.isTrusted && event.detail > 1) return;
   const appearanceControl = event.target.closest('[data-shell-appearance]');
   if (appearanceControl && surface?.type === 'settings' && surface.model.page === 'appearance') {
     const action = appearanceControl.dataset.shellAppearance;

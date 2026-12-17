@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 
@@ -110,6 +111,27 @@ function click(target, stamp, { movement = 0, hold = 30, word = false, ...props 
 
 const card = index => root.firstElementChild.cards[index];
 const names = () => calls.map(call => call.name);
+
+test('the passive Windows result forwards the OS double-click message as the second press', () => {
+  const shell = '../../../shell/PromptOptimizer.Shell/';
+  const source = file => readFileSync(new URL(shell + file, import.meta.url), 'utf8');
+  const forward = source('FloatingSurfaceWindow.cs').split('protected override bool ForwardPointer')[1];
+  const secondPress = /case Native\.WM_LBUTTONDBLCLK when Kind == SurfaceKind\.Result:\s*case Native\.WM_LBUTTONDOWN:[^;]+LeftButtonDoubleClick[^;]+LeftButtonDown;\s*Capture = true;/;
+  assert.ok(secondPress.test(forward), 'only the passive result forwards and captures the OS second press');
+  assert.match(source('NativeMethods.cs'), /WM_LBUTTONDBLCLK\s*=\s*0x0203\b/);
+  assert.match(forward, /case Native\.WM_LBUTTONUP:\s*kind = CoreWebView2MouseEventKind\.LeftButtonUp;\s*Capture = false;/);
+  assert.match(forward, /if \(kind is CoreWebView2MouseEventKind\.LeftButtonDown or CoreWebView2MouseEventKind\.LeftButtonDoubleClick\)\s*LeftDown = PointToScreen\(point\);/);
+  assert.match(forward, /_controller\.SendMouseInput\(\s*kind,[^;]+client\);/);
+});
+
+test('a native second click on a result control does not dispatch it again', () => {
+  show();
+  click(card(0).copy, 100);
+  update({ copied: true });
+  click(card(0).copy, 220, { detail: 2 });
+  click(card(0).copy, 800);
+  assert.deepEqual(names(), ['copy', 'copy']);
+});
 
 test('a single click selects and a second click on the redrawn card replaces exactly its version', () => {
   for (const type of ['result', 'review']) {
