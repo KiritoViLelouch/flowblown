@@ -115,6 +115,13 @@ html[data-host="desktop"], [data-host="desktop"] body {
   white-space: normal; height: auto; min-height: 28px; max-width: 100%; overflow-wrap: anywhere;
 }
 [data-portrait-import] .po-stack { grid-template-columns: minmax(0, 1fr); }
+[data-portrait-import="paste"] .fb-impression-providers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 4px 12px;
+}
+[data-portrait-import="paste"] .fb-impression-providers .row .text { min-width: 0; }
+[data-portrait-import="paste"] .fb-impression-providers details { padding: 8px 18px; }
 .fb-impression-question { user-select: text; }
 .fb-policy-group:not(:first-child) { border-top: 1px solid var(--divider); padding-top: 16px; margin-top: 4px; }
 .fb-policy-group + .t-desc { margin-top: -7px; }

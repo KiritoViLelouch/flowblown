@@ -37,8 +37,11 @@ test('paste and review are progressive, actionable and escaped', () => {
     stage: 'paste', token: 'token', prompts: { chatgpt: 'Question <a>', claude: 'Question <b>' },
   }));
   assert.match(paste, /data-portrait-import="paste"/);
+  assert.match(paste, /class="fb-impression-providers"/);
   assert.match(paste, /Copy question for ChatGPT/);
   assert.match(paste, /Copy question for Claude/);
+  assert.match(paste, /<summary>Read the question for ChatGPT<\/summary>/);
+  assert.match(paste, /<summary>Read the question for Claude<\/summary>/);
   assert.match(paste, /Question &lt;a&gt;/);
   assert.match(paste, /Question &lt;b&gt;/);
   assert.match(paste, /data-act="portrait_import_preview"/);
@@ -54,6 +57,7 @@ test('paste and review are progressive, actionable and escaped', () => {
   assert.match(review, /data-impression-remove/);
   assert.match(review, /Literal &lt;\/textarea&gt; sample/);
   assert.match(review, /data-act="portrait_import_save"/);
+  assert.doesNotMatch(review, /class="fb-impression-providers"/);
   assert.doesNotMatch(review, /data-act="portrait_import_preview"/);
 });
 

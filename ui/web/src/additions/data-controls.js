@@ -149,11 +149,11 @@ function impressionImport(t, stage, context) {
   const cancel = () => button('portrait_import_cancel', t('Cancel import', '取消导入'), {token});
   if (stage.stage === 'paste') {
     const questions = Object.entries(impressionProviders).map(([source, provider]) =>
-      row(provider, button('portrait_import_copy', t('Copy question for ' + provider, '复制 ' + provider + ' 提问'),
+      '<div>' + row(provider, button('portrait_import_copy', t('Copy question for ' + provider, '复制 ' + provider + ' 提问'),
         {source, token}), '') + fold(t('Read the question for ' + provider, '查看 ' + provider + ' 提问'),
-        `<div class="t-desc fb-impression-question">${esc(stage.prompts[source])}</div>`)).join('');
+        `<div class="t-desc fb-impression-question">${esc(stage.prompts[source])}</div>`) + '</div>').join('');
     return `<div data-portrait-import="paste">` + head(title, esc(context)) +
-      area(t('Ask in your own app', '在你自己的应用中提问'), questions +
+      area(t('Ask in your own app', '在你自己的应用中提问'), `<div class="fb-impression-providers">${questions}</div>` +
         stack(`<div class="t-desc">${t('Copy a question and ask it in your own ChatGPT or Claude. Then paste only the answer you want to review. Avoid names, contact details, and credentials.',
           '复制一条问题，自行在 ChatGPT 或 Claude 中提问。只粘贴希望审核的回复，请先去除真实姓名、联系方式和凭据。')}</div>`)) +
       area(t('Preview on this PC', '在本机预览'), stack(
