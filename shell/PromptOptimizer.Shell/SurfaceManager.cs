@@ -25,6 +25,9 @@ internal sealed class SurfaceManager : IDisposable
     /// <summary>Design layout viewport, in CSS pixels (the width the accepted web pages are authored at).</summary>
     private const double LayoutWidthDip = 1440;
     private const double LayoutHeightDip = 1000;
+    // Match .win.onb.fb-tutorial. The directory and lesson share the same scroll viewport.
+    private const double TutorialWidthDip = 640;
+    private const double TutorialHeightDip = 570;
 
     private readonly string _webRoot;
     private readonly bool _selfTest;
@@ -137,7 +140,7 @@ internal sealed class SurfaceManager : IDisposable
 
     internal async Task ShowAsync(string id, SurfaceKind kind, string envelope, Anchor? anchor,
                                   string? replaces = null, bool guardedFocus = false, bool deferFocus = false,
-                                  bool appearancePage = false, bool returnReview = false)
+                                  bool appearancePage = false, bool returnReview = false, bool tutorial = false)
     {
         if (replaces is not null && !_shown.ContainsKey(id) &&
             _shown.TryGetValue(replaces, out SurfaceEntry? old) && CanRebind(old.Kind, kind))
@@ -177,6 +180,7 @@ internal sealed class SurfaceManager : IDisposable
                 existing.GuardedFocus = guardedFocus;
                 existing.AppearancePage = appearancePage;
                 existing.ReturnReview = returnReview;
+                existing.Tutorial = tutorial;
                 existing.Anchor = anchor;
                 if (kind != SurfaceKind.Notice || anchor is not null)
                     existing.NoticeFallback = Placement.NoticeFallback.None;
@@ -223,6 +227,7 @@ internal sealed class SurfaceManager : IDisposable
             GuardedFocus = guardedFocus,
             AppearancePage = appearancePage,
             ReturnReview = returnReview,
+            Tutorial = tutorial,
             AwaitingReviewFocus = kind == SurfaceKind.Review && deferFocus && !guardedFocus &&
                                   predecessor?.Kind == SurfaceKind.Result,
             Frame = predecessor?.Frame ?? new DesktopFrame(),
@@ -757,6 +762,8 @@ internal sealed class SurfaceManager : IDisposable
     private void ApplyGeometry(SurfaceEntry entry, Plate plate, bool fromLayout)
     {
         double scale = entry.Scale > 0 ? entry.Scale : 1;
+        if (entry.Tutorial)
+            plate = new Plate(0, 0, TutorialWidthDip, TutorialHeightDip, plate.Radius);
         Placement.Result placement = Placement.Compute(
             entry.Kind, entry.Anchor, plate.Width * scale, plate.Height * scale, entry.Work, scale);
         // The accepted design is authored at 1440x1000 CSS px. Pinning every page to that layout
@@ -766,7 +773,15 @@ internal sealed class SurfaceManager : IDisposable
             ? Placement.NoticeFrame(placement.Rect, entry.Work, scale, entry.NoticeFallback)
             : placement.Rect;
         double viewportWidth = LayoutWidthDip, viewportHeight = LayoutHeightDip;
-        if (entry.Frame.For(entry.Kind) is { } choice)
+        if (entry.Tutorial)
+        {
+            // Scale the rendered CSS viewport to the physical work area without zooming the text down.
+            // The lesson body scrolls inside this frame and leaves the footer reachable at high DPI.
+            viewportWidth = Math.Floor(frame.Width / scale);
+            viewportHeight = Math.Floor(frame.Height / scale);
+            plate = new Plate(0, 0, viewportWidth, viewportHeight, plate.Radius);
+        }
+        else if (entry.Frame.For(entry.Kind) is { } choice)
         {
             frame = DesktopFrame.Fit(choice, frame, entry.Work);
             if (choice.Size is not null)
@@ -866,6 +881,7 @@ internal sealed class SurfaceManager : IDisposable
         internal SurfaceKind Kind { get; set; }
         internal bool AppearancePage { get; set; }
         internal bool ReturnReview { get; set; }
+        internal bool Tutorial { get; set; }
         internal bool NativeClosePending { get; set; }
 
         internal SurfaceWindow Window { get; }

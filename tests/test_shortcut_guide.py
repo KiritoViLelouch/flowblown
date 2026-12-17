@@ -123,6 +123,50 @@ class ShortcutGuideTests(TestCase):
         self.runtime.quit_app.assert_called_once_with()
         self.assertIsNone(self.runtime.pending_confirm)
 
+    def test_tutorial_counts_accepted_distinct_guide_actions_and_quit_last(self):
+        tutorial = self.runtime.tutorial
+        tutorial.epoch = object()
+        snap = self.open()
+        self.click("optimize", snap, source=999)
+        self.assertEqual(tutorial.completed, set())
+        self.click("optimize", snap)
+        self.assertEqual(tutorial.completed, {"dot_action", "dot_optimize"})
+        self.core._run_request.assert_not_called()
+        self.runtime._dismiss_capsule_selection()
+
+        screen = object()
+        self.dots.anchor = Mock(return_value=self.anchor)
+
+        def fresh_guide():
+            self.clock += 1
+            self.dots.context = self.dots.probe.latest = replace(self.sample, stamp=self.clock)
+            self.dots.placement = (screen, object(), False)
+            self.dots.placement_mode = "hybrid"
+            self.runtime.show_entry(self.anchor)
+            return self.open()
+
+        with patch("ui.web_dots.QGuiApplication", SimpleNamespace(screens=lambda: [screen])):
+            self.click("capsule", fresh_guide())
+        self.assertIn("dot_capsule", tutorial.completed)
+        self.dots.close()
+
+        session = self.core.new_enhancement_session(self.draft)
+        request = session.start_initial_batch()[0]
+        session.finish(request.ids, "Synthetic completed candidate.")
+        self.runtime._open_picker(self.draft, (400, 280), object(), self.target, session)
+        self.runtime._dismiss_picker()
+        self.click("reopen", fresh_guide())
+        self.assertIn("dot_reopen", tutorial.completed)
+        self.runtime._dismiss_picker()
+
+        self.click("settings", fresh_guide())
+        self.assertIn("dot_settings", tutorial.completed)
+        self.assertNotIn("dot_quit", tutorial.completed)
+        self.runtime._dismiss("settings")
+        self.click("quit", fresh_guide())
+        self.assertIn("dot_quit", tutorial.completed)
+        self.runtime.quit_app.assert_called_once_with()
+
     def test_capsule_and_reopen_reject_stale_or_unavailable_state(self):
         with patch.object(self.dots, "open") as expand, patch.object(self.runtime, "_reopen") as reopen:
             snapshot = self.open()

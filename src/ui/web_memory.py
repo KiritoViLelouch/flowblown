@@ -158,11 +158,11 @@ class MemoryActions:
                                          report=tr("aoi_failed"), loading=False))
             self.failed()
 
-    def _run(self, work, done=None, *, tutorial_event=None):
+    def _run(self, work, done=None, *, tutorial_events=()):
         if self.busy:
             return
         ui = self.ui
-        tutorial_epoch = ui.tutorial.epoch if tutorial_event else None
+        tutorial_epoch = ui.tutorial.epoch if tutorial_events else None
         origin = (ui.settings_page, ui.surface_ids.get("memory" if ui.settings_page == "memory" else "settings"))
         self.busy = True
 
@@ -187,8 +187,8 @@ class MemoryActions:
                 else:
                     self.failed()
                 return
-            if tutorial_event:
-                ui.tutorial.record(tutorial_event, epoch=tutorial_epoch)
+            if tutorial_events:
+                ui.tutorial.record(*tutorial_events, epoch=tutorial_epoch)
             if done:
                 done(value)
             else:
@@ -390,7 +390,7 @@ class MemoryActions:
         stage = model.get("portrait_import")
         if name == "portrait_import_open":
             if self._binding_current(binding):
-                self._import_binding = (binding, ui.clock() + 900)
+                self._import_binding = (binding, ui.clock() + 900, ui.tutorial.epoch)
                 questions = {source: impressions.question(source, self.core.UI_LANGUAGE.startswith("zh"))
                              for source in impressions.SOURCES}
                 self._render_import(dict(stage="paste", token=uuid4().hex, prompts=questions))
@@ -441,12 +441,15 @@ class MemoryActions:
                 ui.notice(tr(exc.args[0]), "warn")
                 return
 
+            import_epoch = self._import_binding[2]
+
             def accept():
                 def save():
                     impressions.import_rows(self.core.aoi_store, data["scope"], data["revision"],
                                             stage["source"], rows, current=current)
                     self.core.aoi_evidence.refresh()
-                self._run(save)
+                events = ("impression_import",) if import_epoch is ui.tutorial.epoch else ()
+                self._run(save, tutorial_events=events)
             ui._ask(tr("impression_confirm_save", count=len(rows)), tr("impression_save"), accept)
 
     def _impression_action(self, args):
@@ -466,7 +469,8 @@ class MemoryActions:
                                    current=lambda: self._binding_current(binding), style=style,
                                    text=args.get("text"), field=args.get("field"))
                 memory.evidence.refresh()
-            self._run(work, tutorial_event={"edit": "portrait_correct", "pause": "portrait_pause"}.get(operation))
+            legacy = {"edit": "portrait_correct", "pause": "portrait_pause"}.get(operation)
+            self._run(work, tutorial_events=("impression_control", legacy))
 
         if operation == "adopt":
             if not row["confirmed"] or row["field"] != "style" or row["paused"] or style not in portrait.STYLES:
@@ -497,7 +501,7 @@ class MemoryActions:
                 result = work()
                 memory.evidence.refresh()
                 return result
-            self._run(apply, tutorial_event=tutorial_event)
+            self._run(apply, tutorial_events=(tutorial_event,) if tutorial_event else ())
 
         if name == "portrait_policy":
             changes = {key: args[key] for key in portrait.FLAGS if bool(data["policy"][key]) != args[key]}

@@ -22,6 +22,8 @@ LESSON_PAGES = (
     ("draft",),
     ("memory", "privacy"),
     ("history", "profiles", "providers", "models", "language", "privacy", "general"),
+    ("draft", "shortcuts"),
+    ("memory", "privacy"),
 )
 EVENTS = frozenset(get_args(TutorialEvent.__value__))
 STEPS = range(len(LESSON_PAGES))
@@ -38,6 +40,8 @@ class TutorialActions:
         self.viewed = set()
         self.completed = set()
         self.opened = False
+        self.directory = True
+        self.return_page = None
         self.epoch = None
         self._load()
 
@@ -67,6 +71,7 @@ class TutorialActions:
                 self.ui.core.log("tutorial: progress save unavailable")
 
     def _view_step(self, step):
+        self.directory = False
         if step != self.step or step not in self.viewed:
             self.step = step
             self.viewed.add(step)
@@ -81,7 +86,7 @@ class TutorialActions:
         entry = trigger_mode(c._cfg)
         enabled = bool(c._boolean_setting("chip_enabled"))
         ui._show("onboarding", dict(step=4, build=build_label(), tutorial=dict(
-            **self._progress(), shortcuts=shortcuts, offline=is_demo(),
+            **self._progress(), directory=self.directory, shortcuts=shortcuts, offline=is_demo(),
             model_connected=ui._model_connected(), manual=ui._manual_available(),
             dot=bool(ui.dots and enabled and entry in {"inline", "hybrid", "docked"}),
             capsule=bool(ui.dots and ((enabled and entry != "shortcut") or shortcuts["capsule"])),
@@ -89,10 +94,12 @@ class TutorialActions:
             history=bool(c.HISTORY_ENABLED),
         )))
 
-    def open(self, *, source_window=0, source_activation=None):
-        source = self.ui._hide("settings", handoff=True)
+    def open(self, surface="onboarding", *, source_window=0, source_activation=None):
+        self.return_page = self.ui.settings_page if surface in {"settings", "memory"} else None
+        source = self.ui._hide(surface, handoff=True)
         self.opened = True
-        self._handoff(source, "onboarding", lambda: self._view_step(self.step), source_window, source_activation)
+        self.directory = True
+        self._handoff(source, "onboarding", self.show, source_window, source_activation)
 
     def _handoff(self, source, target, render, source_window, source_activation):
         ui = self.ui
@@ -105,38 +112,56 @@ class TutorialActions:
             if source:
                 ui._finish_window_handoff(source, target, source_window, source_activation)
 
-    def dismiss(self):
+    def dismiss(self, *, source_window=0, source_activation=None):
         self.opened = False
         self.epoch = None
-        self.ui._hide("onboarding")
+        page, self.return_page = self.return_page, None
+        if page is None:
+            self.ui._hide("onboarding")
+        else:
+            self._settings(page, source_window, source_activation)
 
-    def act(self, command, page=None, *, source_window=0, source_activation=None):
-        if page is not None and command != "start":
+    def _settings(self, page, source_window, source_activation):
+        source = self.ui._hide("onboarding", handoff=True)
+        self._handoff(source, "memory" if page == "memory" else "settings",
+                      lambda: self.ui._show_settings(page), source_window, source_activation)
+
+    def act(self, command, page=None, lesson=None, *, source_window=0, source_activation=None):
+        if (page is not None and command != "start") or (lesson is not None and command != "select"):
             return
-        if command in {"next", "back"}:
-            self._view_step(min(STEPS[-1], max(0, self.step + (1 if command == "next" else -1))))
+        if command == "select" and type(lesson) is int and lesson in STEPS:
+            self._view_step(lesson)
+        elif command == "directory" or (command == "skip" and self.step == STEPS[-1] and not self.directory):
+            self.directory = True
+            self.show()
+        elif command in {"next", "back", "skip"} and not self.directory:
+            self._view_step(min(STEPS[-1], max(0, self.step + (-1 if command == "back" else 1))))
+        elif command == "replay":
+            self.epoch = None
+            self._view_step(0 if self.directory else self.step)
+        elif command == "exit":
+            self.dismiss(source_window=source_window, source_activation=source_activation)
         elif command == "reset":
             self.epoch = None
             self.completed.clear()
-            self.viewed = {0}
+            self.viewed.clear()
             self.step = 0
+            self.directory = True
             self._save()
             self.show()
-        elif command == "start":
+        elif command == "start" and not self.directory:
             if page is not None and (page not in LESSON_PAGES[self.step]
                                      or page == "draft" and not self.ui._manual_available()):
                 return
-            if self.epoch is None:
-                self.epoch = object()
+            self.epoch = object()
             self.opened = False
+            self.return_page = None
             if page is None:
-                self.ui._hide("onboarding")
+                self.ui._return_from_settings("onboarding", source_window, source_activation)
             else:
-                source = self.ui._hide("onboarding", handoff=True)
                 if page == "memory":
                     self.ui.memory_state = "prefs"
-                self._handoff(source, "memory" if page == "memory" else "settings",
-                              lambda: self.ui._show_settings(page), source_window, source_activation)
+                self._settings(page, source_window, source_activation)
 
     def record(self, *events, epoch=_CURRENT):
         if self.epoch is None or (epoch is not _CURRENT and epoch is not self.epoch):

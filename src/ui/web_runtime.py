@@ -90,6 +90,7 @@ class PickerState:
     tutorial_epoch: object | None = None
     tutorial_source: str = ""
     tutorial_iterations: dict = field(default_factory=dict, repr=False)
+    tutorial_fallback: tuple | None = None
     voice_origin: tuple | None = field(default=None, repr=False)
 
 
@@ -137,6 +138,7 @@ class CapsuleSelectionState:
     phase: str = "opening"
     proof: tuple | None = None
     armed_at: float = 0
+    tutorial_guide_epoch: object | None = None
 
 
 @dataclass(repr=False)
@@ -202,7 +204,8 @@ class WebRuntime(SettingsActions):
         self.edge_target = self.edge_dismissed = None
         self.toast_until = 0
         self.undo_token = None
-        self._tutorial_undo = (None, None)
+        self._tutorial_undo = (None, None, "")
+        self._tutorial_voice_undo = (None, None)
         self.settings_page = "general"
         self.settings_return = None
         self._settings_return_review = False
@@ -450,7 +453,7 @@ class WebRuntime(SettingsActions):
             self.capsule_selection = None
             self._hide("capsule")
 
-    def _open_capsule_selection(self, anchor, origin):
+    def _open_capsule_selection(self, anchor, origin, *, guide=False):
         if self.entry_blocked():
             return
         if not self.core.get_scenario():
@@ -461,7 +464,8 @@ class WebRuntime(SettingsActions):
             self.notice(self.core.tr("capsule_manual_selection"), "warn")
             return
         editor, check = origin
-        state = self.capsule_selection = CapsuleSelectionState(editor, check, anchor, self.clock() + 30)
+        state = self.capsule_selection = CapsuleSelectionState(editor, check, anchor, self.clock() + 30,
+            tutorial_guide_epoch=self.tutorial.epoch if guide else None)
         self._read_capsule_selection(state)
 
     def _read_capsule_selection(self, state):
@@ -510,7 +514,7 @@ class WebRuntime(SettingsActions):
                         if admitted:
                             core._guarded_request(request, generate)
                         self.post(lambda: self._finish_capsule_selection(state, None,
-                                                                         finished=dispatched or not admitted))
+                            finished=dispatched or not admitted, dispatched=dispatched))
                         return
             except Exception as exc:
                 core.log(f"capsule selection: {type(exc).__name__}")
@@ -519,9 +523,11 @@ class WebRuntime(SettingsActions):
 
         self.submit(capture)
 
-    def _finish_capsule_selection(self, state, snapshot, *, finished=False):
+    def _finish_capsule_selection(self, state, snapshot, *, finished=False, dispatched=False):
         if self.capsule_selection is not state:
             return
+        if dispatched:
+            self.tutorial.record("dot_action", "dot_optimize", epoch=state.tutorial_guide_epoch)
         if finished or snapshot is None or not self.dots.matches(state.origin):
             self._dismiss_capsule_selection()
             if not finished:
@@ -532,6 +538,7 @@ class WebRuntime(SettingsActions):
         if state.phase == "opening" and draft == "":
             state.phase, state.proof = "choice", snapshot
             model["selection_prompt"] = "choice"
+            self.tutorial.record("dot_action", "dot_optimize", epoch=state.tutorial_guide_epoch)
         elif (state.phase == "selecting" and self.core._admit_draft(draft)
               and self._valid_continuation_prefix(draft)):
             state.phase, state.proof = "confirm", (fingerprint(draft), stamp, native)
@@ -575,7 +582,7 @@ class WebRuntime(SettingsActions):
             return
         editor, check = origin
         target = editor.target
-        state = self.continuation = ContinuationState(target, anchor, self.clock())
+        state = self.continuation = ContinuationState(target, anchor, self.clock(), tutorial_epoch=self.tutorial.epoch)
         self._hide_entries()
         core = self.core
 
@@ -618,6 +625,8 @@ class WebRuntime(SettingsActions):
         else:
             self.core.log("continuation_selection outcome=manual_input")
         self._render_continuation(state)
+        if state.field is not None and "review" in self.surface_ids:
+            self.tutorial.record("continuation_prefill", epoch=state.tutorial_epoch)
 
     def _valid_continuation_prefix(self, prefix):
         return (len(prefix) <= min(self.core.MAX_CHARS, 12000) and "\0" not in prefix
@@ -1021,20 +1030,21 @@ class WebRuntime(SettingsActions):
             return
         self._dismiss("notice")  # One accepted action consumes the currently painted guide.
         if action == "optimize":
-            self._open_capsule_selection(anchor, origin)
+            self._open_capsule_selection(anchor, origin, guide=True)
         elif action == "capsule":
             self.dots.open(guide_origin=state.origin)
             if "capsule" in self.surface_ids:
-                self.tutorial.record("dot_action")
+                self.tutorial.record("dot_action", "dot_capsule")
         elif action == "reopen":
             self._reopen()
             if "result" in self.surface_ids:
-                self.tutorial.record("dot_action")
+                self.tutorial.record("dot_action", "dot_reopen")
         elif action == "settings":
             self._open_settings(source_window=source_window)
             if "settings" in self.surface_ids or "memory" in self.surface_ids:
-                self.tutorial.record("dot_action")
+                self.tutorial.record("dot_action", "dot_settings")
         elif action == "quit":
+            self.tutorial.record("dot_action", "dot_quit")
             self.quit_app()
 
     def notice(self, text, level="info", *, action=None, duration=None, token=None):
@@ -1060,7 +1070,8 @@ class WebRuntime(SettingsActions):
 
     def _submit_undo(self, token):
         self.undo_token = token
-        self._tutorial_undo = (token, self.tutorial.epoch)
+        voice = self._tutorial_voice_undo == (token, self.tutorial.epoch)
+        self._tutorial_undo = (token, self.tutorial.epoch, "voice_append_undo" if voice else "")
         self.submit(lambda: self.core.undo_optimization(token))
 
     def _ask(self, message, label, accepted, *, danger=False, picker=None, source_window=0):
@@ -1167,10 +1178,10 @@ class WebRuntime(SettingsActions):
         elif kind == "undo_result":
             token, result = args
             if token == self.undo_token:
-                tutorial_token, epoch = self._tutorial_undo
-                self._tutorial_undo = (None, None)
+                tutorial_token, epoch, voice_event = self._tutorial_undo
+                self._tutorial_undo = (None, None, "")
                 if result == "undo_restored" and tutorial_token == token:
-                    self.tutorial.record("undo", epoch=epoch)
+                    self.tutorial.record("undo", voice_event, epoch=epoch)
                 if result == "undo_refused" and self.core.undo_state.remaining(token):
                     self._undo_offer(token, True)
                 else:
@@ -1622,10 +1633,12 @@ class WebRuntime(SettingsActions):
                     or self.picker is not None or self.continuation is not None):
                 return
             self.replace_ticket = None
+            epoch, gesture, voice = ticket
             if kind == "verified":
-                epoch, gesture, voice = ticket
-                self.tutorial.record("replace", "double_replace" if gesture else "",
+                self.tutorial.record("replace", "double_replace" if gesture else "replace_button",
                                      "voice_result" if voice else "", epoch=epoch)
+            else:
+                picker.tutorial_fallback = (candidate, epoch)
             choice = picker, index, candidate
         if (kind != "verified" and choice and self.picker is None and self.continuation is None
                 and not VISIBLE_BLOCKERS.intersection(self.surface_ids)):
@@ -1685,7 +1698,9 @@ class WebRuntime(SettingsActions):
         except Exception:
             verified = False
         if verified:
-            self.tutorial.record("copy", "voice_result" if self._tutorial_voice_result(picker, index) else "")
+            fallback = picker.tutorial_fallback == (card["candidate_token"], self.tutorial.epoch)
+            self.tutorial.record("copy", "copy_fallback" if fallback else "",
+                                 "voice_result" if self._tutorial_voice_result(picker, index) else "")
             evidence = self._choice_evidence(picker, cards, index, "copy", "copied")
             if evidence is not None:
                 self.core.aoi_evidence.submit(evidence)
@@ -1784,7 +1799,7 @@ class WebRuntime(SettingsActions):
             self.toast = self.toast_choice = self.undo_token = None
         if surface == "onboarding" and surface in self.surface_ids:
             if self.tutorial.opened:
-                self.tutorial.dismiss()
+                self.tutorial.dismiss(source_window=source_window, source_activation=source_activation)
             else:
                 self._skip_onboarding()
             return
@@ -2401,13 +2416,13 @@ class WebRuntime(SettingsActions):
         else:
             self.notice(self.core.tr("save_error"), "warn")
 
-    def _finish_onboarding(self, draft=False, *, practice=False):
+    def _finish_onboarding(self, draft=False, *, practice=False, source_window=0, source_activation=None):
         from enhancement import DEFAULT_SCENARIO
         choice = self.onboarding_choice
         mode = "adjust" if choice["overlay_mode"] == "expanded" else "compact"
         if self.core.get_scenario() or self.core.set_first_run_preferences(choice["scenario"] or DEFAULT_SCENARIO, mode):
             if practice:
-                self.tutorial.open()
+                self.tutorial.open(source_window=source_window, source_activation=source_activation)
                 return
             if draft is True and self.onboarding_step == 4 and is_live():
                 self._hide("onboarding")
@@ -2769,19 +2784,22 @@ class WebRuntime(SettingsActions):
                 self._set_manual_draft(args["draft"])
             self._dismiss(surface, source_window=source_window, source_activation=source_activation)
         elif name == "tutorial":
-            command, page = args["command"], args.get("page")
-            if (surface == "settings" and self.settings_page == "general" and self.settings_return is None
-                    and self.core.get_scenario()):
-                if command == "open" and page is None:
-                    self.tutorial.open(source_window=source_window, source_activation=source_activation)
-            elif surface == "onboarding":
+            command, page, lesson = args["command"], args.get("page"), args.get("lesson")
+            if surface in {"settings", "memory"} and command == "open" and page is None and lesson is None:
+                if "draft" in args and (surface != "settings" or self.settings_page != "draft"
+                                        or not self._set_manual_draft(args["draft"])):
+                    return
+                self.tutorial.open(surface, source_window=source_window, source_activation=source_activation)
+            elif surface == "onboarding" and "draft" not in args:
                 if self.tutorial.opened:
-                    self.tutorial.act(command, page, source_window=source_window, source_activation=source_activation)
-                elif page is None:
+                    self.tutorial.act(command, page, lesson, source_window=source_window,
+                                      source_activation=source_activation)
+                elif page is None and lesson is None:
                     if command == "skip_setup":
                         self._skip_onboarding()
                     elif command == "practice" and self.onboarding_step == 4:
-                        self._finish_onboarding(practice=True)
+                        self._finish_onboarding(practice=True, source_window=source_window,
+                                                source_activation=source_activation)
         elif surface == "tab" and name == "move_dot" and self.dots:
             self.dots.move((args["x"], args["y"]))
         elif surface == "tab" and name == "shortcut_sheet" and self.dots:

@@ -60,8 +60,8 @@ function wire(kit, root, page, model) {
       const guide = root.ownerDocument.createElement('button');
       guide.type = 'button';
       guide.className = 'btn secondary sm fb-tutorial-launch';
-      guide.dataset.tutorialOpen = '';
-      guide.textContent = kit.t('Practice guide', '练习中心');
+      guide.dataset.tutorialOpen = 'general';
+      guide.textContent = kit.t('Tutorials', '功能教程');
       setAction(guide, 'tutorial', { command: 'open' });
       root.querySelector('.page-head')?.append(guide);
     }
@@ -199,6 +199,15 @@ export function settings(kit, model) {
     item.dataset.args = JSON.stringify({ page: item.dataset.nav });
   }
   if (model.build || model.values?.build) {
+    const sidebar = root.querySelector('.sidebar');
+    const guide = root.ownerDocument.createElement('button');
+    guide.type = 'button';
+    guide.className = 'nav-item fb-tutorial-nav';
+    guide.dataset.nav = 'tutorial';
+    guide.dataset.tutorialOpen = 'sidebar';
+    guide.innerHTML = `${kit.I('book')}<span>${kit.t('Tutorials', '功能教程')}</span>`;
+    setAction(guide, 'tutorial', { command: 'open' });
+    sidebar.prepend(guide);
     wordmark(root.querySelector('.titlebar .app-name'));
     root.querySelector('.sidebar-foot').textContent = model.build ?? model.values.build;
     root.querySelector('.win').classList.add('po-live');

@@ -1340,16 +1340,17 @@
     "Tutorial": {
       "type": "object",
       "properties": {
-        "step": { "type": "integer", "minimum": 0, "maximum": 8 },
+        "step": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "directory": { "type": "boolean" },
         "viewed": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 0, "maximum": 8 },
-          "maxItems": 9
+          "items": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "maxItems": 11
         },
         "completed": {
           "type": "array",
           "items": { "$ref": "#/$defs/TutorialEvent" },
-          "maxItems": 27
+          "maxItems": 39
         },
         "shortcuts": { "$ref": "#/$defs/TutorialShortcuts" },
         "offline": { "type": "boolean" },
@@ -1361,7 +1362,7 @@
         "candidates": { "type": "integer", "minimum": 1, "maximum": 6 },
         "history": { "type": "boolean" }
       },
-      "required": ["step", "viewed", "completed", "shortcuts", "offline", "model_connected", "manual",
+      "required": ["step", "directory", "viewed", "completed", "shortcuts", "offline", "model_connected", "manual",
                    "dot", "capsule", "voice", "candidates", "history"],
       "additionalProperties": false
     },
@@ -1370,7 +1371,9 @@
                "selection_choice", "compare", "rewrite", "result_model", "copy", "replace",
                "double_replace", "undo", "reopen", "dot_action", "shortcut", "theme", "glass",
                "voice_transcript", "voice_rewrite", "voice_result", "portrait_correct",
-               "portrait_pause", "history_filter", "industrial", "local_check"]
+               "portrait_pause", "history_filter", "industrial", "local_check", "continuation_prefill",
+               "replace_button", "copy_fallback", "dot_optimize", "dot_capsule", "dot_reopen", "dot_settings",
+               "dot_quit", "voice_append", "voice_append_undo", "impression_import", "impression_control"]
     },
     "TutorialShortcuts": {
       "type": "object",

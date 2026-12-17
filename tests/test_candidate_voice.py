@@ -136,6 +136,51 @@ class CandidateVoiceTests(ManualFixture):
         self.core.set_clipboard_text.assert_called_once_with(SPOKEN)
         self.assertEqual(self.model()["candidate_voice"]["copy_status"], "copied")
 
+    def test_tutorial_counts_verified_direct_append_and_its_undo_separately(self):
+        tutorial = self.runtime.tutorial
+        tutorial.epoch = object()
+        self.selected_editor()
+        self.record(text="Synthetic follow-up.", source=501)
+        self.assertEqual(tutorial.completed, {"voice_transcript"})
+        token = "fixture-voice-undo"
+        self.core.undo_state.remaining = Mock(return_value=10)
+        self.core._apply_choice.side_effect = lambda *args, report_outcome, **kwargs: report_outcome(
+            "verified", "Fixture editor", token)
+        self.voice("append", hwnd=501)
+        self.assertNotIn("voice_append", tutorial.completed)
+        self.jobs.pop()()
+        self.assertEqual(tutorial.completed, {"voice_transcript", "voice_append"})
+        self.core.undo_optimization = Mock(side_effect=lambda value:
+            self.runtime.dispatch(("undo_result", value, "undo_restored")))
+        self.intent("notice", "undo")
+        self.assertNotIn("voice_append_undo", tutorial.completed)
+        self.jobs.pop()()
+        self.assertEqual(tutorial.completed, {"voice_transcript", "voice_append", "undo", "voice_append_undo"})
+        self.core.run_enhancement_worker.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_tutorial_voice_feedback_and_late_append_do_not_count_as_direct_append(self):
+        tutorial = self.runtime.tutorial
+        tutorial.epoch = object()
+        self.record()
+        self.voice("send")
+        self.jobs.pop()()
+        request = self.core.run_enhancement_worker.call_args.args[1]
+        self.session.finish(request.ids, "Synthetic model feedback result.")
+        self.runtime.dispatch(("session_event", request.ids, "success"))
+        self.assertEqual(tutorial.completed, {"voice_transcript", "voice_rewrite"})
+
+        self.selected_editor()
+        self.record(text="Synthetic follow-up.", source=501)
+        self.core.undo_state.remaining = Mock(return_value=10)
+        self.core._apply_choice.side_effect = lambda *args, report_outcome, **kwargs: report_outcome(
+            "verified", "Fixture editor", "fixture-voice-undo")
+        self.voice("append", hwnd=501)
+        tutorial.epoch = object()
+        tutorial.completed.clear()
+        self.jobs.pop()()
+        self.assertEqual(tutorial.completed, set())
+
     def test_foreground_review_confirm_hands_back_only_to_origin_and_refuses_stale_worker(self):
         self.selected_editor(foreground=701)
         self.runtime.restore_editor = Mock(return_value=True)

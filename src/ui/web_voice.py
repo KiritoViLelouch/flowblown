@@ -410,6 +410,7 @@ class CandidateVoiceActions(VoiceActions):
             return
         ticket = self.transfer = object()
         owner, scope = self._owner(), self.scope
+        epoch = self._tutorial_epoch if self._tutorial_epoch is ui.tutorial.epoch else None
         suffix = self._suffix(picker.original)
         self.append_status = "appending"
         self._refresh()
@@ -426,6 +427,8 @@ class CandidateVoiceActions(VoiceActions):
             self.transfer = None
             self._detach(status)
             if status == "appended" and undo:
+                ui.tutorial.record("voice_append", epoch=epoch)
+                ui._tutorial_voice_undo = (undo, epoch)
                 ui._dismiss_picker("voice_appended")
                 ui.notice(core.tr("voice_appended"), "ok", token=undo, duration=core.undo_state.remaining(undo),
                           action={"intent": "undo", "label": core.tr("undo")})

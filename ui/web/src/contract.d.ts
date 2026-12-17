@@ -379,6 +379,7 @@ export interface Onboarding {
 
 export interface Tutorial {
   step: number;
+  directory: boolean;
   viewed: Array<number>;
   completed: Array<TutorialEvent>;
   shortcuts: TutorialShortcuts;
@@ -393,7 +394,7 @@ export interface Tutorial {
 }
 
 
-export type TutorialEvent = "selection" | "manual" | "whole_field" | "continuation" | "suffix_copy" | "append" | "selection_choice" | "compare" | "rewrite" | "result_model" | "copy" | "replace" | "double_replace" | "undo" | "reopen" | "dot_action" | "shortcut" | "theme" | "glass" | "voice_transcript" | "voice_rewrite" | "voice_result" | "portrait_correct" | "portrait_pause" | "history_filter" | "industrial" | "local_check";
+export type TutorialEvent = "selection" | "manual" | "whole_field" | "continuation" | "suffix_copy" | "append" | "selection_choice" | "compare" | "rewrite" | "result_model" | "copy" | "replace" | "double_replace" | "undo" | "reopen" | "dot_action" | "shortcut" | "theme" | "glass" | "voice_transcript" | "voice_rewrite" | "voice_result" | "portrait_correct" | "portrait_pause" | "history_filter" | "industrial" | "local_check" | "continuation_prefill" | "replace_button" | "copy_fallback" | "dot_optimize" | "dot_capsule" | "dot_reopen" | "dot_settings" | "dot_quit" | "voice_append" | "voice_append_undo" | "impression_import" | "impression_control";
 
 
 export interface TutorialShortcuts {
@@ -1116,7 +1117,9 @@ export interface Args_shortcut_action {
 
 
 export interface Args_tutorial {
-  command: "open" | "practice" | "skip_setup" | "next" | "back" | "start" | "reset";
+  command: "open" | "practice" | "skip_setup" | "select" | "directory" | "next" | "back" | "skip" | "start" | "replay" | "reset" | "exit";
+  lesson?: number;
+  draft?: string;
   page?: "appearance" | "draft" | "general" | "history" | "language" | "memory" | "models" | "privacy" | "profiles" | "providers" | "shortcuts";
 }
 

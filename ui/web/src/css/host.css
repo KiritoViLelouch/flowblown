@@ -26,12 +26,56 @@ html[data-host="desktop"], [data-host="desktop"] body {
 .po-live .po-about .label { white-space: normal; overflow-wrap: anywhere; }
 .onb [hidden], .po-live [hidden] { display: none !important; }
 .fb-tutorial-launch { margin-top: 10px; }
+.sidebar .fb-tutorial-nav {
+  margin-block-end: 4px; background: var(--accent-soft); color: var(--text-1);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+.sidebar .fb-tutorial-nav:hover { background: var(--surface-hover); }
+.sidebar .fb-tutorial-nav .ico { color: var(--accent); }
 .onb .onb-foot { flex-wrap: wrap; }
-.fb-tutorial .onb-body { min-height: 0; padding-block: 16px 8px; }
-.fb-tutorial .onb-prog { gap: 5px; }
-.fb-tutorial .onb-prog .viewed i { box-shadow: inset 0 0 0 1px var(--accent-border); }
-.fb-tutorial-title { margin: 2px 0 8px; }
+.win.onb.fb-tutorial { width: min(640px, 100vw); height: min(570px, 100vh); }
+.fb-tutorial .onb-head { flex: none; }
+.fb-tutorial .onb-body {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-gutter: stable; padding: 14px clamp(14px, 4vw, 28px) 12px;
+}
+.fb-tutorial .onb-foot {
+  flex: none; border-top: 1px solid var(--divider); padding: 9px 12px; gap: 5px;
+}
+.fb-tutorial-title { margin: 0 0 4px; overflow-wrap: anywhere; }
 .fb-tutorial-title:focus { outline: none; }
+.fb-tutorial-intro { margin: 0 0 10px; }
+.fb-tutorial-disclosure {
+  display: flex; align-items: flex-start; gap: 7px; padding: 8px 10px; margin: 0 0 12px;
+  border-radius: var(--r-md); background: var(--neutral-soft); color: var(--text-2);
+}
+.fb-tutorial-disclosure .ico { flex: none; margin-top: 1px; }
+.fb-tutorial-directory {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(232px, 100%), 1fr)); gap: 8px;
+}
+.fb-tutorial-topic {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 10px;
+  text-align: start; align-items: start; font: inherit; overflow-wrap: anywhere; cursor: pointer;
+  color: var(--text-1); background: var(--control-bg); border: 1px solid var(--control-border);
+  border-radius: var(--r-md); scroll-margin-block: 6px;
+}
+.fb-tutorial-topic:hover { background: var(--surface-hover); border-color: var(--accent-border); }
+.fb-tutorial-topic-main { display: grid; gap: 4px; }
+.fb-tutorial-topic-main strong { font-size: 13px; line-height: 18px; }
+.fb-tutorial-topic-icon {
+  display: grid; place-items: center; width: 26px; height: 26px;
+  color: var(--text-1); border-radius: var(--r-sm); background: var(--accent-soft);
+}
+.fb-tutorial-arrow { align-self: center; color: var(--text-2); }
+.fb-tutorial-topic[data-tutorial-state="practiced"] .fb-tutorial-status { color: var(--success); }
+.fb-tutorial-topic:focus-visible, .fb-tutorial-nav:focus-visible, .fb-tutorial .btn:focus-visible {
+  outline: 2px solid var(--accent-border); outline-offset: 1px;
+}
+@media (forced-colors: active) {
+  .fb-tutorial-topic:focus-visible, .fb-tutorial-nav:focus-visible, .fb-tutorial .btn:focus-visible {
+    outline-color: Highlight;
+  }
+}
 .fb-tutorial-sample { user-select: text; overflow-wrap: anywhere; padding: 8px 11px;
   margin-bottom: 8px; border-radius: var(--r-md); color: var(--text-1); background: var(--control-bg); }
 .fb-tutorial-instructions { margin: 0 0 8px; padding-inline-start: 20px; font-size: 13px;

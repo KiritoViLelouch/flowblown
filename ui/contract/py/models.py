@@ -355,6 +355,7 @@ class Onboarding(TypedDict):
 
 class Tutorial(TypedDict):
     step: int
+    directory: bool
     viewed: list[int]
     completed: list[TutorialEvent]
     shortcuts: TutorialShortcuts
@@ -368,7 +369,7 @@ class Tutorial(TypedDict):
     history: bool
 
 
-type TutorialEvent = Literal['selection', 'manual', 'whole_field', 'continuation', 'suffix_copy', 'append', 'selection_choice', 'compare', 'rewrite', 'result_model', 'copy', 'replace', 'double_replace', 'undo', 'reopen', 'dot_action', 'shortcut', 'theme', 'glass', 'voice_transcript', 'voice_rewrite', 'voice_result', 'portrait_correct', 'portrait_pause', 'history_filter', 'industrial', 'local_check']
+type TutorialEvent = Literal['selection', 'manual', 'whole_field', 'continuation', 'suffix_copy', 'append', 'selection_choice', 'compare', 'rewrite', 'result_model', 'copy', 'replace', 'double_replace', 'undo', 'reopen', 'dot_action', 'shortcut', 'theme', 'glass', 'voice_transcript', 'voice_rewrite', 'voice_result', 'portrait_correct', 'portrait_pause', 'history_filter', 'industrial', 'local_check', 'continuation_prefill', 'replace_button', 'copy_fallback', 'dot_optimize', 'dot_capsule', 'dot_reopen', 'dot_settings', 'dot_quit', 'voice_append', 'voice_append_undo', 'impression_import', 'impression_control']
 
 
 class TutorialShortcuts(TypedDict):
@@ -1007,7 +1008,9 @@ class Args_shortcut_action(TypedDict):
 
 
 class Args_tutorial(TypedDict):
-    command: Literal['open', 'practice', 'skip_setup', 'next', 'back', 'start', 'reset']
+    command: Literal['open', 'practice', 'skip_setup', 'select', 'directory', 'next', 'back', 'skip', 'start', 'replay', 'reset', 'exit']
+    lesson: NotRequired[int]
+    draft: NotRequired[str]
     page: NotRequired[Literal['appearance', 'draft', 'general', 'history', 'language', 'memory', 'models', 'privacy', 'profiles', 'providers', 'shortcuts']]
 
 

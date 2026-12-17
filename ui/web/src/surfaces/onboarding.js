@@ -52,7 +52,7 @@ export function onboarding(kit, model) {
     name.after(identity);
   }
   if (model.tutorial) {
-    mountTutorial(kit, root, model.tutorial, kit.t('Practice guide', '练习中心'));
+    mountTutorial(kit, root, model.tutorial);
     return root;
   }
   action(root, '.onb-foot .primary', step === 4 ? 'onboarding_finish' : 'onboarding_next');
@@ -189,9 +189,9 @@ export function onboarding(kit, model) {
     const practice = root.ownerDocument.createElement('button');
     practice.type = 'button';
     practice.className = 'btn secondary sm';
-    practice.textContent = kit.t('Practice guide', '练习中心');
+    practice.textContent = kit.t('Tutorials', '功能教程');
     root.querySelector('.onb-foot .primary')?.before(practice);
-    setAction(practice, 'tutorial', { command: 'practice' });
+  setAction(practice, 'tutorial', { command: 'practice' });
   }
   return root;
 }

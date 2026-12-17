@@ -5,7 +5,7 @@ from unittest import TestCase
 from unittest.mock import Mock
 
 from ui_fixture import UIFixture
-from ui.contract.py.transport import FakeShell
+from ui.contract.py.transport import ContractError, FakeShell
 from ui.web_runtime import ContinuationState, WebRuntime
 from undo_replacement import EditorState
 
@@ -33,9 +33,12 @@ class TutorialTests(TestCase):
     def click(self, surface, intent, **args):
         self.shell.emit("intent", surface_id=self.runtime.surface_ids[surface], name=intent, args=args)
 
-    def open_practice(self):
+    def open_practice(self, surface="settings"):
         self.runtime.dispatch(("settings",))
-        self.click("settings", "tutorial", command="open")
+        self.click(surface, "tutorial", command="open")
+
+    def select_lesson(self, lesson=0):
+        self.click("onboarding", "tutorial", command="select", lesson=lesson)
 
     def model(self):
         return self.runtime.models["onboarding"]["tutorial"]
@@ -75,20 +78,26 @@ class TutorialTests(TestCase):
         self.assertNotIn("onboarding", self.runtime.surface_ids)
         self.open_practice()
         self.assertEqual(self.model()["step"], 0)
+        self.assertTrue(self.model()["directory"])
+        self.assertEqual(self.model()["viewed"], [])
+        self.select_lesson()
         self.click("onboarding", "tutorial", command="next")
         self.assertEqual(self.model()["step"], 1)
         self.click("onboarding", "dismiss")
         self.reconnect()
         self.open_practice()
         self.assertEqual(self.model()["step"], 1)
+        self.assertTrue(self.model()["directory"])
         self.assertEqual(self.model()["completed"], [])
         self.assertEqual(self.model()["viewed"], [0, 1])
+        self.select_lesson(1)
         self.click("onboarding", "tutorial", command="back")
         self.assertEqual(self.model()["step"], 0)
         self.click("onboarding", "tutorial", command="next")
         self.click("onboarding", "tutorial", command="reset")
         self.assertEqual(self.model()["step"], 0)
-        self.assertEqual(self.model()["viewed"], [0])
+        self.assertTrue(self.model()["directory"])
+        self.assertEqual(self.model()["viewed"], [])
         self.assertEqual(Path(self.core.CONFIG_PATH).read_bytes(), original)
         self.assertEqual(set(json.loads(self.path.read_text(encoding="utf-8"))), {"step", "viewed", "completed"})
         self.core.run_enhancement_worker.assert_not_called()
@@ -97,6 +106,7 @@ class TutorialTests(TestCase):
     def test_practice_sees_real_current_selection_success_once(self):
         self.wire({"scenario": "development", "candidates": 1})
         self.open_practice()
+        self.select_lesson()
         self.click("onboarding", "tutorial", command="start")
         self.assertNotIn("onboarding", self.runtime.surface_ids)
         self.assertNotIn("settings", self.runtime.surface_ids)
@@ -117,7 +127,8 @@ class TutorialTests(TestCase):
         self.click("onboarding", "tutorial", command="practice")
         self.assertTrue(self.core.get_scenario())
         self.assertEqual(self.model()["step"], 0)
-        self.assertEqual(self.progress(), set())
+        self.assertTrue(self.model()["directory"])
+        self.assertFalse(self.path.exists())
         self.assertEqual(self.core._cfg["unrelated_legacy_setting"], 1)
         self.core.run_enhancement_worker.assert_not_called()
         self.core.set_clipboard_text.assert_not_called()
@@ -125,6 +136,7 @@ class TutorialTests(TestCase):
     def test_rejected_page_and_cancelled_result_cannot_award_completion(self):
         self.wire({"scenario": "development", "candidates": 1})
         self.open_practice()
+        self.select_lesson()
         self.click("onboarding", "tutorial", command="start", page="privacy")
         self.assertIn("onboarding", self.runtime.surface_ids)
         self.assertEqual(self.progress(), set())
@@ -140,6 +152,7 @@ class TutorialTests(TestCase):
     def test_copy_replacement_and_undo_require_their_real_success_events(self):
         self.wire({"scenario": "development", "candidates": 1})
         self.open_practice()
+        self.select_lesson()
         self.click("onboarding", "tutorial", command="start")
         def completed_result():
             self.finish(*self.new_result())
@@ -158,6 +171,10 @@ class TutorialTests(TestCase):
                    generation_token=card["generation_token"], require_selected=True)
         self.assertNotIn("replace", self.progress())
         self.assertNotIn("double_replace", self.progress())
+        self.assertNotIn("copy_fallback", self.progress())
+        fallback = self.runtime.models["result"]["candidates"][0]
+        self.click("result", "copy", index=0, candidate_token=fallback["candidate_token"])
+        self.assertIn("copy_fallback", self.progress())
 
         card = completed_result()
         token = "synthetic-undo"
@@ -170,10 +187,16 @@ class TutorialTests(TestCase):
                                            self.runtime.dispatch(("undo_result", token, "undo_restored")))
         self.click("toast", "undo")
         self.assertIn("undo", self.progress())
+        self.assertNotIn("replace_button", self.progress())
+
+        card = completed_result()
+        self.click("result", "replace", index=0, candidate_token=card["candidate_token"])
+        self.assertIn("replace_button", self.progress())
 
     def test_continuation_and_suffix_copy_track_different_verified_outcomes(self):
         self.wire({"scenario": "development"})
         self.open_practice()
+        self.select_lesson(2)
         self.click("onboarding", "tutorial", command="start")
         state = ContinuationState((501, 502), None, self.runtime.clock(),
                                   settings=self.core.continuation_settings(),
@@ -200,8 +223,7 @@ class TutorialTests(TestCase):
     def test_real_appearance_and_portrait_links_keep_consent_independent(self):
         self.wire({"scenario": "development"})
         self.open_practice()
-        for _ in range(5):
-            self.click("onboarding", "tutorial", command="next")
+        self.select_lesson(5)
         self.click("onboarding", "tutorial", command="start", page="appearance")
         self.assertEqual(self.runtime.models["settings"]["page"], "appearance")
         self.assertEqual(self.progress(), set())
@@ -212,8 +234,7 @@ class TutorialTests(TestCase):
         self.assertEqual(self.progress(), {"theme", "glass"})
         self.click("settings", "settings", page="general")
         self.click("settings", "tutorial", command="open")
-        self.click("onboarding", "tutorial", command="next")
-        self.click("onboarding", "tutorial", command="next")
+        self.select_lesson(7)
         self.click("onboarding", "tutorial", command="start", page="memory")
         memory = self.runtime.models["memory"]
         self.assertFalse(any(memory["portrait"]["policy"].values()))
@@ -229,3 +250,67 @@ class TutorialTests(TestCase):
         self.assertIn("portrait_pause", self.progress())
         self.assertNotIn("sample reviews", self.path.read_text(encoding="utf-8"))
         self.core.set_clipboard_text.assert_not_called()
+
+    def test_memory_navigation_jumps_skips_and_returns_without_practicing(self):
+        self.wire({"scenario": "writing"})
+        self.runtime._show_settings("memory")
+        self.click("memory", "tutorial", command="open")
+        self.assertTrue(self.model()["directory"])
+        self.assertNotIn("memory", self.runtime.surface_ids)
+        self.click("onboarding", "tutorial", command="start", page="providers")
+        self.click("onboarding", "tutorial", command="next")
+        with self.assertRaises(ContractError):
+            self.click("onboarding", "tutorial", command="select", lesson=99)
+        self.click("onboarding", "tutorial", command="select", lesson=10, page="memory")
+        self.assertTrue(self.model()["directory"])
+        self.assertFalse(self.path.exists())
+        self.select_lesson(10)
+        self.assertFalse(self.model()["directory"])
+        self.click("onboarding", "tutorial", command="skip")
+        self.assertTrue(self.model()["directory"])
+        self.select_lesson(7)
+        self.click("onboarding", "tutorial", command="directory")
+        self.assertTrue(self.model()["directory"])
+        self.click("onboarding", "tutorial", command="replay")
+        self.assertEqual(self.model()["viewed"], [0, 7, 10])
+        self.assertEqual(self.model()["step"], 0)
+        self.click("onboarding", "tutorial", command="exit")
+        self.assertIn("memory", self.runtime.surface_ids)
+        self.assertEqual(self.progress(), set())
+        self.core.run_enhancement_worker.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_b08_progress_keeps_keys_without_awarding_new_keys(self):
+        self.wire({"scenario": "writing"})
+        self.path.write_text(json.dumps({"step": 6, "viewed": [0, 6],
+                                         "completed": ["voice_rewrite", "dot_action"]}), encoding="utf-8")
+        self.reconnect()
+        self.open_practice()
+        self.assertEqual(self.model()["step"], 6)
+        self.assertEqual(self.model()["viewed"], [0, 6])
+        self.assertEqual(self.model()["completed"], ["dot_action", "voice_rewrite"])
+
+    def test_navigation_from_draft_preserves_its_text_without_starting_practice(self):
+        self.wire({"scenario": "writing"})
+        self.runtime._show_settings("draft")
+        self.click("settings", "tutorial", command="open", draft=DRAFT)
+        self.assertTrue(self.model()["directory"])
+        self.click("onboarding", "tutorial", command="exit")
+        self.assertEqual(self.runtime.models["settings"]["page"], "draft")
+        self.assertEqual(self.runtime.manual_draft, DRAFT)
+        self.assertFalse(self.path.exists())
+        self.core.run_enhancement_worker.assert_not_called()
+
+    def test_late_generation_cannot_fill_reset_or_replayed_progress(self):
+        self.wire({"scenario": "development", "candidates": 1})
+        self.open_practice()
+        self.select_lesson()
+        self.click("onboarding", "tutorial", command="start")
+        session, request = self.new_result()
+        self.runtime._show_settings("general")
+        self.click("settings", "tutorial", command="open")
+        self.click("onboarding", "tutorial", command="reset")
+        self.click("onboarding", "tutorial", command="replay")
+        self.click("onboarding", "tutorial", command="start")
+        self.finish(session, request)
+        self.assertEqual(self.progress(), set())

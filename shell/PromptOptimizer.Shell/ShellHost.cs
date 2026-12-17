@@ -228,8 +228,10 @@ internal sealed class ShellHost
                 bool returnReview = parameters.TryGetProperty("return_review", out var returns) && returns.GetBoolean();
                 bool appearancePage = kind == SurfaceKind.Settings && viewModel.TryGetProperty("page", out var page)
                     && page.ValueKind == JsonValueKind.String && page.GetString() == "appearance";
+                bool tutorial = kind == SurfaceKind.Onboarding && viewModel.TryGetProperty("tutorial", out var guide)
+                    && guide.ValueKind == JsonValueKind.Object;
                 await Manager.ShowAsync(id, kind, line, anchor, replaces, guardedFocus, deferFocus, appearancePage,
-                    returnReview);
+                    returnReview, tutorial);
                 break;
             }
             case "surface.update":

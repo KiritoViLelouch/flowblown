@@ -77,11 +77,12 @@ function mount(next, fresh) {
     const oldDraft = oldSidebar?.querySelector('[data-nav="draft"]');
     const newDraft = newSidebar?.querySelector('[data-nav="draft"]');
     if (newDraft && !oldDraft) {
-      const first = oldSidebar.querySelector('[data-nav], .nav-label');
+      const first = oldSidebar.querySelector('[data-nav]:not([data-nav="tutorial"]), .nav-label');
       oldSidebar.insertBefore(newDraft, first ?? oldSidebar.querySelector('.grow'));
     } else if (!newDraft && oldDraft) oldDraft.remove();
     if (newSidebar && !newSidebar.querySelector('[data-nav="voice"]')) oldSidebar?.querySelector('[data-nav="voice"]')?.remove();
     for (const item of win.querySelectorAll('.sidebar [data-nav]')) {
+      if (item.dataset.act === 'tutorial') continue;
       const active = item.dataset.nav === selected;
       item.classList.toggle('active', active);
       item.setAttribute('aria-selected', String(active));
@@ -387,7 +388,7 @@ function intent(name, args = {}) {
   let payload = args;
   if (surface?.type === 'settings' && surface.model.page === 'draft') {
     const field = root.querySelector('#fb-draft');
-    if ((name === 'settings' || name === 'dismiss') && field) {
+    if ((name === 'settings' || name === 'dismiss' || name === 'tutorial' && args.command === 'open') && field) {
       if (!draftFitsBridge(field)) {
         cancelNavigation();
         return;

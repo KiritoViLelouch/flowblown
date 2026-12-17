@@ -133,6 +133,43 @@ class ImpressionTests(ManualFixture):
             db.execute("UPDATE aoi_meta SET last_injection=NULL,enabled=0,revision=revision+1 WHERE id=1")
         self.assertEqual(digest(self.core.aoi_store, "writing", None)["impressions"], [])
 
+    def test_tutorial_import_is_local_current_scope_and_requires_confirmed_save(self):
+        self.intent("memory", "tutorial", command="open")
+        self.intent("onboarding", "tutorial", command="select", lesson=10)
+        self.intent("onboarding", "tutorial", command="start", page="memory")
+        progress = self.runtime.tutorial.completed
+        self.open_import()
+        self.preview("chatgpt", STYLE)
+        self.save(accept=False)
+        self.intent("confirm", "dismiss")
+        self.assertEqual(progress, set())
+        self.save()
+        self.assertEqual(progress, {"impression_import"})
+        self.action(self.portrait()["impressions"][0], "pause")
+        self.assertTrue({"impression_import", "impression_control"} <= progress)
+        self.assertFalse(any(self.portrait()["policy"].values()))
+        self.assertNotIn(STYLE, self.runtime.tutorial.path.read_text(encoding="utf-8"))
+        self.core.get_clipboard_text.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_tutorial_stale_import_binding_or_epoch_cannot_award_progress(self):
+        self.runtime.tutorial.epoch = object()
+        self.open_import()
+        self.preview("claude", STYLE)
+        self.save(accept=False)
+        self.core.set_scenario("learning")
+        self.intent("confirm", "accept")
+        self.assertEqual(self.runtime.tutorial.completed, set())
+        self.assertEqual(digest(self.core.aoi_store, "writing", None)["impressions"], [])
+        self.runtime._show_settings("memory")
+        self.open_import()
+        self.preview("claude", STYLE)
+        self.save(accept=False)
+        self.runtime.tutorial.epoch = object()
+        self.intent("confirm", "accept")
+        self.assertEqual(self.runtime.tutorial.completed, set())
+        self.assertEqual(len(digest(self.core.aoi_store, "learning", None)["impressions"]), 1)
+
     def test_upgrade_preserves_preimport_preferences_and_permissions(self):
         with TemporaryDirectory() as target:
             old = Store(Path(target) / "aoi.db")

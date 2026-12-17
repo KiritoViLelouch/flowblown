@@ -3277,7 +3277,10 @@
     "Args_tutorial": {
       "type": "object",
       "properties": {
-        "command": { "enum": ["open", "practice", "skip_setup", "next", "back", "start", "reset"] },
+        "command": { "enum": ["open", "practice", "skip_setup", "select", "directory", "next", "back", "skip",
+                               "start", "replay", "reset", "exit"] },
+        "lesson": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "draft": { "type": "string", "maxLength": 12000 },
         "page": { "enum": ["appearance", "draft", "general", "history", "language", "memory", "models",
                             "privacy", "profiles", "providers", "shortcuts"] }
       },
