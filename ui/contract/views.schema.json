@@ -59,7 +59,9 @@
         },
         "fail": {
           "type": "boolean"
-        }
+        },
+        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
+        "retry_replace": { "type": "boolean" }
       },
       "required": [
         "app"
@@ -585,6 +587,7 @@
         "transcript": { "type": "string", "maxLength": 12000 },
         "transcript_limited": { "type": "boolean" },
         "append_status": { "enum": ["", "no_target", "listening", "ready", "detached", "appending", "appended", "capacity", "not_written", "unconfirmed", "unconfirmed_clipboard", "clipboard_unavailable"] },
+        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
         "append_original": { "type": "string", "maxLength": 241 },
         "append_suffix": { "type": "string", "maxLength": 12001 },
         "copy_status": { "enum": ["copied", "copy_failed"] },
@@ -977,7 +980,8 @@
         "detached": { "type": "boolean" },
         "status": { "enum": ["", "busy", "selection_changed", "preferences_changed", "input_budget",
                               "invalid_response", "failed", "auth", "timeout", "ratelimit", "offline",
-                              "copied", "copy_failed", "append_blocked", "append_unconfirmed"] },
+                              "copied", "copy_failed", "append_blocked", "append_unconfirmed", "clipboard_refused"] },
+        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
         "memory": { "enum": ["general", "available", "confirmed"] },
         "failure": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/FailureReason" }] },
         "route": { "type": "string", "maxLength": 256 }

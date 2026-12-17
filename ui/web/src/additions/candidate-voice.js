@@ -1,6 +1,7 @@
 
 import { escape, fragment } from '../surfaces/shared.js';
 import { recordingControls, wireVoiceStatus } from './manual-draft.js';
+import { clipboardReason } from './result-data.js';
 
 const active = new Set(['opening', 'recording', 'transcribing', 'installing', 'sending']);
 
@@ -49,7 +50,9 @@ export function mountCandidateVoice(kit, mount, anchor, model, review = false) {
     not_written: [t('The editor did not accept the text. You can copy the transcript.', '编辑器未接收转写，可复制转写。'), 'error'],
     unconfirmed: [t('Could not verify the append. Check the editor before using the transcript again.', '无法确认追加结果。再次使用转写前，请先检查原编辑器。'), 'error'],
     unconfirmed_clipboard: [t('Could not verify the paste. Check the editor before trying again. The clipboard may still contain the transcript.', '无法确认粘贴结果。请先检查原编辑器，剪贴板可能仍暂存着转写。'), 'error'],
-    clipboard_unavailable: [t('Safe paste is unavailable for this field. You can copy the transcript.', '此编辑框暂无法安全粘贴，可复制转写。'), 'error'],
+    clipboard_unavailable: [
+      clipboardReason(kit, voice.writeback_reason) + ' ' + t('You can copy the transcript to paste manually.', '可复制转写后手动粘贴。'),
+      'error'],
   }[voice.append_status];
   const message = (canUse || transferring ? appendMessage : undefined) ?? {
     ready: [t('Transcript ready.', '转写已就绪。'), 'ok'],

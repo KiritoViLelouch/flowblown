@@ -6,6 +6,8 @@ export interface EditorTarget {
   fresh?: string;
   limits_unknown?: boolean;
   fail?: boolean;
+  writeback_reason?: WritebackReason;
+  retry_replace?: boolean;
 }
 
 
@@ -146,6 +148,7 @@ export interface CandidateVoice {
   transcript?: string;
   transcript_limited?: boolean;
   append_status?: "" | "no_target" | "listening" | "ready" | "detached" | "appending" | "appended" | "capacity" | "not_written" | "unconfirmed" | "unconfirmed_clipboard" | "clipboard_unavailable";
+  writeback_reason?: WritebackReason;
   append_original?: string;
   append_suffix?: string;
   copy_status?: "copied" | "copy_failed";
@@ -247,7 +250,8 @@ export interface Continuation {
   can_append: boolean;
   editor_limits_known: boolean;
   detached: boolean;
-  status: "" | "busy" | "selection_changed" | "preferences_changed" | "input_budget" | "invalid_response" | "failed" | "auth" | "timeout" | "ratelimit" | "offline" | "copied" | "copy_failed" | "append_blocked" | "append_unconfirmed";
+  status: "" | "busy" | "selection_changed" | "preferences_changed" | "input_budget" | "invalid_response" | "failed" | "auth" | "timeout" | "ratelimit" | "offline" | "copied" | "copy_failed" | "append_blocked" | "append_unconfirmed" | "clipboard_refused";
+  writeback_reason?: WritebackReason;
   memory: "general" | "available" | "confirmed";
   failure?: "" | FailureReason;
   route: string;

@@ -104,6 +104,16 @@ test('a detached or manual recording offers recovery without exposing confirmati
   }
 });
 
+test('a clipboard refusal names the clipboard problem and keeps explicit Copy transcript', () => {
+  const model = view('ready');
+  Object.assign(model.candidate_voice, { transcript: 'Synthetic follow-up.', append_status: 'clipboard_unavailable',
+    writeback_reason: 'clipboard_busy' });
+  const { panel, status } = render(model);
+  assert.match(status.textContent, /剪贴板正被占用.*手动粘贴/);
+  assert.ok(button(panel, 'copy_transcript'));
+  assert.equal(button(panel, 'append'), undefined);
+});
+
 test('advancing review voice states reveal the panel in its own column without repeat scrolling', () => {
   const main = {
     scrollTop: 110, clientTop: 0, clientHeight: 240,

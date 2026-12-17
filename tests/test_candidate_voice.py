@@ -159,6 +159,21 @@ class CandidateVoiceTests(ManualFixture):
         self.core.run_enhancement_worker.assert_not_called()
         self.core.set_clipboard_text.assert_not_called()
 
+    def test_clipboard_refusal_keeps_its_reason_and_the_transcript(self):
+        self.selected_editor()
+        self.record(source=501)
+        self.core._apply_choice.side_effect = lambda *args, report_outcome, **kwargs: report_outcome(
+            "copy_only", "Synthetic editor", reason="clipboard_unsupported")
+        self.voice("append", hwnd=501)
+        self.jobs.pop()()
+        voice = self.model()["candidate_voice"]
+        self.assertEqual((voice["append_status"], voice["writeback_reason"], voice["transcript"]),
+                         ("clipboard_unavailable", "clipboard_unsupported", SPOKEN))
+        self.voice("append", hwnd=501)
+        self.assertEqual(self.jobs, [])
+        self.core.set_clipboard_text.assert_not_called()
+        self.core.run_enhancement_worker.assert_not_called()
+
     def test_tutorial_voice_feedback_and_late_append_do_not_count_as_direct_append(self):
         tutorial = self.runtime.tutorial
         tutorial.epoch = object()

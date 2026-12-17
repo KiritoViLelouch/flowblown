@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import voice_assets
 from local_voice import Dictation, VoiceError
+from windows_paste import CLIPBOARD_REFUSALS
 from windows_uia_edit import UIA_RANGE
 
 ERRORS = frozenset({"denied", "no_device", "busy", "too_short", "quiet",
@@ -254,6 +255,8 @@ class CandidateVoiceActions(VoiceActions):
             if len(self.transcript) > self.MAX_TRANSCRIPT:
                 view["transcript_limited"] = True
             view["append_status"] = self.append_status
+            if self.writeback_reason:
+                view["writeback_reason"] = self.writeback_reason
             if self.selection is not None and self.append_status in {"ready", "appending"}:
                 view["append_original"] = ("…" if len(picker.original) > 240 else "") + picker.original[-240:]
                 view["append_suffix"] = self._suffix(picker.original)
@@ -342,6 +345,7 @@ class CandidateVoiceActions(VoiceActions):
             self.selection.watch.close()
             self.selection = None
         self.append_status = status
+        self.writeback_reason = None
 
     def check_focus(self):
         if self.selection is not None and self.transfer is None and not self.selection.watch.valid():
@@ -421,11 +425,12 @@ class CandidateVoiceActions(VoiceActions):
                     and self.scope == scope and self.token == token and self._owner() == owner
                     and picker.target == selection.target and picker.validate_editor is selection.guard)
 
-        def complete(status, undo=None):
+        def complete(status, undo=None, *, reason=None):
             if not live():
                 return
             self.transfer = None
             self._detach(status)
+            self.writeback_reason = reason if reason in CLIPBOARD_REFUSALS else None
             if status == "appended" and undo:
                 ui.tutorial.record("voice_append", epoch=epoch)
                 ui._tutorial_voice_undo = (undo, epoch)
@@ -456,11 +461,11 @@ class CandidateVoiceActions(VoiceActions):
             def report(kind, _app, undo=None, copied=False, *, reason=None):
                 status = {"verified": "appended", "append_blocked": "capacity", "copy_only": "detached",
                           "not_replaced": "not_written"}.get(kind, "unconfirmed")
-                if reason and reason.startswith("clipboard_"):
+                if kind == "copy_only" and reason in CLIPBOARD_REFUSALS:
                     status = "clipboard_unavailable"
                 if reason == "clipboard_staged":
                     status = "unconfirmed_clipboard"
-                ui.post(lambda: complete(status, undo))
+                ui.post(lambda: complete(status, undo, reason=reason))
 
             try:
                 if not permitted():

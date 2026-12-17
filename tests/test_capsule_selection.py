@@ -176,6 +176,28 @@ class CapsuleFixture(TestCase):
                          (field.text, expected + " Add a verification step.", self.target))
         self.assertEqual(self.core._apply_choice.call_args.kwargs["continuation"], field)
 
+    def test_continuation_can_retry_a_refused_clipboard_without_generating_again(self):
+        field = self.ready_continuation("Line one.\nLine two.", "Line one.\nLine two.",
+                                       identity=("uia_rich", 501, 8, self.identity))
+        previous = self.runtime.continuation.version
+        self.core._apply_choice.side_effect = lambda *args, report_outcome, **kwargs: report_outcome(
+            "copy_only", "Synthetic editor", reason="clipboard_busy")
+        self.continuation_intent("append")
+        model = self.shell.model("review")["continuation"]
+        self.assertEqual((model["status"], model["writeback_reason"], model["can_append"], model["prefix"]),
+                         ("clipboard_refused", "clipboard_busy", True, field.text))
+        self.continuation_intent("append", version=previous)
+        self.assertEqual(self.core._apply_choice.call_count, 1)
+        self.core._apply_choice.side_effect = lambda *args, report_outcome, **kwargs: report_outcome(
+            "unconfirmed", "Synthetic editor", reason="clipboard_changed")
+        self.continuation_intent("append")
+        model = self.shell.model("review")["continuation"]
+        self.assertEqual((model["status"], model["writeback_reason"], model["can_append"]),
+                         ("append_unconfirmed", "clipboard_changed", False))
+        self.assertEqual(self.core._apply_choice.call_count, 2)
+        self.core.run_continuation.assert_called_once()
+        self.core.set_clipboard_text.assert_not_called()
+
     def test_scoped_rich_continuation_offers_append_and_waits_for_confirmation(self):
         draft = "Original first line.\nCurrent draft."
         field = self.ready_continuation(draft, draft, identity=("uia_rich", 501, 8, self.identity))

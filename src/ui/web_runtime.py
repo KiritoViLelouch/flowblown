@@ -23,6 +23,7 @@ from .web_tutorial import TutorialActions
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
 from prompt_profiles import PreferenceError
 from undo_replacement import EditorState, fingerprint
+from windows_paste import CLIPBOARD_REFUSALS
 from windows_uia_edit import UIA_BACKENDS, UIA_RANGE
 from .contract.py.models import WritebackReason
 from .contract.py.transport import ContractError, ShellTransport, notification, validate, validate_view
@@ -70,6 +71,8 @@ class PickerState:
     candidates: list[dict] = field(default_factory=list, repr=False)
     fresh: str | None = field(default=None, repr=False)
     failed_app: str | None = None
+    writeback_reason: str | None = None
+    replace_retry: tuple | None = field(default=None, repr=False)
     reopened: int = 0
     selected: int = 0
     mode: str = "compact"
@@ -119,6 +122,17 @@ class Confirmation:
     picker: PickerState | None
 
 
+@dataclass(frozen=True, repr=False)
+class ReplaceTicket:
+    epoch: object
+    gesture: bool
+    voice: bool
+    target: tuple
+    fresh: str | None
+    validator: Callable | None
+    generation: str | None
+
+
 @dataclass(frozen=True)
 class WindowFocus:
     surface: str
@@ -154,6 +168,7 @@ class ContinuationState:
     suffix: str = ""
     status: str = ""
     failure: str = ""
+    writeback_reason: str | None = None
     phase: str = "opening"
     window: int | None = None
     handoff: bool = False
@@ -665,6 +680,7 @@ class WebRuntime(SettingsActions):
                                   "editor_limits_known": bool(state.field and state.field.identity[0] not in UIA_BACKENDS),
                                   "detached": state.detached, "status": state.status, "memory": memory,
                                   "failure": state.failure,
+                                  **({"writeback_reason": state.writeback_reason} if state.writeback_reason else {}),
                                   "route": f"{PROVIDER_NAMES.get(provider, provider)} · {model_name(state.settings.model)}",
                               }}, state.anchor)
 
@@ -679,6 +695,7 @@ class WebRuntime(SettingsActions):
             state.suffix, state.phase = "", "input"
             state.status = "selection_changed" if state.detached else "preferences_changed"
             state.failure = ""
+            state.writeback_reason = None
         if state.phase == "input":
             self._render_continuation(state)
 
@@ -709,6 +726,7 @@ class WebRuntime(SettingsActions):
             if state.phase in {"input", "ready"}:
                 state.version += 1
                 state.status = "selection_changed"
+                state.writeback_reason = None
                 self._render_continuation(state)
 
     def _valid_continuation_window(self, hwnd):
@@ -789,7 +807,7 @@ class WebRuntime(SettingsActions):
         version = state.version
         ticket = self.continuation_request = (state, version)
         state.tutorial_epoch = self.tutorial.epoch
-        state.phase, state.status, state.failure = "generating", "", ""
+        state.phase, state.status, state.failure, state.writeback_reason = "generating", "", "", None
         if state.field is None:
             state.memory = None
         state.handoff = state.field is not None
@@ -889,6 +907,7 @@ class WebRuntime(SettingsActions):
         state.version += 1
         version = state.version
         state.phase, state.status = "transferring", ""
+        state.writeback_reason = None
         state.handoff = action == "append"
         prefix, suffix = state.prefix, state.suffix
         self._render_continuation(state)
@@ -898,9 +917,9 @@ class WebRuntime(SettingsActions):
             return (self._live_continuation(state, version)
                     and core.continuation_current(state.settings, state.memory))
 
-        def complete(status, token=None):
+        def complete(status, token=None, *, reason=None):
             self.post(lambda: self._finish_continuation_transfer(
-                state, version, status, token, action=action, epoch=tutorial_epoch))
+                state, version, status, token, action=action, epoch=tutorial_epoch, reason=reason))
 
         def transfer():
             try:
@@ -911,10 +930,12 @@ class WebRuntime(SettingsActions):
                     complete("selection_changed")
                     return
                 if action == "append":
-                    def report(kind, _app, token=None, copied=False):
+                    def report(kind, _app, token=None, copied=False, *, reason=None):
                         status = {"copy_only": "selection_changed", "append_blocked": "append_blocked",
                                   "verified": "appended"}.get(kind, "append_unconfirmed")
-                        complete(status, token)
+                        if kind == "copy_only" and reason in CLIPBOARD_REFUSALS:
+                            status = "clipboard_refused"
+                        complete(status, token, reason=reason)
                     core._apply_choice(state.field.text, prefix + suffix, state.target,
                                        continuation=state.field,
                                        validate_editor=lambda: not state.detached and permitted(), report_outcome=report)
@@ -931,7 +952,7 @@ class WebRuntime(SettingsActions):
 
         self.submit(transfer)
 
-    def _finish_continuation_transfer(self, state, version, status, token, *, action=None, epoch=None):
+    def _finish_continuation_transfer(self, state, version, status, token, *, action=None, epoch=None, reason=None):
         if status == "appended" and token:
             if self._live_continuation(state, version):
                 self.tutorial.record("append", epoch=epoch)
@@ -948,6 +969,7 @@ class WebRuntime(SettingsActions):
         self._resume_continuation(state)
         state.version += 1
         state.status = status
+        state.writeback_reason = reason if reason in CLIPBOARD_REFUSALS else None
         if status == "preferences_changed":
             state.settings = self.core.continuation_settings()
             state.suffix, state.memory, state.phase = "", None, "input"
@@ -1479,6 +1501,9 @@ class WebRuntime(SettingsActions):
                  "ready" if ready else "cancelled" if cancelled else
                  "timeout" if failed and all(card["status"] == "timeout" for card in failed) else "provider")
         target = "none"
+        retry = bool(picker.replace_retry and selected and selected["status"] == "ready"
+                     and selected.get("iteration") != "updating"
+                     and picker.replace_retry == (selected["candidate_token"], selected.get("generation_token")))
         if picker.manual:
             picker.target = picker.fresh = picker.failed_app = None
         elif picker.target:
@@ -1489,8 +1514,13 @@ class WebRuntime(SettingsActions):
                 target["fresh"] = picker.fresh if len(picker.fresh) <= 48 else picker.fresh[:47] + "…"
         elif picker.failed_app:
             target = {"app": picker.failed_app, "fail": True}
+        if isinstance(target, dict) and picker.writeback_reason:
+            target["writeback_reason"] = picker.writeback_reason
+            if retry:
+                target["retry_replace"] = True
         shared = {"original": picker.original, "candidates": entries, "target": target,
                   "can_replace": bool(visible and picker.target and not picker.selection_pending
+                                      and (picker.replace_retry is None or retry)
                                       and not picker.manual), "sel": picker.selected}
         if picker.manual:
             shared["manual"] = True
@@ -1557,7 +1587,10 @@ class WebRuntime(SettingsActions):
         if session:
             self.core.aoi_post(session, session.candidate_ids[0], "dismiss", action="dismiss", outcome="closed")
         entries = self._current_candidates(picker)
-        picker.target = picker.fresh = picker.failed_app = picker.validate_editor = picker.request = None
+        picker.target = picker.fresh = picker.validate_editor = picker.request = None
+        if reason == "replace_requested" or not picker.writeback_reason:
+            picker.failed_app = picker.writeback_reason = None
+        picker.replace_retry = None
         picker.voice_origin = None
         if any(card["status"] == "ready" for card in entries):
             self._clear_kept()
@@ -1618,6 +1651,7 @@ class WebRuntime(SettingsActions):
             self._render_picker()
             return
         picker.selection_pending = False
+        picker.writeback_reason = picker.replace_retry = None
         if target != picker.target or not text or selection_guard is not None:
             picker.validate_editor = selection_guard
         if text and text.strip() and target:
@@ -1636,22 +1670,26 @@ class WebRuntime(SettingsActions):
                     or self.picker is not None or self.continuation is not None):
                 return
             self.replace_ticket = None
-            epoch, gesture, voice = ticket
+            epoch, gesture, voice = ticket.epoch, ticket.gesture, ticket.voice
             if kind == "verified":
                 self.tutorial.record("replace", "double_replace" if gesture else "replace_button",
                                      "voice_result" if voice else "", epoch=epoch)
             else:
                 picker.tutorial_fallback = (candidate, epoch)
+                picker.failed_app = app or self.core.tr("app_unknown")
+                picker.writeback_reason = reason if reason in CLIPBOARD_REFUSALS else None
             choice = picker, index, candidate
         if (kind != "verified" and choice and self.picker is None and self.continuation is None
                 and not VISIBLE_BLOCKERS.intersection(self.surface_ids)):
-            # The Replace handoff hid this result. Restore it as a passive,
-            # copy-only result, while preserving any newer foreground view.
-            picker = choice[0]
+            # Recover the passive result without displacing newer views.
+            picker, _, candidate = choice
             self.kept = None
             self.picker = picker
             picker.mode, picker.reopened = "compact", 0
-            picker.failed_app = app or self.core.tr("app_unknown")
+            if (kind == "copy_only" and picker.writeback_reason and not copied
+                    and isinstance(ticket.validator, self.core._SelectionGuard) and ticket.validator.original):
+                picker.target, picker.fresh, picker.validate_editor = ticket.target, ticket.fresh, ticket.validator
+                picker.replace_retry = (candidate, ticket.generation)
             self._render_picker()
         self._dismiss("notice")
         # An outcome owns its Copy and Undo controls. Late clicks must keep their old address.
@@ -1723,14 +1761,19 @@ class WebRuntime(SettingsActions):
         if not self.ready or picker.manual or picker.target is None or picker.selection_pending:
             return
         card = cards[index]
+        retry = picker.replace_retry
+        if retry is not None and retry != (card["candidate_token"], card.get("generation_token")):
+            return
         text = card["text"]
-        target, draft = picker.target, picker.fresh or picker.original
-        validator = picker.validate_editor
+        target, fresh, validator = picker.target, picker.fresh, picker.validate_editor
+        draft = fresh or picker.original
         evidence = self._choice_evidence(picker, cards, index, "replace", "pending")
         # A row action may not match the previously highlighted candidate.
         picker.selected = index
         self._dismiss_picker("replace_requested")
-        ticket = self.replace_ticket = (self.tutorial.epoch, gesture, self._tutorial_voice_result(picker, index))
+        ticket = self.replace_ticket = ReplaceTicket(
+            self.tutorial.epoch, gesture, self._tutorial_voice_result(picker, index),
+            target, fresh, validator, card.get("generation_token"))
 
         def report(kind, app, token=None, copied=False, *, reason=None):
             choice = (picker, index, card["candidate_token"], ticket)
@@ -1739,7 +1782,12 @@ class WebRuntime(SettingsActions):
         def still_current():
             # A focus handoff and a selection re-read can each outlive the
             # shell which requested the write. Never reuse a newer connection.
-            return pending() and (validator is None or validator())
+            if not pending() or (validator is not None and not validator()):
+                return False
+            if retry is None:
+                return True
+            current = self._current_candidates(picker)[index]
+            return retry == (current["candidate_token"], current.get("generation_token"))
 
         def pending():
             return (self.ready and not self.closed and self.replace_ticket is ticket
@@ -2663,6 +2711,12 @@ class WebRuntime(SettingsActions):
         elif completed and name == "copy":
             self._copy(picker, cards, index)
         elif completed and name == "replace":
+            if picker.replace_retry is not None and (args.get("require_selected") or index != picker.selected
+                    or picker.editing or card.get("iteration") == "updating"
+                    or picker.replace_retry != (card["candidate_token"], args.get("generation_token"))
+                    or args.get("generation_token") != card.get("generation_token")):
+                self._candidate_changed()
+                return
             if args.get("require_selected") and (index != picker.selected or picker.editing
                     or card.get("iteration") == "updating"
                     or args.get("generation_token") != card.get("generation_token")):

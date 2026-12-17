@@ -85,6 +85,65 @@ export function generationArgs(card, index) {
   return { index, candidate_token: card.candidate_token, generation_token: card.generation_token };
 }
 
+export function clipboardReason(kit, reason) {
+  const { t } = kit;
+  return ({
+    clipboard_busy: t('The clipboard is busy.', '剪贴板正被占用。'),
+    clipboard_changed: t('The clipboard changed during the write.', '写入期间剪贴板内容发生变化。'),
+    clipboard_unsupported: t('The existing clipboard contents couldn’t be preserved.', '无法安全保留剪贴板中的现有内容。'),
+  })[reason] ?? '';
+}
+
+export function clipboardRetryAdvice(kit, reason) {
+  const { t } = kit;
+  return reason === 'clipboard_unsupported'
+    ? t('If you no longer need the clipboard contents, copy plain text from Notepad first.',
+      '确认不再需要当前剪贴板内容后，可先从记事本复制纯文本。')
+    : reason === 'clipboard_busy'
+      ? t('Wait for the clipboard to become available.', '请稍等剪贴板空闲。')
+      : '';
+}
+
+export function bindClipboardRecovery(kit, root, model, compact = false) {
+  const { t } = kit;
+  const reason = model.target?.writeback_reason;
+  const message = clipboardReason(kit, reason);
+  const row = root.querySelector('.target');
+  if (!message || !row) return;
+  const canRetry = model.can_replace && model.target.retry_replace;
+  const recovery = canRetry
+    ? t('Return to the same selection and retry, or copy and paste manually.',
+      '可回到同一选区后重试，也可复制后手动粘贴。')
+    : t('Check the editor, then copy and paste manually if needed.', '请先检查编辑器，需要时可复制后手动粘贴。');
+  const label = row.querySelector(':scope > span:not([class])');
+  if (label) {
+    label.textContent = [message, canRetry && clipboardRetryAdvice(kit, reason), recovery].filter(Boolean).join(' ');
+    label.setAttribute('role', 'status');
+    label.dataset.writebackReason = reason;
+  }
+  row.classList.add('warn');
+  if (compact) {
+    let recheck = row.querySelector('[data-act="use_selection"]');
+    if (!recheck) {
+      recheck = document.createElement('button');
+      recheck.className = 'btn ghost sm';
+      recheck.type = 'button';
+      recheck.dataset.act = 'use_selection';
+      row.append(recheck);
+    }
+    recheck.textContent = t('Recheck selection', '重新核对选区');
+  }
+  if (canRetry) {
+    const index = model.sel ?? 0;
+    const button = root.querySelector('[data-act="replace"]');
+    if (button && !button.disabled) {
+      button.textContent = t('Retry replacement', '重试替换');
+      button.title = button.textContent;
+      button.dataset.args = JSON.stringify(generationArgs(model.candidates[index], index));
+    }
+  }
+}
+
 export function batchRegenerate(kit, button, model, compact = false) {
   if (!button) return;
   if (!model.batch_token) {

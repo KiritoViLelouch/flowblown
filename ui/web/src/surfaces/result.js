@@ -1,4 +1,4 @@
-import { angleLabel, bindResult, candidateFailure, clarifyNoneTarget, failureMarkup, manualizeResult } from '../additions/result-data.js';
+import { angleLabel, bindClipboardRecovery, bindResult, candidateFailure, clarifyNoneTarget, failureMarkup, manualizeResult } from '../additions/result-data.js';
 import { mountCandidateVoice } from '../additions/candidate-voice.js';
 import { addCandidateCopyHint, markCandidateGesture } from '../additions/candidate-gesture.js';
 import { action, displayCandidates, escape, fragment, targetOf } from './shared.js';
@@ -103,9 +103,9 @@ export function result(kit, model) {
     candidate.dataset.act = 'select_candidate';
     candidate.dataset.args = JSON.stringify(args);
     action(candidate, '.tools', 'copy', args);
-    markCandidateGesture(candidate, kit, model, args.index);
+    if (!target?.writeback_reason) markCandidateGesture(candidate, kit, model, args.index);
   }
-  if (count === 1) markCandidateGesture(root.querySelector('.rtext'), kit, model, 0);
+  if (count === 1 && !target?.writeback_reason) markCandidateGesture(root.querySelector('.rtext'), kit, model, 0);
   for (const [index, value] of ['all', 'Concise', 'Detailed'].entries()) {
     action(root, `.detail-seg button:nth-child(${index + 1})`, 'set_filter', { detail: value });
   }
@@ -114,7 +114,8 @@ export function result(kit, model) {
   mountCandidateVoice(kit, head, head?.querySelector('[data-act="review"], [data-act="dismiss"]'), model);
   if (model.manual) manualizeResult(kit, root);
   else clarifyNoneTarget(kit, root, adaptedTarget);
-  addCandidateCopyHint(root.querySelector('.actbar'), kit, model);
+  if (target?.writeback_reason) bindClipboardRecovery(kit, root, model, true);
+  else addCandidateCopyHint(root.querySelector('.actbar'), kit, model);
   if (model.style_menu) {
     const filter = fragment(kit.styleMenu(options.styleF, count));
     for (const item of filter.querySelectorAll('[data-style]')) {

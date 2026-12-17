@@ -14,8 +14,12 @@ GMEM_MOVEABLE = 2
 # as byte buffers. Refuse to stage if any format cannot be preserved.
 MEMORY_FORMATS = {1, 7, 8, 13, 15, 16, 17}
 NAMED_FORMATS = {"HTML Format", "Rich Text Format", "Rich Text Format Without Objects",
-                 "text/html", "text/plain", "UTF8_STRING"}
+                 "text/html", "text/plain", "UTF8_STRING",
+                 "Chromium Web Custom MIME Data Format",
+                 "Chromium internal source RFH token",
+                 "Chromium internal source URL"}
 MAX_BACKUP = 16 * 1024 * 1024
+CLIPBOARD_REFUSALS = frozenset({"clipboard_busy", "clipboard_changed", "clipboard_unsupported"})
 
 
 class ClipboardStageError(RuntimeError):
@@ -80,31 +84,47 @@ class WindowsPaste:
         finally:
             self.user.CloseClipboard()
 
-    def _snapshot(self):
+    def _snapshot(self, sequence, owner):
         budget, fmt = MAX_BACKUP, 0
         while True:
+            # The app loads user32 with use_last_error=True. Zero is also the
+            # normal end of enumeration, so check its thread-local error.
             c.set_last_error(0)
             fmt = self.user.EnumClipboardFormats(fmt)
             if not fmt:
-                return c.get_last_error() == 0
+                if c.get_last_error():
+                    return self._refuse("clipboard_unsupported")
+                return True
             if fmt in self.originals or len(self.originals) >= 24:
-                return False
+                return self._refuse("clipboard_unsupported")
             if fmt not in MEMORY_FORMATS:
+                if not 0xC000 <= fmt <= 0xFFFF:
+                    return self._refuse("clipboard_unsupported")
                 name = c.create_unicode_buffer(128)
-                if (not self.user.GetClipboardFormatNameW(fmt, name, len(name))
-                        or name.value not in NAMED_FORMATS):
-                    return False
+                length = self.user.GetClipboardFormatNameW(fmt, name, len(name))
+                if length != len(name.value) or name.value not in NAMED_FORMATS:
+                    return self._refuse("clipboard_unsupported")
             handle = self.user.GetClipboardData(fmt)
+            # A read can ask Windows to render delayed data. Only stage a
+            # complete snapshot from the generation originally inspected.
+            if not self._matches_clipboard(sequence, owner):
+                return self._refuse("clipboard_changed")
             size = self.kernel.GlobalSize(handle) if handle else 0
             if not 0 < size <= budget:
-                return False
+                return self._refuse("clipboard_unsupported")
             address = self.kernel.GlobalLock(handle)
             if not address:
-                return False
+                return self._refuse("clipboard_unsupported")
             try:
-                self.originals[fmt] = self._allocate(address, size)
+                backup = self._allocate(address, size)
             finally:
                 self.kernel.GlobalUnlock(handle)
+            # GlobalAlloc may round the requested size. Compare both actual
+            # sizes before relying on opaque, byte-for-byte restoration.
+            if self.kernel.GlobalSize(backup) != size:
+                self.kernel.GlobalFree(backup)
+                return self._refuse("clipboard_unsupported")
+            self.originals[fmt] = backup
             budget -= size
 
     def _restore_open(self):
@@ -116,9 +136,12 @@ class WindowsPaste:
         if self.originals:
             raise RuntimeError("Incomplete clipboard restoration")
 
+    def _matches_clipboard(self, sequence, owner):
+        return (self.user.GetClipboardOwner() == owner
+                and self.user.GetClipboardSequenceNumber() == sequence)
+
     def _same_owner(self):
-        return bool(self.sequence and self.user.GetClipboardOwner() == self.window
-                    and self.user.GetClipboardSequenceNumber() == self.sequence)
+        return bool(self.sequence and self._matches_clipboard(self.sequence, self.window))
 
     def _owned_open(self):
         if not self._same_owner():
@@ -162,6 +185,7 @@ class WindowsPaste:
         before = self.user.GetClipboardSequenceNumber()
         if not before:
             return self._refuse("clipboard_busy")
+        owner = self.user.GetClipboardOwner()
         # HWND_MESSAGE is not visible and cannot activate or displace the editor.
         self.window = self.user.CreateWindowExW(0, "STATIC", "", 0, 0, 0, 0, 0, -3, None, None, None)
         if not self.window:
@@ -169,10 +193,10 @@ class WindowsPaste:
         self.data = text.encode("utf-16-le") + b"\0\0"
         self.pending = self._allocate(self.data, len(self.data))
         with self._open():
-            if before != self.user.GetClipboardSequenceNumber():
+            if not self._matches_clipboard(before, owner):
                 return self._refuse("clipboard_changed")
-            if not self._snapshot():
-                return self._refuse("clipboard_unsupported")
+            if not self._snapshot(before, owner):
+                return False
         # Never call an external UIA provider while holding the clipboard lock.
         if not check():
             return False
@@ -180,7 +204,7 @@ class WindowsPaste:
         if not self.user.OpenClipboard(self.window):
             return self._refuse("clipboard_busy")
         try:
-            if before != self.user.GetClipboardSequenceNumber():
+            if not self._matches_clipboard(before, owner):
                 return self._refuse("clipboard_changed")
             if not self.user.EmptyClipboard():
                 return self._refuse("clipboard_busy")
@@ -212,7 +236,7 @@ class WindowsPaste:
                                 self._restore_open()
                     except Exception:
                         if not self.restore_consumed:
-                            raise
+                            raise RuntimeError("Cannot restore clipboard") from None
                         self.log("writeback stage=clipboard code=restore_unavailable")
             finally:
                 for handle in self.originals.values():

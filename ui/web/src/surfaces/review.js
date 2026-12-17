@@ -1,10 +1,10 @@
 import { liveReview, manualizeReview } from '../additions/review-data.js';
-import { failureText } from '../additions/result-data.js';
+import { clipboardReason, clipboardRetryAdvice, failureText } from '../additions/result-data.js';
 import { action, displayCandidates, escape, fragment, targetOf } from './shared.js';
 
 function continuationReview(kit, model) {
   const { t, I } = kit;
-  const { phase, version, prefix, suffix, from_editor, can_append, editor_limits_known, detached, status, route, memory, failure } = model;
+  const { phase, version, prefix, suffix, from_editor, can_append, editor_limits_known, detached, status, route, memory, failure, writeback_reason } = model;
   const input = phase === 'input';
   const ready = phase === 'ready';
   const titles = {
@@ -49,6 +49,12 @@ function continuationReview(kit, model) {
       '点击生成后，草稿和匹配的已确认偏好会发送给所示模型。')}</span>`;
   const progress = phase === 'generating' ? t('Generating…', '正在生成…')
     : phase === 'transferring' ? t('Working…', '正在处理…') : '';
+  const retryAppend = ready && status === 'clipboard_refused' && can_append;
+  const clipboardStatus = ready && writeback_reason
+    ? [clipboardReason(kit, writeback_reason), retryAppend && clipboardRetryAdvice(kit, writeback_reason),
+      retryAppend ? t('Retry append or copy the continuation.', '可重试追加或复制续写。')
+        : t('Check the editor before pasting the continuation.', '手动粘贴续写前，请先检查原编辑器。')].filter(Boolean).join(' ')
+    : '';
   const root = fragment(`<section class="rwin po-live fb-continuation" aria-labelledby="continuation-title">
     <header class="rwin-head"><span class="brand" aria-hidden="true">${I('sparkle-solo')}</span>
       <span class="ttl" id="continuation-title">${t('Continue in my style', '按我的习惯接着写')}</span><span class="grow"></span>
@@ -68,12 +74,12 @@ function continuationReview(kit, model) {
           <div class="pane-body" data-continuation-suffix></div></div>` : ''}
       </div>
       <div class="rwin-foot">
-        <p class="t-caption fb-continuation-status" role="status" data-reason="${escape(failure ?? '')}">${failure && status !== 'selection_changed' ? failureText(kit, failure) :
-            titles[status] || progress || editorLimits || (input || (ready && !can_append) ? instructions : '')}</p>
+        <p class="t-caption fb-continuation-status" role="status" data-reason="${escape(writeback_reason ?? failure ?? '')}">${failure && status !== 'selection_changed' ? failureText(kit, failure) :
+            clipboardStatus || titles[status] || progress || editorLimits || (input || (ready && !can_append) ? instructions : '')}</p>
         <div class="po-bar">
           ${input && !detached ? generate : ''}
           ${input ? providerSettings : ''}
-          ${ready && can_append ? button('append', t('Confirm and append', '确认追加'), 'primary') : ''}
+          ${ready && can_append ? button('append', retryAppend ? t('Retry append', '重试追加') : t('Confirm and append', '确认追加'), 'primary') : ''}
           ${ready ? button('copy_suffix', t('Copy continuation', '复制续写')) : ''}
           ${ready ? button('copy_draft', t('Copy full draft', '复制完整草稿')) : ''}
           <button class="btn ghost sm" type="button" data-act="dismiss">${failure ? t('Close', '关闭') : t('Cancel', '取消')}</button>

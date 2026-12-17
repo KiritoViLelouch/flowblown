@@ -9,6 +9,8 @@ class EditorTarget(TypedDict):
     fresh: NotRequired[str]
     limits_unknown: NotRequired[bool]
     fail: NotRequired[bool]
+    writeback_reason: NotRequired[WritebackReason]
+    retry_replace: NotRequired[bool]
 
 
 class Candidate(TypedDict):
@@ -139,6 +141,7 @@ class CandidateVoice(TypedDict):
     transcript: NotRequired[str]
     transcript_limited: NotRequired[bool]
     append_status: NotRequired[Literal['', 'no_target', 'listening', 'ready', 'detached', 'appending', 'appended', 'capacity', 'not_written', 'unconfirmed', 'unconfirmed_clipboard', 'clipboard_unavailable']]
+    writeback_reason: NotRequired[WritebackReason]
     append_original: NotRequired[str]
     append_suffix: NotRequired[str]
     copy_status: NotRequired[Literal['copied', 'copy_failed']]
@@ -234,7 +237,8 @@ class Continuation(TypedDict):
     can_append: bool
     editor_limits_known: bool
     detached: bool
-    status: Literal['', 'busy', 'selection_changed', 'preferences_changed', 'input_budget', 'invalid_response', 'failed', 'auth', 'timeout', 'ratelimit', 'offline', 'copied', 'copy_failed', 'append_blocked', 'append_unconfirmed']
+    status: Literal['', 'busy', 'selection_changed', 'preferences_changed', 'input_budget', 'invalid_response', 'failed', 'auth', 'timeout', 'ratelimit', 'offline', 'copied', 'copy_failed', 'append_blocked', 'append_unconfirmed', 'clipboard_refused']
+    writeback_reason: NotRequired[WritebackReason]
     memory: Literal['general', 'available', 'confirmed']
     failure: NotRequired[Literal[''] | FailureReason]
     route: str

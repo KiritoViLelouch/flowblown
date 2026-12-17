@@ -40,7 +40,7 @@ from ui_tokens import CAPSULE_SIZE, SPACE, palette
 from ui_strings import ANGLE_KEYS, DETAIL_KEYS, resolve_language, translate
 from undo_replacement import Replacement, UndoState, fingerprint, utf16
 from windows_edit import EditCapacityExceeded, edit_line_endings, native_edit_class
-from windows_paste import ClipboardStageError, WindowsPaste
+from windows_paste import CLIPBOARD_REFUSALS, ClipboardStageError, WindowsPaste
 from windows_uia_edit import (
     PASTE_BACKENDS, UIA_BACKENDS, UIA_RANGE, UIA_RICH, UIA_VALUE, UIAEdit, matches_value_document, range_owned_by_edit,
 )
@@ -4400,6 +4400,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
     report = report_outcome or _report_outcome
     stage, backend = "validate", "unresolved"
     insertion = selection_append or continuation is not None
+    sent = False
     bound = selection_guard or validate_editor
     stamp = bound.original if isinstance(bound, _SelectionGuard) and target == bound.target else None
     if stamp:
@@ -4412,7 +4413,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
     def notify(kind, token=None, *, copied=False, reason=None):
         if kind == "verified":
             report(kind, app, token)
-        elif continuation is not None:
+        elif continuation is not None and reason not in CLIPBOARD_REFUSALS:
             report(kind, app, copied=copied)
         else:
             report(kind, app, copied=copied, reason=reason)
@@ -4494,7 +4495,6 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 stage = "clipboard"
                 editor = _uia_replacement_editor()
                 rich = backend == UIA_RICH
-                sent = False
                 clipboard_failure = None
                 position = (editor.position_rich(target, plan, is_live=lambda: current() and not _shortcut_modifiers_held())
                             if rich else nullcontext())
@@ -4575,6 +4575,8 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
             notify("unconfirmed", reason=reason)
         return True
     except ClipboardStageError as exc:
+        if sent:
+            return refuse("unconfirmed", reason="readback_unavailable")
         return refuse(reason=exc.reason)
     except Exception:
         outcome = "error"

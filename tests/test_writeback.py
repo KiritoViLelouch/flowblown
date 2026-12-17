@@ -20,6 +20,18 @@ DRAFT = "中😀 text"
 VALUE = f"{DRAFT}\nKeep {DRAFT}\nTail 😀"
 CHOSEN = "新😀 line\nSecond"
 EXPECTED = f"{DRAFT}\nKeep {CHOSEN}\nTail 😀"
+CHROMIUM_FORMATS = {
+    0xC101: "HTML Format",
+    0xC102: "Chromium Web Custom MIME Data Format",
+    0xC103: "Chromium internal source RFH token",
+    0xC104: "Chromium internal source URL",
+}
+CHROMIUM_BYTES = {
+    0xC101: b"synthetic html\0",
+    0xC102: b"\xff\x00\x80\x01\x00",
+    0xC103: b"\x00\x99\x00\x13",
+    0xC104: b"\x80\x00\xfe\x00",
+}
 
 
 def units(text):
@@ -236,7 +248,16 @@ class WritebackTests(TestCase):
 
     def install_rich_paste(self):
         clipboard = FakeClipboard()
-        self.core._paste_transaction = WindowsPaste(clipboard.user, clipboard.kernel).stage
+
+        @contextmanager
+        def stage(text, check):
+            transaction = WindowsPaste(clipboard.user, clipboard.kernel)
+            with transaction.stage(text, check) as staged:
+                if staged is None and transaction.failure:
+                    raise ClipboardStageError(transaction.failure)
+                yield staged
+
+        self.core._paste_transaction = stage
         writes = []
 
         def paste(key):
@@ -444,6 +465,20 @@ class WritebackTests(TestCase):
         self.assertEqual((field.Value, self.b.Value, writes), (text, VALUE, [CHOSEN, DRAFT]))
         self.assertEqual(field.selections, [(units(text.removesuffix(DRAFT)), units(text.removesuffix(DRAFT) + CHOSEN))])
         self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_rich_edge_paste_and_undo_preserve_all_registered_clipboard_bytes(self):
+        field = self.rich_field("textbox")
+        clipboard, writes = self.install_rich_paste()
+        clipboard.names.update(CHROMIUM_FORMATS)
+        original = {**clipboard.original, **CHROMIUM_BYTES}
+        clipboard.publish(original, clipboard.owner)
+        result = self.apply(self.bound())
+        self.assertEqual((result[0], field.Value, self.b.Value, writes), ("verified", EXPECTED, VALUE, [CHOSEN]))
+        self.assertEqual(clipboard.contents(), original)
+        self.core.undo_optimization(result[2])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual((field.Value, self.b.Value, writes), (VALUE, VALUE, [CHOSEN, DRAFT]))
+        self.assertEqual(clipboard.contents(), original)
 
     def test_edge_undo_waits_for_lagged_but_exact_selection_and_sends_once(self):
         field = self.rich_field("textbox")
@@ -941,6 +976,81 @@ class WritebackTests(TestCase):
         self.assertEqual((self.a.Value, self.b.Value), (VALUE, VALUE))
         self.core.set_clipboard_text.assert_not_called()
 
+    def test_clipboard_refusal_keeps_exact_result_for_explicit_revalidated_replace(self):
+        field = self.rich_field("textbox")
+        clipboard, writes = self.install_rich_paste()
+        unsupported = {**clipboard.original, 0xC345: b"fixture"}
+        clipboard.publish(unsupported, clipboard.owner)
+        self.core._ui_sink = Mock()
+        jobs = []
+        shell = FakeShell()
+        runtime = WebRuntime(self.core, shell, submit=jobs.append, post=lambda fn: fn())
+        self.core._ui_post = runtime.dispatch
+        shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
+        session = self.core.new_enhancement_session(DRAFT)
+        pending = session.start_initial(session.candidate_ids[0])
+        session.finish(pending.ids, CHOSEN)
+        runtime._open_picker(DRAFT, None, object(), self.target, session, None, self.bound())
+        card = shell.model("result")["candidates"][0]
+        args = dict(index=0, candidate_token=card["candidate_token"], generation_token=card["generation_token"])
+
+        def replace(**edited):
+            shell.emit("intent", surface_id=runtime.surface_ids["result"], name="replace", args={**args, **edited})
+
+        replace()
+        jobs.pop(0)()
+        recovered = shell.model("result")
+        self.assertEqual(recovered["target"].get("writeback_reason"), "clipboard_unsupported")
+        self.assertTrue(recovered["can_replace"])
+        self.assertEqual(recovered["candidates"][0]["candidate_token"], card["candidate_token"])
+        self.assertEqual((field.Value, self.b.Value, writes, clipboard.contents()), (VALUE, VALUE, [], unsupported))
+        self.core.set_clipboard_text.assert_not_called()
+
+        clipboard.publish(clipboard.original, clipboard.owner)
+        replace(candidate_token="stale-candidate")
+        replace(generation_token="stale-generation")
+        replace(require_selected=True)
+        self.assertEqual(jobs, [])
+        address = runtime.surface_ids["result"]
+        replace()
+        shell.emit("intent", surface_id=address, name="replace", args=args)
+        self.assertEqual(len(jobs), 1)
+        jobs.pop()()
+        self.assertEqual((field.Value, self.b.Value, writes, clipboard.contents()),
+                         (EXPECTED, VALUE, [CHOSEN], clipboard.original))
+        self.assertEqual(shell.model("toast")["kind"], "verified")
+
+    def test_clipboard_retry_rechecks_same_text_in_a_different_field(self):
+        field = self.rich_field("textbox")
+        clipboard, writes = self.install_rich_paste()
+        clipboard.publish({**clipboard.original, 0xC345: b"fixture"}, clipboard.owner)
+        self.core._ui_sink = Mock()
+        jobs = []
+        shell = FakeShell()
+        runtime = WebRuntime(self.core, shell, submit=jobs.append, post=lambda fn: fn())
+        self.core._ui_post = runtime.dispatch
+        shell.emit("shell.ready", versions={"shell": "fixture", "webview": "fixture"})
+        session = self.core.new_enhancement_session(DRAFT)
+        pending = session.start_initial(session.candidate_ids[0])
+        session.finish(pending.ids, CHOSEN)
+        runtime._open_picker(DRAFT, None, object(), self.target, session, None, self.bound())
+        card = shell.model("result")["candidates"][0]
+        args = dict(index=0, candidate_token=card["candidate_token"], generation_token=card["generation_token"])
+
+        def replace():
+            shell.emit("intent", surface_id=runtime.surface_ids["result"], name="replace", args=args)
+            jobs.pop()()
+
+        replace()
+        self.assertTrue(shell.model("result")["can_replace"])
+        clipboard.publish(clipboard.original, clipboard.owner)
+        self.focused = self.b
+        replace()
+        self.assertFalse(shell.model("result")["can_replace"])
+        self.assertEqual(shell.model("toast")["reason"], "editor_changed")
+        self.assertEqual((field.Value, self.b.Value, writes, clipboard.contents()), (VALUE, VALUE, [], clipboard.original))
+        self.core.set_clipboard_text.assert_not_called()
+
     def test_committed_candidate_is_only_reported_copied_while_owned(self):
         child = SimpleNamespace(ControlTypeName="TextControl")
         self.a.child, self.a.children = child, [child]
@@ -973,13 +1083,14 @@ class FakeClipboard:
         self.dirty = False
         self.buffer = {}
         self.formats = {}
+        self.names = {}
         self.original = {CF_UNICODETEXT: b"o\x00l\x00d\x00\0\0", self.binary: b"fixture-binary\0"}
         self.publish(self.original, self.owner)
         self.user = SimpleNamespace(
             CreateWindowExW=Mock(return_value=self.window), DestroyWindow=Mock(return_value=True),
             OpenClipboard=Mock(side_effect=self.open_clipboard), CloseClipboard=Mock(side_effect=self.close),
             EmptyClipboard=Mock(side_effect=self.empty), EnumClipboardFormats=Mock(side_effect=self.enumerate),
-            GetClipboardFormatNameW=Mock(return_value=False), GetClipboardOwner=Mock(side_effect=lambda: self.owner),
+            GetClipboardFormatNameW=Mock(side_effect=self.format_name), GetClipboardOwner=Mock(side_effect=lambda: self.owner),
             GetClipboardSequenceNumber=Mock(side_effect=lambda: self.sequence),
             GetClipboardData=Mock(side_effect=lambda fmt: self.formats.get(fmt)),
             SetClipboardData=Mock(side_effect=self.set_data),
@@ -1032,6 +1143,13 @@ class FakeClipboard:
     def enumerate(self, previous):
         keys = sorted(self.formats)
         return next((code for code in keys if code > previous), 0)
+
+    def format_name(self, fmt, buffer, length):
+        name = self.names.get(fmt)
+        if name and len(name) < length:
+            buffer.value = name
+            return len(name)
+        return 0
 
     def set_data(self, fmt, handle):
         assert self.open
@@ -1153,4 +1271,87 @@ class ClipboardOwnershipTests(TestCase):
             handle = self.clipboard.formats[CF_UNICODETEXT]
             ctypes.memmove(handle, b"\x41\x00", 2)
             self.assertFalse(stage.owned())
+        self.clipboard.user.EmptyClipboard.assert_called_once()
+
+    def test_clipboard_rejects_named_matches_outside_registered_range(self):
+        self.clipboard.names[0x0201] = CHROMIUM_FORMATS[0xC101]
+        original = {**self.clipboard.original, 0x0201: b"synthetic data"}
+        self.clipboard.publish(original, self.clipboard.owner)
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_unsupported")
+        self.assertEqual(self.clipboard.contents(), original)
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+
+    def test_clipboard_rejects_unproven_backup_allocation_size(self):
+        original = self.clipboard.original
+        self.clipboard.kernel.GlobalAlloc.side_effect = lambda _flags, size: self.clipboard.allocate(size + 1)
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_unsupported")
+        self.assertEqual(self.clipboard.contents(), original)
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+
+    def test_clipboard_rejects_unavailable_zero_large_or_unlocked_registered_handles(self):
+        fmt = 0xC102
+        for mode in ("missing", "zero", "large", "unlocked"):
+            with self.subTest(mode=mode):
+                clipboard = FakeClipboard()
+                clipboard.names.update(CHROMIUM_FORMATS)
+                original = {**clipboard.original, fmt: CHROMIUM_BYTES[fmt]}
+                clipboard.publish(original, clipboard.owner)
+                memory = clipboard.formats[fmt]
+                data = clipboard.user.GetClipboardData.side_effect
+                size = clipboard.kernel.GlobalSize.side_effect
+                lock = clipboard.kernel.GlobalLock.side_effect
+                if mode == "missing":
+                    clipboard.user.GetClipboardData.side_effect = lambda key: None if key == fmt else data(key)
+                elif mode == "unlocked":
+                    clipboard.kernel.GlobalLock.side_effect = lambda handle: None if handle == memory else lock(handle)
+                else:
+                    bad_size = 0 if mode == "zero" else 16 * 1024 * 1024 + 1
+                    clipboard.kernel.GlobalSize.side_effect = lambda handle: bad_size if handle == memory else size(handle)
+                transaction = WindowsPaste(clipboard.user, clipboard.kernel)
+                with transaction.stage(CHOSEN, lambda: True) as stage:
+                    self.assertIsNone(stage)
+                self.assertEqual(transaction.failure, "clipboard_unsupported")
+                self.assertEqual(clipboard.contents(), original)
+                clipboard.user.EmptyClipboard.assert_not_called()
+
+    def test_clipboard_enumeration_error_is_distinct_from_end_of_formats(self):
+        def broken_enum(_last):
+            ctypes.set_last_error(5)
+            return 0
+
+        self.clipboard.user.EnumClipboardFormats.side_effect = broken_enum
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_unsupported")
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
+    def test_clipboard_rejects_data_rendered_during_snapshot(self):
+        fmt = 0xC102
+        self.clipboard.names.update(CHROMIUM_FORMATS)
+        original = {**self.clipboard.original, fmt: CHROMIUM_BYTES[fmt]}
+        self.clipboard.publish(original, self.clipboard.owner)
+        read = self.clipboard.user.GetClipboardData.side_effect
+
+        def delayed_render(key):
+            if key == fmt:
+                self.clipboard.sequence += 1
+            return read(key)
+
+        self.clipboard.user.GetClipboardData.side_effect = delayed_render
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_changed")
+        self.assertEqual(self.clipboard.contents(), original)
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+
+    def test_new_sequence_without_owner_change_does_not_authorize_rollback(self):
+        with self.transaction.stage(CHOSEN, lambda: True) as stage:
+            self.clipboard.sequence += 1
+            self.assertFalse(stage.owned())
+        self.assertEqual(self.transaction.failure, "clipboard_changed")
         self.clipboard.user.EmptyClipboard.assert_called_once()

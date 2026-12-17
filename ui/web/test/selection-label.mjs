@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clarifyNoneTarget } from '../src/additions/result-data.js';
+import { bindClipboardRecovery, clarifyNoneTarget } from '../src/additions/result-data.js';
 
 const kit = { t: (_en, zh) => zh };
 function render(target, copy) {
@@ -27,4 +27,34 @@ test('a copy-only result does not claim that there was no selection', () => {
 test('an unbound result still offers the selection step', () => {
   const [label] = render('none', '尚无目标');
   assert.match(label, /选中/);
+});
+
+test('clipboard recovery stays on the result and binds the retry to its exact version in both languages', () => {
+  const card = { candidate_token: 'synthetic-version', generation_token: 'synthetic-generation' };
+  const target = { app: 'Synthetic editor', writeback_reason: 'clipboard_unsupported', retry_replace: true };
+  for (const english of [true, false]) {
+    const status = { dataset: {}, setAttribute() {} };
+    const recheck = {};
+    const replace = { dataset: {} };
+    const row = { querySelector: key => key.includes('data-act') ? recheck : status, classList: { add() {} } };
+    const root = { querySelector: key => key === '.target' ? row : replace };
+    bindClipboardRecovery({ t: (en, zh) => english ? en : zh }, root,
+      { target, candidates: [card], can_replace: true }, true);
+    assert.equal(status.dataset.writebackReason, 'clipboard_unsupported');
+    assert.match(status.textContent, english ? /clipboard contents.*plain text from Notepad.*same selection/ : /剪贴板.*记事本.*同一选区/);
+    assert.equal(recheck.textContent, english ? 'Recheck selection' : '重新核对选区');
+    assert.equal(replace.textContent, english ? 'Retry replacement' : '重试替换');
+    assert.deepEqual(JSON.parse(replace.dataset.args), { index: 0, ...card });
+  }
+});
+
+test('changed clipboard after a possible write prompts an editor check without retry', () => {
+  const status = { dataset: {}, setAttribute() {} };
+  const replace = { dataset: {} };
+  const row = { querySelector: () => status, classList: { add() {} } };
+  bindClipboardRecovery(kit, { querySelector: key => key === '.target' ? row : replace },
+    { target: { app: 'Synthetic editor', writeback_reason: 'clipboard_changed' }, can_replace: false });
+  assert.match(status.textContent, /剪贴板.*先检查编辑器.*手动粘贴/);
+  assert.doesNotMatch(status.textContent, /无法核实字段选区/);
+  assert.equal(replace.dataset.args, undefined);
 });

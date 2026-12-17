@@ -639,7 +639,9 @@ document.addEventListener('keydown', event => {
   }
   if (key === 'enter' && event.target.closest?.('input, textarea, select, button, [contenteditable], [role="button"]')) return;
   const keys = surface?.type === 'review' && surface.model.continuation
-    ? { escape: 'dismiss' } : surface && surfaceKeys(surface.type);
+    ? { escape: 'dismiss' }
+    : surface?.type === 'review' && surface.model.target?.writeback_reason
+      ? { escape: 'back_compact' } : surface && surfaceKeys(surface.type);
   if (!keys) return;
   if (key === 'escape' && keys.escape) {
     intent(keys.escape);
