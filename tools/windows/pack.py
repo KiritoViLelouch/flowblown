@@ -66,6 +66,7 @@ def extras(folder):
         copy(ROOT / "tools/handoff" / name, folder / name)
     copy(ROOT / "tools/rc_launch.py", folder / "rc_launch.py")
     copy(ROOT / "tests/acceptance/replace_focus.py", folder / "verify_replace.py")
+    copy(ROOT / "tests/acceptance/edge-fields.html", folder / "examples/Edge-check.html")
     for doc in ("ACCEPTANCE.md", "NOTICE.md", "LICENSES/Prompt-Optimizer.txt"):
         copy(ROOT / doc, folder / doc)
     for command in ("verify", "stop"):

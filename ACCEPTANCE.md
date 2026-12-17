@@ -28,11 +28,11 @@
 
 ### 从首启走到结果
 
-1. 在独立配置内检查首次引导可关闭，重启后不会反复弹出。在「设置 → 通用 → 练习中心」重开新手教程。试试上一步、下一步、开始练习与返回。只浏览说明不应算作已完成真实操作。进入教程本身不会发送草稿。
+1. 在独立配置内确认首次引导可跳过，重启后不会反复弹出。在「设置 → 功能教程」看完整目录。先选最后一课，再返回第一课。核对阅读与实操分开计数，退出、重开和重置都不改动原稿。只看教程不应发送草稿。
 2. 右击圆点，尝试点「打开设置」「展开胶囊」等可用行。确认未注册和不可用的动作能说明原因。检查不同缩放下的圆点、悬停、拖动和再展开。把「退出」留到最后。
 3. 在两个可写的普通文本框中分别写入相同的「前言。请整理会议记录。结尾。」。仅在第一个框选中中间一句，试用不同模型的三个候选。生成中应显示进度。有结果时立即可选，失败只出现在对应条目。重试前核对失败原因和目标模型。再用稍长的合成草稿试一次。
 4. 单击各候选只切换预览。双击准备采用的一条，检查只替换一次，首尾保留，第二框未改。核对整框后点撤销。再试单条重写、换模型后双击、普通替换和撤销。换到第二个框或手动改了原文后不应错写。遇到无法核实的编辑器，使用保留的结果手动复制。
-5. 已安装语音包时，在候选里点「语音补充」并说出一条修改要求。先看转写，分别试取消、编辑和「发送并调整」。确认后检查新版本和原版仍可切换。测试空录音、麦克风不可用及取消时，原文和原有修改要求都应保留。录音不上传，主动发送的文字会交给所选模型。
+5. 安装可选语音包，点「语音补充」。用前面的话测试，核对显示的插入位置。确认追加应只在原选区末尾增加转写，保留所选文字和后文。撤销后检查整框。另试切换到同文框、取消录音、转写失败和按钮连点。不得错写、重复追加或自动请求模型。只有主动选择「发送并调整」才把文字作为反馈发给模型。
 
 ### 画像练习
 
@@ -42,6 +42,13 @@
 2. 查看「自画像」和「发言习惯」里的来源与计数。重复趋势要有至少三份独立样本支持，且支持比例达到三分之二。检查临时要求、重复输入或未认领的原稿不会被当成稳定习惯。
 3. 确认一条建议并允许应用。在同一场景下重开，核对风格仍在。分别试纠正、忘记、只暂停学习和只暂停应用。把已确认的简洁偏好与本次明确的详细要求对照。画像只允许随请求附带最多三条已确认的固定风格提示，画像自述和证据原文不作为画像发送。
 4. 导出当前范围到一个新的本地 JSON 文件，核对后妥善保管。只在一次性配置验证撤回和清空。撤回本人草稿会移除该配置下各范围的草稿样本，清空画像会清掉所有范围的画像和画像授权。普通规则、项目指令、历史和导出文件需要分开管理。
+5. 点「从 ChatGPT / Claude 导入印象」。逐一复制提问。无需访问真实账户，可用以下两条虚构内容模拟回复，每条独占一行。第一条写“长期目标：让图书馆通知更清楚。”，第二条写“表达习惯：偏好简明的短句。”。选好来源，先编辑、移除、取消，再确认保存。换一个来源重复导入相同观察，检查来源时间和去重。重启后仍应能看到它们。确认属实、选择固定风格、授权及开启应用是分开的动作。测试暂停、纠正、忘记、导出和清空，未确认的描述不能进入模型请求。
+
+### Microsoft Edge 对照
+
+用 Edge 打开源码的 `tests/acceptance/edge-fields.html` 或主包里的 `examples/Edge-check.html`。依次试单行、多行与四种富文本。A 和 B 初始文字完全相同。先看“只放光标”能否正确全选，再看选中一句后优化、单点预览、双击与按钮替换。记下 A 和 B 的输入次数和全文。替换应只改 A 的中间句一次，撤销后恢复。等候时切到 B，确认后应拒写两栏并保留候选。重选 A 再核对原选区，应能恢复。另试语音插入选区后和续写追加全文末尾的区别。最后在常用网站的可丢弃草稿中复测，不发送到该网站。
+
+剪贴板可能含系统无法安全恢复的内容。建议只用合成短句作为测试剪贴板。原生和普通文本框可直接写入，富文本可能需要一次受保护的粘贴。未确认送达前不要再次点替换。
 
 ## English
 
@@ -68,11 +75,11 @@ Use synthetic text. Check the model and preference notice before sending. Genera
 
 ### From first launch to a result
 
-1. With a disposable profile, dismiss first-run setup and restart. Open Settings → General → Practice guide. Navigate both ways, practice a step and return. Reading instructions alone should not mark an action as complete. Opening the tutorial must not send a prompt.
+1. Skip first-run setup in a disposable profile and restart. Open **Settings → Tutorials**. Choose the last lesson first, return to the catalog and open the first lesson. Check that viewing and doing are counted separately and that exit, replay and reset do not send text or change the editor.
 2. Right-click the dot and try available rows, including Settings and the capsule. Check unavailable rows, focus, zoom, hover and dragging. Save Quit for last.
 3. Put “Intro. Please review the outline. End.” in two ordinary text fields. Select only the middle sentence of the first. Try three candidates with different models. Expect progress during generation, usable results as they arrive and slot-specific failures. Check the error and target before retrying. Try a longer synthetic draft as well.
 4. Click a candidate once to preview, twice to replace. Check a single edit, both surrounding sentences and the untouched second field. Undo. Try ordinary replacement and double-clicking a revision after changing models. Switching fields or changing the original must never redirect a write. If a target cannot be verified, copy the retained result manually.
-5. With the voice pack installed, choose **Voice feedback** on a candidate. Speak a revision, inspect the transcript and try cancel, edit and **Send & refine**. Check that the new and previous versions remain accessible. Check that silence, unavailable input and cancellation preserve your draft and typed feedback. Recording stays local. Text you send goes to the selected model.
+5. With the optional voice pack installed, select a middle phrase, optimize it and choose **Voice supplement**. Speak, stop and inspect the transcript. Confirm a local insertion immediately after that selection. Check both surrounding fragments, exact undo, cancellation, focus changes, failed decoding and repeat clicks. Only use **Send & refine** if you want to send your transcript as feedback to the selected model.
 
 ### Portrait exercise
 
@@ -82,3 +89,10 @@ Use a disposable profile and synthetic examples. Check rule learning, portrait l
 2. Check the portrait, writing habits and source counts. A pattern needs three independent examples covering at least two thirds of the samples. A one-time instruction, a duplicate or an unclaimed draft should not become a permanent style.
 3. Approve a style and enable application. Restart in the same context. Check correction, forgetting and pausing learning or use separately. Try an explicit request for detail with a concise preference. A request can include up to three approved fixed portrait hints. Biographical notes and source passages stay out of portrait hints.
 4. Export this context to a new local JSON file. Keep it private. Test revocation and clearing only in the disposable profile. Withdrawing draft permission removes draft observations across contexts. Clearing portraits resets all portraits and their permissions. Manage ordinary rules, project instructions, history and exported files separately.
+5. Open **Import impressions from ChatGPT / Claude**. Copy each question. Use synthetic answers with two lines such as “Goals: Clarify library notices.” and “Writing style: Prefers concise sentences.” Choose the source. Try review, exclusion, correction and cancel before confirming. Import the same items from the other source, inspect the dates and check for duplicates. Restart. Verify that confirming an observation and approving a fixed style are independent. Check pause, edit, forget, export and clearing. The imported observation must remain local.
+
+### Microsoft Edge exercise
+
+Open `tests/acceptance/edge-fields.html` in the source tree or `examples/Edge-check.html` in the package. Try single-line, multiline and the four editable web variants. A and B start with identical content. Test caret-only selection and confirmation, ordinary replacement and double-clicking a version. Only the intended part of A should change once, followed by verified undo. Move to B during generation and verify neither changes, the candidate remains available and rechecking A restores the action. Compare speech at the selection boundary with continuation at the field end. Finally repeat in a disposable draft on your usual website. Do not submit the draft to that site.
+
+Use a disposable test value in the clipboard. Some rich text controls require a temporary paste. If delivery is uncertain, check the field before trying again.

@@ -31,7 +31,7 @@ These are illustrative drafts. **The result is still a prompt.** You decide when
 
 1. **Select** text in a supported field. Choose **Optimize** on the capsule or press `Win + Alt + O`. With just a caret, the capsule offers to select the entire field or let you select the text yourself. Review the count and confirm before sending the whole field.
 2. **Compare** the original with up to six candidates. Try a shorter and a more detailed version from the same model, or choose different models. Edit a phrase yourself, give one candidate feedback, or revisit a previous version.
-3. **Copy or replace.** Click once to preview. Double-click the same candidate version or choose **Replace** to apply it. FlowBlown rechecks the field and selection. If the target cannot be verified, your result stays available to copy.
+3. **Copy or replace.** Click once to preview. Double-click the same candidate or choose **Replace** to write it back. FlowBlown checks the window, field and selection. After editing or switching fields, select the text again in the original window and choose **Recheck selection**. Check the displayed target before replacing. You can also copy the retained result.
 
 After a replacement, look for **Verified**, **Not replaced**, or **Unconfirmed**. If FlowBlown can't verify the result, check the editor before retrying. Undo is available when the app can safely track the edit.
 
@@ -77,6 +77,8 @@ Both screenshots show the actual Windows WebView2 interface with synthetic text 
 
 **What travels with a request.** Enable application to include up to three approved style instructions. Your explicit instructions for this draft take priority. The portrait sends no biographical notes or source passages. The draft you submit and other context you have separately authorized still go to your model.
 
+**Import impressions from ChatGPT / Claude.** In Memory Center, copy a question and ask it in your own app. Choose the source and paste only the answer you want to review. Edit or remove individual observations before saving locally. FlowBlown does not sign in to those services or sync their internal memory. Saving and confirming an impression are separate from approving its use. For a writing habit, confirm it, approve a matching fixed style and enable portrait application. Pause, edit, forget, export or clear at any time. Keep exported files private.
+
 | Control | What it changes |
 |---|---|
 | **Local memory** | Learning, applying preferences and sharing personal examples have separate controls. You can review permissions, limit retention or clear memory. |
@@ -87,7 +89,7 @@ Both screenshots show the actual Windows WebView2 interface with synthetic text 
 <details>
 <summary><b>Clipboard and optional context</b></summary>
 
-Some editors need the Windows clipboard for replacement. If focus, text or clipboard ownership changes, check the editor and copy the retained candidate yourself. Web forms may hide length limits. Paste manually and review short fields with known limits.
+Ordinary text fields generally support direct replacement. Some browser editors use the Windows clipboard for a verified selection and attempt to restore previous clipboard data after a confirmed write. If clipboard formats cannot be preserved, the target changes or delivery is uncertain, inspect the editor and clipboard before copying manually. Undo verifies text and might not restore every style inside a replaced range. Some character limits and custom validation rules are invisible to Windows accessibility tools.
 
 The separate context prediction tool can use recent local Codex or DSH session content in a model request. Leave it unused if that context is sensitive. You don't need it to optimize a selection or continue a draft.
 
@@ -101,11 +103,11 @@ The main ZIP supports text on its own. The optional **Voice** ZIP adds offline d
 2. In Settings, configure a provider and choose a model. The candidate includes routes for OpenCode Go, Google Gemini, DeepSeek, OpenAI and Anthropic. Availability and costs depend on your account.
 3. Start with a non-sensitive draft. Open the floating control with `Win + Alt + P` and choose **Optimize** or **Continue**. Use `Win + Alt + Z` to reopen the last rewrite.
 
-**New here?** Open **Practice guide** at the end of setup or return from **Settings → General → Practice guide**. Choose **Hide guide & practice**, try a real action, then reopen the guide to see progress. You can skip exercises that use a provider, microphone or additional permissions.
+**New here?** Choose **Tutorials** during setup or open **Settings → Tutorials** at any time. Pick a topic from the directory and try the actions yourself. Reading and hands-on progress are tracked separately. You can skip any exercise involving a provider, microphone or memory permissions.
 
 **Write a draft.** Open Settings → **Draft & voice**. Type, paste, or click **Choose voice pack** and select the Voice ZIP directly. You can also import a compatible `ggml-large-v3-turbo-q5_0.bin` from a previous copy. Click **Start recording**, then **Stop & transcribe**. Edit the appended text before choosing **Send & optimize**. FlowBlown transcribes audio locally. It never downloads a model on startup.
 
-**Speak a revision.** Select a ready candidate and choose **Voice feedback**. Stop, check the transcript, then choose **Send & refine**. In Refine, you can add it to existing typed feedback and edit the combined text. Cancelling recording or transcription sends no generation request.
+**Add speech after the selection.** Optimize selected text and leave the selection in place. Choose **Voice supplement** on a candidate, record and stop. Check the transcript and its position. **Confirm append** inserts it immediately after the original selection, keeping the rest of the field in place. This local action supports undo and makes no text model request. **Send & refine** is a separate action that sends the transcript as feedback to the selected model. If the original range cannot be verified, you can copy the transcript.
 
 Without a pack, try [Windows voice typing](https://support.microsoft.com/en-us/accessibility/windows/use-voice-typing-to-talk-instead-of-type-on-your-pc) in the focused text box. **Win + H uses Microsoft Azure online.** [Voice access](https://support.microsoft.com/en-us/accessibility/windows/voice-access/set-up-voice-access) can work offline after setup on supported Windows 11 devices and languages. You start either feature yourself. See the [test notes](ACCEPTANCE.md) for unverified cases.
 
@@ -117,7 +119,7 @@ My thoughts tend to jump ahead of my sentences. **Flow** is how those ideas move
 
 ## Project status
 
-**1.0 candidate · Windows 11 x64.** Tests used synthetic drafts in native Windows controls and ordinary text fields in Edge, Chrome and Electron to check replacement and undo. We used controlled responses for recovery checks and separate live model requests with synthetic text. Test your own microphone and editor before relying on the candidate. Custom web editors may behave differently.
+**1.0 candidate · Windows 11 x64.** Synthetic local tests cover modern Notepad, Windows multiline edit controls and ordinary fields in Edge and Electron. Rich web editors depend on verified local text ranges, the site and clipboard state. Use the [two-field Edge exercise](tests/acceptance/edge-fields.html) or `examples/Edge-check.html` in the package to check the selection, input events and neighboring field. Verify the actual site and microphone before relying on them.
 
 - **Build & distribution** · [Windows build](BUILD.md) · [Third-party notices](NOTICE.md) · [Release assets](https://github.com/KiritoViLelouch/flowblown/releases). No installers, credentials or model weights are committed to this source tree.
 - **Feedback:** For a reproducible report, include the Windows version, editor, a made-up prompt and the expected and actual behavior. Leave out credentials, private drafts and clipboard contents.
