@@ -41,6 +41,10 @@
     .ok { color:var(--fine) }
     .guide { margin-top:22px; border-left:3px solid var(--focus); padding-left:14px }
     .guide p { font-size:14px; margin:6px 0 }
+    #rich-copy-ui { margin:16px 0; padding:12px 16px; background:var(--card); border:1px solid var(--line); border-radius:12px }
+    #rich-copy-ui label { font-size:15px; font-weight:600; cursor:pointer; margin-right:10px }
+    #rich-copy { accent-color:var(--act) }
+    #copy-note:not(:empty) { display:block; color:var(--fine); font-size:14px; margin-top:4px }
     small { color:var(--soft); font-size:13px }
     @media(max-width:730px){.boxes{grid-template-columns:1fr}section{padding:14px}header{margin-bottom:18px}}
   </style>
@@ -77,6 +81,11 @@
       <output>原文未改</output>
     </section>
   </div>
+  <div id="rich-copy-ui" hidden>
+    <label><input type="checkbox" id="rich-copy" autocomplete="off" aria-describedby="copy-hint"> 复现网页复制格式</label>
+    <small id="copy-hint">先保存需要保留的剪贴板内容。选中 A 的中间句后按 Ctrl+C。这会覆盖剪贴板，额外格式仅用于本次示例复制。</small>
+    <span id="copy-note" role="status" aria-live="polite"></span>
+  </div>
   <div class="guide">
     <h2>怎么判断结果</h2>
     <p>点替换或双击一条候选后，核对 A 的开头、正文和结尾。A 应只写一次，B 应保持原文且输入事件为 0。再点撤销，确认 A 恢复。</p>
@@ -90,6 +99,34 @@
   const mode = document.getElementById('type');
   const lines = ['开头请保留。', '帮我改写这份春游通知，注明雨天安排。', 'Keep this ending.'];
   const boxes = [...document.querySelectorAll('section')];
+  const richCopy = document.getElementById('rich-copy');
+  const copyNote = document.getElementById('copy-note');
+  const richCopyUI = document.getElementById('rich-copy-ui');
+  const syncRichCopy = () => {
+    const editable = boxes.every(box => box.querySelector('.field')?.isContentEditable);
+    richCopyUI.hidden = !editable;
+    richCopy.checked = false;
+    copyNote.textContent = '';
+  };
+  richCopy.onchange = () => { copyNote.textContent = ''; };
+  boxes[0].addEventListener('copy', event => {
+    if (event.defaultPrevented || !event.isTrusted || !richCopy.checked) return;
+    const left = boxes[0].querySelector('.field'), sel = window.getSelection();
+    if (!left || !left.isContentEditable || document.activeElement !== left || !event.clipboardData) return;
+    if (!sel || sel.rangeCount !== 1) return;
+    const range = sel.getRangeAt(0);
+    if (!left.contains(range.commonAncestorContainer) || sel.toString() !== lines[1]) return;
+    // Offer only the fixed sample, never the contents of a user-edited field.
+    const source = lines[1];
+    event.clipboardData.setData('text/plain', source);
+    const el = document.createElement('strong');
+    el.textContent = source;
+    event.clipboardData.setData('text/html', el.outerHTML);
+    event.clipboardData.setData('application/x-flowblown-example', 'synthetic-editor-v1');
+    event.preventDefault();
+    richCopy.checked = false;
+    copyNote.textContent = '已提供示例格式，选项已自动关闭。';
+  });
   function make(section, index) {
     const kind = mode.value;
     const multiline = kind === 'area' || kind === 'multi';
@@ -164,7 +201,10 @@
     return update;
   }
   let refreshers = [];
-  function reset() { refreshers = boxes.map(make); }
+  function reset() {
+    refreshers = boxes.map(make);
+    syncRichCopy();
+  }
   mode.onchange = reset;
   document.getElementById('reset').onclick = reset;
   reset();

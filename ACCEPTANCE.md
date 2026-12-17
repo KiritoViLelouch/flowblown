@@ -48,7 +48,7 @@
 
 用 Edge 打开源码的 `tests/acceptance/edge-fields.html` 或主包里的 `examples/Edge-check.html`。依次试单行、多行与四种富文本。A 和 B 初始文字完全相同。先看“只放光标”能否正确全选，再看选中一句后优化、单点预览、双击与按钮替换。记下 A 和 B 的输入次数和全文。替换应只改 A 的中间句一次，撤销后恢复。等候时切到 B，确认后应拒写两栏并保留候选。重选 A 再核对原选区，应能恢复。另试语音插入选区后和续写追加全文末尾的区别。最后在常用网站的可丢弃草稿中复测，不发送到该网站。
 
-先另存剪贴板里需要保留的内容。在 Edge 对照页的富文本框中选中中间句，按 Ctrl+C，让浏览器写入自己的剪贴板格式。不要再复制别的内容。分别用「替换」和双击候选写回。每次检查 A、B 两框，撤销后在空白测试文档中粘贴，核对仍是先前复制的中间句。粘贴只能核对可见内容。测试原生格式时还要在本机内存中逐个比对格式与字节，不要记录正文。
+先另存剪贴板里需要保留的内容。在 Edge 对照页选择「富文本 · 多个段落」，勾选「复现网页复制格式」，点 A 的「选中中间句」，按 Ctrl+C。页面这一次会向浏览器提供纯文本、带格式的示例和一个自定义类型，随后自动取消勾选。实际写入的格式由浏览器决定。不要再复制别的内容。分别用「替换」和双击候选写回。每次检查 A、B 两框，撤销后在空白测试文档中粘贴，核对仍是先前复制的中间句。粘贴只能核对可见内容。测试原生格式时还要在本机内存中逐个比对格式与字节，不要记录正文。
 
 如果提示剪贴板被占用、内容有变化或无法安全保留，先检查原框和保留的候选。排除原因后，保持原选区和同一候选，点「重试替换」。若已换框或改稿，先重新核对选区。送达情况不明时先检查原框，避免重复写入。手动复制候选会覆盖当前剪贴板。
 
@@ -97,6 +97,6 @@ Use a disposable profile and synthetic examples. Check rule learning, portrait l
 
 Open `tests/acceptance/edge-fields.html` in the source tree or `examples/Edge-check.html` in the package. Try single-line, multiline and the four editable web variants. A and B start with identical content. Test caret-only selection and confirmation, ordinary replacement and double-clicking a version. Only the intended part of A should change once, followed by verified undo. Move to B during generation and verify neither changes, the candidate remains available and rechecking A restores the action. Compare speech at the selection boundary with continuation at the field end. Finally repeat in a disposable draft on your usual website. Do not submit the draft to that site.
 
-Save any clipboard content you need first. In a rich text field on the Edge exercise page, select the middle sentence and press Ctrl+C so Edge supplies its own clipboard formats. Avoid copying anything else. Try Replace and a double-click on a candidate in separate runs. Inspect both fields, undo and paste into a blank disposable document. You should see the sentence copied earlier. To check native formats as well, compare each format and its bytes locally in memory without logging content.
+Save any clipboard content you need first. On the Edge exercise page choose the multi-paragraph field (富文本 · 多个段落), tick 复现网页复制格式, select the middle sentence in A and press Ctrl+C. The page offers the sample as plain text, HTML and a custom type for this copy, then clears the checkbox. The browser chooses the native formats. Avoid copying anything else. Try Replace and a double-click on a candidate in separate runs. Inspect both fields, undo and paste into a blank disposable document. You should see the sentence copied earlier. To check native formats as well, compare each format and its bytes locally in memory without logging content.
 
 If the clipboard is busy, has changed or cannot be preserved, check the field and the retained result. Resolve the cause and use Retry replacement with the same selection and candidate. If you switched fields or edited the draft, recheck the selection first. When delivery is uncertain, inspect the field before taking another action. Copying a candidate manually replaces the clipboard.
