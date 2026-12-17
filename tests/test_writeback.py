@@ -614,7 +614,7 @@ class NativeContinuationTests(TestCase):
         self.edit.user = SimpleNamespace(GetWindowLongW=lambda *_args: self.style)
         self.edit.current_target = lambda: self.target
         self.edit._identity = lambda target: self.identity if target == self.target else None
-        self.edit._text = lambda _control: self.text
+        self.edit._text = lambda _control, _rich: self.text
         self.edit._selection = lambda _control: self.selection
         self.edit._send = self.send
 

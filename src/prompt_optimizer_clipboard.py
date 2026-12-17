@@ -39,7 +39,7 @@ from style_preferences import StylePreferences
 from ui_tokens import CAPSULE_SIZE, SPACE, palette
 from ui_strings import ANGLE_KEYS, DETAIL_KEYS, resolve_language, translate
 from undo_replacement import Replacement, UndoState, utf16
-from windows_edit import EditCapacityExceeded
+from windows_edit import EditCapacityExceeded, edit_line_endings, native_edit_class
 from windows_paste import ClipboardStageError, WindowsPaste
 from windows_uia_edit import UIA_RANGE, UIA_VALUE, UIAEdit, matches_value_document, range_owned_by_edit
 
@@ -3914,7 +3914,7 @@ def _uia_selection_snapshot(node, pattern, text_range, value, identity, target, 
 
 
 def _read_selection(target, *, retry=False, validate_editor=None):
-    """Read a stock EDIT directly. Other editors retain the capture and UIA fallback."""
+    """Read supported Win32 text controls directly."""
     if _native_edit(target):
         _last_read.clear()
         try:
@@ -3924,7 +3924,7 @@ def _read_selection(target, *, retry=False, validate_editor=None):
                 return state.selected_text()
         except Exception as exc:
             _last_read["edit"] = type(exc).__name__
-        # Never send a shortcut to a field which failed the focused EDIT checks.
+        # Never send a shortcut to a field which failed native verification.
         _last_read.setdefault("edit", "unverified field")
         return None
     captured = _copy_current_selection(target, retry=True) if retry else _copy_current_selection(target)
@@ -4011,7 +4011,7 @@ def select_current_field(target, editor, caret, *, is_live):
 def _prepare_undo(target, draft, chosen):
     try:
         editor = _replacement_editor() if _native_edit(target) else None
-        return Replacement.prepare(editor.read(target), draft, chosen) if editor else None
+        return Replacement.prepare(editor.read(target), draft, edit_line_endings(chosen)) if editor else None
     except Exception:
         log("writeback stage=prepare code=local_error")
         return None
@@ -4141,9 +4141,7 @@ AOI_OUTCOMES = {"verified": "verified_paste", "unchanged": "not_replaced", "inco
 
 
 def _native_edit(target):
-    name = ctypes.create_unicode_buffer(64)
-    return bool(target and user32.GetClassNameW(target[1], name, len(name))
-                and name.value.casefold() == "edit")
+    return bool(target and native_edit_class(user32, target[1]))
 
 
 def _writeback_focus_reason(target):
@@ -4298,7 +4296,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                     return refuse()
                 suffix = chosen[len(draft):]
                 if native:
-                    suffix = suffix.replace("\r\n", "\n").replace("\r", "\n").replace("\n", "\r\n")
+                    suffix = edit_line_endings(suffix)
                 if len(draft) + len(suffix) > min(MAX_CHARS, 12000):
                     return refuse("append_blocked", reason="capacity")
                 plan = Replacement.prepare_append(state, suffix)

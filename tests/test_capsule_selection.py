@@ -10,7 +10,7 @@ from dot_trigger import Context
 from ui.contract.py.transport import ContractError, FakeShell, notification, validate_view
 from ui.web_runtime import WebRuntime
 from undo_replacement import EditorState
-from windows_edit import EM_SETSEL, WM_GETTEXTLENGTH, WindowsEdit
+from windows_edit import EM_SETSEL, WindowsEdit
 
 
 class CapsuleFixture(TestCase):
@@ -503,20 +503,19 @@ class NativeCaptureTests(TestCase):
         target, identity = (501, 502), ("native",)
         edit = object.__new__(WindowsEdit)
         caret = EditorState(identity, "", (3, 3))
+        before = EditorState(identity, "abc😀", (3, 3))
         full = EditorState(identity, "abc😀", (0, 5))
-        edit.read = Mock(side_effect=[caret, full])
+        edit.read = Mock(side_effect=[caret, before, before, full])
         edit.current_target = Mock(return_value=target)
         edit._identity = Mock(return_value=identity)
         edit._selection = Mock(return_value=caret.selection)
-        edit._send = Mock(side_effect=[5, 0])
+        edit._send = Mock(return_value=0)
         self.assertEqual(edit.select_all(target, caret.stamp(), is_live=lambda: True), full)
-        self.assertEqual([call.args for call in edit._send.call_args_list],
-                         [(target[1], WM_GETTEXTLENGTH), (target[1], EM_SETSEL, 0, 5)])
+        edit._send.assert_called_once_with(target[1], EM_SETSEL, 0, 5)
         edit.read.side_effect = [caret]
         edit._send.reset_mock()
-        edit._send.side_effect = [5]
         self.assertIsNone(edit.select_all(target, caret.stamp(), is_live=lambda: False))
-        edit._send.assert_called_once_with(target[1], WM_GETTEXTLENGTH)
+        edit._send.assert_not_called()
 
 
 class CapsuleContractTests(TestCase):
