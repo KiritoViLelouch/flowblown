@@ -459,27 +459,62 @@ class UIAEdit:
         observed = data.selected
         if placed.textRange.Compare(observed.textRange):
             return True
-        # Edge may publish a later virtual endpoint for the same terminal slice.
-        # Only that shape can override Compare, with the exact text and owner intact.
+        # Edge can publish a later equivalent endpoint at field and paragraph ends.
         encoded = utf16(text)
         first, last = expected
-        if last != len(encoded) // 2 or not data.scope.writable(placed):
+        terminal = last == len(encoded) // 2
+        if (not terminal and (first == last or encoded[last * 2:last * 2 + 2] != utf16("\n"))
+                or not data.scope.writable(placed) or not data.scope.writable(observed)):
             return False
         start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
+        placed_owner, observed_owner = placed.GetEnclosingControl(), observed.GetEnclosingControl()
+        owner_id = _node_id(placed_owner, data.scope.pid)
         if (self._compare(placed, end, observed, end) >= 0
                 or self._compare(placed, start, observed, start) != (-1 if first == last else 0)
-                or _node_id(placed.GetEnclosingControl(), data.scope.pid)
-                != _node_id(observed.GetEnclosingControl(), data.scope.pid)):
+                or not owner_id or owner_id != _node_id(observed_owner, data.scope.pid)):
             return False
         if first == last and (self._compare(placed, start, placed, end) != 0
                               or self._compare(observed, start, observed, end) != 0):
             return False
-        nominal = self._exact_document(data, text)
-        if nominal is None or self._compare(placed, end, nominal, end) != 0:
+        if terminal:
+            nominal = self._exact_document(data, text)
+            if nominal is None or self._compare(placed, end, nominal, end) != 0:
+                return False
+        elif not self._matches_paragraph_end(data, text, expected, placed, placed_owner, observed_owner):
             return False
         chosen = encoded[first * 2:last * 2].decode("utf-16-le")
         limit = MAX_READ_UNITS + 2
         return placed.GetText(limit) == chosen and observed.GetText(limit) == chosen
+
+    def _matches_paragraph_end(self, data, text, expected, placed, placed_owner, observed_owner):
+        scope, observed = data.scope, data.selected
+        if placed_owner.ControlTypeName != "TextControl" or observed_owner.ControlTypeName != "TextControl":
+            return False
+        paragraph = placed_owner.GetParentControl()
+        paragraph_id = _node_id(paragraph, scope.pid)
+        if (paragraph_id not in scope.children or not _chromium_paragraph(paragraph)
+                or _node_id(observed_owner.GetParentControl(), scope.pid) != paragraph_id
+                or _node_id(paragraph.GetParentControl(), scope.pid) != scope.root):
+            return False
+        # Reconstruct both exact positions against the same whole-field text.
+        if any(self._span(data.whole, span, text, scope.owns) != expected for span in (placed, observed)):
+            return False
+        first, last = expected
+        start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
+        gap = placed.Clone()
+        if (not gap.MoveEndpointByRange(start, placed, end, waitTime=0)
+                or not gap.MoveEndpointByRange(end, observed, end, waitTime=0)
+                or self._compare(gap, start, placed, end) != 0 or self._compare(gap, end, observed, end) != 0
+                or _node_id(gap.GetEnclosingControl(), scope.pid) != _node_id(placed_owner, scope.pid)
+                or not scope.writable(gap) or gap.GetText(1) != ""
+                or self._span(data.whole, gap, text, scope.owns) != (last, last)):
+            return False
+        # The next real character crosses the leaf boundary and consumes exactly the LF.
+        beyond = placed.Clone()
+        return (beyond.MoveEndpointByUnit(end, self.automation.TextUnit.Character, 1, waitTime=0) == 1
+                and self._compare(observed, end, beyond, end) < 0
+                and _node_id(beyond.GetEnclosingControl(), scope.pid) == scope.root
+                and self._span(data.whole, beyond, text, scope.owns) == (first, last + 1))
 
     def _select_once(self, data, state, span, is_live):
         return (data.scope.writable(span) and is_live() and self._rich_state(data) == state

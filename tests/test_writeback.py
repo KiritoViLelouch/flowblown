@@ -121,6 +121,7 @@ class Field:
     AriaRole = "textbox"
     FrameworkId = ""
     AriaProperties = ""
+    range_type = TextRange
 
     def __init__(self, case, runtime):
         self.case, self.runtime = case, runtime
@@ -149,7 +150,7 @@ class Field:
 
     @property
     def DocumentRange(self):
-        return TextRange(self, 0, units(self.document))
+        return self.range_type(self, 0, units(self.document))
 
     def GetSelection(self):
         return [TextRange(self, *self.selection)]
@@ -171,6 +172,24 @@ class EdgePublishedRange(TextRange):
             points[endpoint] = units(self.field.document)
             self.span = tuple(points)
         return super().MoveEndpointByUnit(endpoint, unit, count, waitTime=waitTime)
+
+
+class EdgeParagraphRange(TextRange):
+    """A fractional endpoint represents Edge's second position before the same LF."""
+    def GetText(self, limit):
+        return TextRange(self.field, *map(int, self.span)).GetText(limit)
+
+    def GetEnclosingControl(self):
+        start, end = map(int, self.span)
+        offset = 0
+        for line, leaf in zip(self.field.Value.split("\n"), self.field.paragraph_leaves, strict=True):
+            limit = offset + units(line)
+            if offset <= start <= end <= limit:
+                if self.span[1] != end and self.field.alias_owner is not None:
+                    return self.field.alias_owner
+                return leaf
+            offset = limit + 1
+        return self.field
 
 
 class WritebackTests(TestCase):
@@ -226,11 +245,9 @@ class WritebackTests(TestCase):
         field.child = field.range_owner = child
         return field
 
-    def paragraph_field(self, family):
+    def paragraph_field(self, family, count=2):
         field = self.rich_field(family)
-        first = field.child
-        second = SimpleNamespace(**vars(first))
-        second.GetRuntimeId = lambda: (9, 13)
+        leaves = [SimpleNamespace(**vars(field.child)) for _ in range(count)]
 
         def paragraph(identity, leaf):
             parent = SimpleNamespace(ControlTypeName="GroupControl", ProcessId=field.ProcessId, IsPassword=False,
@@ -241,10 +258,36 @@ class WritebackTests(TestCase):
             leaf.GetParentControl = lambda: parent
             return parent
 
-        a, b = paragraph(11, first), paragraph(12, second)
-        a.GetNextSiblingControl = lambda: b
-        field.child, field.children, field.range_owner, field.whole_owner = a, (a, b), second, field
-        return field, b
+        for index, leaf in enumerate(leaves):
+            leaf.GetRuntimeId = lambda index=index: (9, 20 + index)
+        groups = tuple(paragraph(11 + index, leaf) for index, leaf in enumerate(leaves))
+        for current, following in zip(groups, groups[1:]):
+            current.GetNextSiblingControl = lambda following=following: following
+        field.child, field.children, field.range_owner, field.whole_owner = groups[0], groups, leaves[1], field
+        field.paragraph_leaves = leaves
+        return field, groups[1]
+
+    def edge_middle_paragraph(self, *, trailing=""):
+        field, _ = self.paragraph_field("textbox", 3)
+        self.focused = field
+        self.core._readback_now = iter((0.0, 0.0, 1.1, 1.1, 1.1)).__next__
+        choice = "Fresh 😀 sample"
+        field.Value = original = f"{choice}\n{DRAFT}{trailing}\n{choice}"
+        start = units(choice + "\n")
+        field.selection = (start, start + units(DRAFT))
+        field.range_type = EdgeParagraphRange
+        field.alias_owner = None
+
+        def selected():
+            start, end = field.selection
+            return [EdgeParagraphRange(field, start, end + .5 if start < end else end)]
+
+        field.GetSelection = selected
+        clipboard, writes = self.install_rich_paste()
+        report = Mock()
+        self.core._apply_choice(DRAFT, choice, self.target, validate_editor=self.bound(), report_outcome=report)
+        self.assertEqual(report.call_args.args[0], "verified")
+        return field, original, choice, report.call_args.args[2], clipboard, writes
 
     def install_rich_paste(self):
         clipboard = FakeClipboard()
@@ -489,6 +532,110 @@ class WritebackTests(TestCase):
         self.core.undo_optimization(result[2])
         self.assertEqual((field.Value, writes), (VALUE, [CHOSEN, DRAFT]))
         self.assertEqual(len(field.selections), 1)
+
+    def test_edge_paragraph_undo_restores_only_the_aliased_middle_range(self):
+        field, original, choice, token, clipboard, writes = self.edge_middle_paragraph()
+        self.core.undo_optimization(token)
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual((field.Value, self.b.Value, writes), (original, VALUE, [choice, DRAFT]))
+        self.assertEqual(len(field.selections), 1)
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_edge_paragraph_unsent_undo_restores_the_previous_caret(self):
+        field, _original, choice, token, clipboard, writes = self.edge_middle_paragraph()
+        current, caret = field.Value, field.selection
+        staged = Mock()
+
+        @contextmanager
+        def cancelled(_text, check):
+            self.assertTrue(check())
+            staged()
+            yield None
+
+        self.core._paste_transaction = cancelled
+        self.core.undo_optimization(token)
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_refused")
+        self.assertEqual((field.Value, field.selection, writes), (current, caret, [choice]))
+        staged.assert_called_once()
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_edge_paragraph_undo_refuses_unverified_aliases_and_stale_selection(self):
+        for change in ("nonboundary", "same_leaf_lf", "nonempty_gap", "different_leaf", "different_start",
+                       "read_only", "focus", "text", "selection"):
+            with self.subTest(change=change):
+                field, _original, choice, token, clipboard, writes = self.edge_middle_paragraph(
+                    trailing=" remains" if change == "nonboundary" else "")
+                current = field.Value
+                last = field.selection[1]
+                expected = last - units(choice), last
+                select = EdgeParagraphRange.Select
+                owner = EdgeParagraphRange.GetEnclosingControl
+                read = EdgeParagraphRange.GetText
+                attribute = EdgeParagraphRange.GetAttributeValue
+                prior_moves = len(field.selections)
+
+                def move(span, *, waitTime):
+                    selected = select(span, waitTime=waitTime)
+                    if change == "focus":
+                        self.focused = self.b
+                    elif change == "text":
+                        field.Value = "A " + field.Value
+                    elif change == "selection":
+                        field.selection = (0, 0)
+                    return selected
+
+                def enclosing(span):
+                    if change == "same_leaf_lf" and span.span == (expected[0], last + 1):
+                        return field.paragraph_leaves[1]
+                    return owner(span)
+
+                def materialized(span, limit):
+                    if change == "nonempty_gap" and span.span == (last, last + .5):
+                        return "\u200b"
+                    return read(span, limit)
+
+                def range_attribute(span, key):
+                    return True if change == "read_only" and span.span[1] % 1 else attribute(span, key)
+
+                if change == "different_leaf":
+                    field.alias_owner = field.paragraph_leaves[0]
+                if change == "different_start":
+                    def shifted_start():
+                        start, end = field.selection
+                        if start < end:
+                            start, end = start + .5, end + .5
+                        return [EdgeParagraphRange(field, start, end)]
+
+                    field.GetSelection = shifted_start
+                with (patch.object(EdgeParagraphRange, "Select", move),
+                      patch.object(EdgeParagraphRange, "GetEnclosingControl", enclosing),
+                      patch.object(EdgeParagraphRange, "GetText", materialized),
+                      patch.object(EdgeParagraphRange, "GetAttributeValue", range_attribute)):
+                    self.core.undo_optimization(token)
+                self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_refused")
+                self.assertEqual((field.Value, self.b.Value, writes),
+                                 ("A " + current if change == "text" else current, VALUE, [choice]))
+                self.assertEqual(len(field.selections), prior_moves + 1)
+                self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_edge_paragraph_undo_respects_stale_clipboard_ownership(self):
+        field, _original, choice, token, clipboard, writes = self.edge_middle_paragraph()
+        current, caret = field.Value, field.selection
+        stage = self.core._paste_transaction
+        external = {CF_UNICODETEXT: utf16("external clipboard") + b"\0\0"}
+
+        @contextmanager
+        def competing(text, check):
+            with stage(text, check) as staged:
+                self.assertIsNotNone(staged)
+                clipboard.publish(external, 44)
+                yield staged
+
+        self.core._paste_transaction = competing
+        self.core.undo_optimization(token)
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_refused")
+        self.assertEqual((field.Value, field.selection, writes), (current, caret, [choice]))
+        self.assertEqual(clipboard.contents(), external)
 
     def test_edge_uncertain_terminal_shape_or_focus_change_never_pastes(self):
         field = self.rich_field("group")
