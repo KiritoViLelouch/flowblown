@@ -252,6 +252,16 @@ html:not([data-contrast="high"]) .result.po-live {
 }
 .fb-selection-actions { display: flex; gap: 6px; }
 .fb-entry .fb-entry-dot:hover .orb { box-shadow: 0 0 0 2px var(--accent-border); }
+/* Keep the azure outline inside the existing hit area and physical edge mask. */
+html:not([data-contrast="high"]) .fb-entry .fb-entry-dot .orb,
+html:not([data-contrast="high"]) .win.po-live .preview-stage :is(.dot, .dock) .orb {
+  outline: 1px solid #269cff;
+  outline-offset: .4px;
+}
+html:not([data-contrast="high"])[data-theme="light"] .fb-entry .fb-entry-dot .orb,
+html:not([data-contrast="high"])[data-theme="light"] .win.po-live .preview-stage :is(.dot, .dock) .orb {
+  outline-color: #147cf0;
+}
 [data-contrast="high"] .fb-entry .orb { background: Canvas; color: CanvasText; outline: 1px solid CanvasText; }
 .po-glass-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) {
