@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+  <title>FlowBlown · Edge 输入框复验</title>
+  <style>
+    :root { color-scheme:light; --ink:#151e40; --soft:#525f81; --bg:#f3f6fe; --card:#fff; --line:#d5ddf0; --act:#3930a5; --fine:#057359; --warn:#ae4016; --field:#f8faff; --focus:#195ae9 }
+    @media (prefers-color-scheme:dark) {
+      :root { color-scheme:dark; --ink:#f4f6ff; --soft:#b2bcdd; --bg:#0c132d; --card:#161f40; --line:#384669; --act:#b3b2ff; --fine:#66edc6; --warn:#ffb07d; --field:#101937; --focus:#5fbaff }
+    }
+    * { box-sizing:border-box }
+    body { margin:0; padding:clamp(16px,4vw,56px); background:var(--bg); color:var(--ink); font:16px/1.65 "Segoe UI","Microsoft YaHei UI",sans-serif }
+    main { max-width:1050px; margin:auto }
+    header, .bar, .actions, .caption { display:flex; align-items:center; gap:12px; flex-wrap:wrap }
+    header, .bar, .caption { justify-content:space-between }
+    header { padding-bottom:18px; border-bottom:1px solid var(--line); margin-bottom:26px }
+    strong { font-size:21px; letter-spacing:-.6px }
+    .gem { border-radius:50%; display:inline-grid; place-items:center; width:28px; height:28px; background:radial-gradient(circle at 35% 28%,#ab9fff,#5648e1 76%); color:white; border:2px solid #269bff; font-size:17px; margin-right:10px; vertical-align:2px }
+    h1 { font-size:clamp(24px,3.2vw,34px); margin:0; line-height:1.28 }
+    p { margin:6px 0 17px; color:var(--soft) }
+    .bar { margin:20px 0 14px }
+    .bar label { color:var(--soft); display:flex; flex-wrap:wrap; align-items:center; gap:8px }
+    button, select { font:inherit; font-weight:600; font-size:14px; color:var(--act); padding:7px 13px; background:var(--card); border-radius:9px; border:1px solid var(--line); cursor:pointer }
+    button:hover, select:hover { border-color:var(--focus) }
+    :focus-visible { outline:3px solid var(--focus); outline-offset:2px }
+    .boxes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+    section { padding:18px; background:var(--card); border:1px solid var(--line); border-radius:16px; min-width:0 }
+    h2 { font-size:17px; margin:0 }
+    .field { width:100%; border:1px solid var(--line); border-radius:10px; padding:12px; background:var(--field); color:var(--ink); font:inherit; line-height:1.65; margin:14px 0 10px; display:block; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; min-height:9em; max-height:19em }
+    input.field { min-height:0; white-space:nowrap; height:3em }
+    .field p { color:inherit; margin:0 }
+    .count { font-size:14px; color:var(--soft); font-variant-numeric:tabular-nums }
+    .count b { font-size:20px; color:var(--ink) }
+    .actions { gap:8px }
+    .actions button:first-child { background:#5044cd; color:#fff; border-color:#5044cd }
+    .actions button:first-child:hover { background:#3830ac }
+    output { display:block; font-size:14px; color:var(--soft); margin-top:12px }
+    .changed { color:var(--warn) }
+    .ok { color:var(--fine) }
+    .guide { margin-top:22px; border-left:3px solid var(--focus); padding-left:14px }
+    .guide p { font-size:14px; margin:6px 0 }
+    small { color:var(--soft); font-size:13px }
+    @media(max-width:730px){.boxes{grid-template-columns:1fr}section{padding:14px}header{margin-bottom:18px}}
+  </style>
+</head>
+<body>
+<main>
+  <header><strong><span class="gem" aria-hidden="true">✦</span>FlowBlown</strong><small>Windows 1.0　/　Microsoft Edge 本地复验</small></header>
+  <h1>同一段文字，只改选中的那一处</h1>
+  <p>两个框起始内容相同。在 A 框中选中一句，再从 FlowBlown 胶囊发起操作。</p>
+  <div class="bar">
+    <label>输入框类型
+      <select id="type">
+        <option value="area">多行文本框</option>
+        <option value="input">单行输入框</option>
+        <option value="box">富文本 · 文本框角色</option>
+        <option value="bare">富文本 · 无显式角色</option>
+        <option value="para">富文本 · 单个段落</option>
+        <option value="multi">富文本 · 多个段落</option>
+      </select>
+    </label>
+    <button id="reset" type="button">重置两个样例</button>
+  </div>
+  <div class="boxes">
+    <section id="left">
+      <div class="caption"><h2>A　目标框</h2><span class="count">输入事件　<b>0</b></span></div>
+      <div class="slot"></div>
+      <div class="actions"><button type="button" data-place="part">选中中间句</button><button type="button" data-place="caret">只放光标</button></div>
+      <output>原文未改</output>
+    </section>
+    <section id="right">
+      <div class="caption"><h2>B　对照框</h2><span class="count">输入事件　<b>0</b></span></div>
+      <div class="slot"></div>
+      <div class="actions"><button type="button" data-place="part">选择同一句</button><button type="button" data-place="caret">只放光标</button></div>
+      <output>原文未改</output>
+    </section>
+  </div>
+  <div class="guide">
+    <h2>怎么判断结果</h2>
+    <p>点替换或双击一条候选后，核对 A 的开头、正文和结尾。A 应只写一次，B 应保持原文且输入事件为 0。再点撤销，确认 A 恢复。</p>
+    <p>试试优化等待时改选 B 中的同一句，回来确认。两框都不应被写入。只放光标时，优化应先让你选择范围，接着写应预填完整原稿。</p>
+    <p>语音补充应插在 A 的中间句末尾，接着写应追加在全文末尾。手动输入也会触发计数，事件数不能单独证明内容正确。</p>
+  </div>
+  <p><small>只用样例文字。切换类型或重置会丢弃当前练习。此页不联网、不保存输入、不读取剪贴板。主动通过 FlowBlown 发送时，所选模型仍会收到相应文字。</small></p>
+</main>
+<script>
+  'use strict';
+  const mode = document.getElementById('type');
+  const lines = ['开头请保留。', '帮我改写这份春游通知，注明雨天安排。', 'Keep this ending.'];
+  const boxes = [...document.querySelectorAll('section')];
+  function make(section, index) {
+    const kind = mode.value;
+    const multiline = kind === 'area' || kind === 'multi';
+    const join = multiline ? '\n' : ' ';
+    const sample = lines.join(join);
+    const first = lines[0].length + 1;
+    const end = first + lines[1].length;
+    const plain = kind === 'input' || kind === 'area';
+    const field = document.createElement(plain ? (kind === 'area' ? 'textarea' : 'input') : 'div');
+    field.className = 'field';
+    field.setAttribute('spellcheck', 'false');
+    field.setAttribute('aria-label', index ? 'B 对照内容' : 'A 目标内容');
+    if (plain) field.value = sample;
+    else {
+      field.contentEditable = 'true';
+      if (kind === 'box' || kind === 'multi') {
+        field.setAttribute('role', 'textbox');
+        field.setAttribute('aria-multiline', 'true');
+      }
+      if (kind === 'para' || kind === 'multi') {
+        for (const value of (multiline ? lines : [sample])) {
+          const p = document.createElement('p');
+          p.textContent = value;
+          field.append(p);
+        }
+      } else field.textContent = sample;
+    }
+    section.querySelector('.slot').replaceChildren(field);
+    let count = 0;
+    const counter = section.querySelector('.count b');
+    const output = section.querySelector('output');
+    const read = () => plain ? field.value : [...field.childNodes].map(el => el.nodeType === Node.TEXT_NODE ? el.data : el.innerText).join([...field.childNodes].every(e => e.nodeName === 'P') ? '\n' : '');
+    function update() {
+      const current = read();
+      const changed = current !== sample;
+      const status = !changed ? (count ? '已恢复原文' : '原文未改')
+        : index ? '对照框已变化，请核对写入目标'
+        : !count ? '文字已变化，但还没有收到输入事件'
+        : current.startsWith(sample) ? '在全文末尾新增了文字'
+        : current.startsWith(sample.slice(0, end)) && current.endsWith(sample.slice(end)) ? '中间句后新增了文字'
+        : current.startsWith(sample.slice(0, first)) && current.endsWith(sample.slice(end)) ? '中间内容有变化，首尾仍在'
+        : '原文有变化，请核对首尾';
+      if (output.value !== status) output.value = status;
+      if (counter.textContent !== String(count)) counter.textContent = String(count);
+      const css = changed && (index || !count) ? 'changed' : changed || count ? 'ok' : '';
+      if (output.className !== css) output.className = css;
+    }
+    field.addEventListener('input', () => { count++; update(); });
+    field.addEventListener('blur', update);
+    for (const button of section.querySelectorAll('[data-place]')) {
+      button.onclick = () => {
+        if (read() !== sample) {
+          output.value = '请先撤销或重置，再定位样例。';
+          return;
+        }
+        field.focus();
+        const part = button.dataset.place === 'part';
+        if (plain) field.setSelectionRange(first, part ? end : first);
+        else {
+          const range = document.createRange();
+          const node = kind === 'multi' ? field.children[1].firstChild : kind === 'para' ? field.firstChild.firstChild : field.firstChild;
+          const start = kind === 'multi' ? 0 : first;
+          range.setStart(node, start);
+          range.setEnd(node, start + (part ? lines[1].length : 0));
+          const selection = getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      };
+    }
+    update();
+    return update;
+  }
+  let refreshers = [];
+  function reset() { refreshers = boxes.map(make); }
+  mode.onchange = reset;
+  document.getElementById('reset').onclick = reset;
+  reset();
+  setInterval(() => { if (!document.hidden) refreshers.forEach(refresh => refresh()); }, 400);
+</script>
+</body>
+</html>
