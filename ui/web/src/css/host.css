@@ -270,6 +270,26 @@ html:not([data-contrast="high"])[data-theme="light"] .fb-entry .fb-entry-dot .or
 html:not([data-contrast="high"])[data-theme="light"] .win.po-live .preview-stage :is(.dot, .dock) .orb {
   outline-color: #147cf0;
 }
+/* On a closed plate the accent reaches the antialiased edge. */
+html:not([data-contrast="high"]) #surface > .fb-entry[data-open="no"]:not(.moving) .fb-entry-dot {
+  --fb-ring: #269cff;
+  position: relative;
+}
+html:not([data-contrast="high"])[data-theme="light"] #surface > .fb-entry[data-open="no"]:not(.moving) .fb-entry-dot {
+  --fb-ring: #147cf0;
+}
+html:not([data-contrast="high"]) #surface > .fb-entry[data-open="no"]:not(.moving) .fb-entry-dot .orb {
+  outline: none;
+}
+html:not([data-contrast="high"]) #surface > .fb-entry[data-open="no"]:not(.moving) .fb-entry-dot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle closest-side, transparent 8.45px, var(--fb-ring) 9.35px, var(--fb-ring) 100%);
+}
 [data-contrast="high"] .fb-entry .orb { background: Canvas; color: CanvasText; outline: 1px solid CanvasText; }
 .po-glass-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 @media (prefers-reduced-motion: reduce) {
