@@ -59,6 +59,17 @@ export function listenForCandidateGesture(root, currentSurface, dispatch, copyHi
     press = { candidate, event, previous: pair ? previous.candidate : undefined };
   });
 
+  root.addEventListener('mousedown', event => {
+    // Chromium can extend a double-click word selection beyond the single-result text.
+    // Cancel that default only for the mouse event associated with the validated second press.
+    if (!press?.previous || currentSurface()?.type !== 'result' || !press.candidate.row.matches('.rtext')
+        || !event.isTrusted || event.detail !== 2 || event.button !== 0 || event.buttons !== 1 || modified(event)
+        || event.timeStamp !== press.event.timeStamp || event.target !== press.event.target
+        || !document.getSelection()?.isCollapsed || !same(press.candidate, hit(event.target))) return;
+    event.preventDefault();
+    press.preventedWordSelection = true;
+  });
+
   document.addEventListener('pointermove', event => {
     if (!press || event.pointerId !== press.event.pointerId) return;
     if (!mouse(event) || event.buttons !== 1 || !near(press.event, event, 2, 2)) press = undefined;
@@ -79,9 +90,10 @@ export function listenForCandidateGesture(root, currentSurface, dispatch, copyHi
     }
     // The first click already selected this row. Its acknowledgement may still be in flight.
     if (candidate.selected !== candidate.index && candidate.selected !== down.previous.selected) return;
-    if (!selection || (!selection.isCollapsed && (down.moved || !near(down.event, event, 0, 0)
-        || !candidate.row.contains(selection.anchorNode)
-        || !candidate.row.contains(selection.focusNode)))) return;
+    if (!selection) return;
+    if ((down.preventedWordSelection || !selection.isCollapsed) && (down.moved || !near(down.event, event, 0, 0))) return;
+    if (!selection.isCollapsed && (!candidate.row.contains(selection.anchorNode)
+        || !candidate.row.contains(selection.focusNode))) return;
     // Chromium may select a word on the second press. Real drags have already been rejected.
     if (!selection.isCollapsed) selection.removeAllRanges();
     consumed = true;

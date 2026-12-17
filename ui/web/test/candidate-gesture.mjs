@@ -38,7 +38,7 @@ function node(dataset = {}, selectors = [], parent) {
 
 const calls = [];
 let selected = 0;
-let address = 'result-1';
+let address, nextSurface = 0;
 let model;
 let selection;
 const root = listeners({
@@ -78,7 +78,7 @@ function message(method, params) {
 function show(type = 'result', canReplace = true) {
   calls.length = 0;
   selected = 0;
-  address = type + '-1';
+  address = type + '-' + ++nextSurface;
   model = { sel: 0, can_replace: canReplace, candidates: ['a', 'b'].map(candidate_token => ({
     status: 'ready', candidate_token, generation_token: candidate_token + '-generation',
   })) };
@@ -91,15 +91,20 @@ function update(patch) {
   message('surface.update', { id: address, patch });
 }
 
-function click(target, stamp, { movement = 0, hold = 30, word = false, ...props } = {}) {
+function click(target, stamp, { movement = 0, hold = 30, word = false, wordEnd = target,
+  automaticWord = false, ...props } = {}) {
   const event = {
     isTrusted: true, isPrimary: true, pointerType: 'mouse', pointerId: 1, screenX: 100, screenY: 100,
     timeStamp: stamp, button: 0, buttons: 1, detail: 1, target,
     preventDefault() {}, stopImmediatePropagation() {}, ...props,
   };
   root.emit('pointerdown', event);
+  const mouseDown = { ...event, preventDefault() { this.defaultPrevented = true; } };
+  root.emit('mousedown', mouseDown);
   if (movement) document.emit('pointermove', { ...event, screenX: event.screenX + movement });
-  if (word) Object.assign(selection, { isCollapsed: false, anchorNode: target, focusNode: target });
+  if (word || (automaticWord && !mouseDown.defaultPrevented)) {
+    Object.assign(selection, { isCollapsed: false, anchorNode: target, focusNode: wordEnd });
+  }
   root.emit('pointerup', { ...event, buttons: 0, timeStamp: stamp + hold });
   root.emit('click', { ...event, buttons: 0, timeStamp: stamp + hold + 1 });
   const last = calls.at(-1);
@@ -107,10 +112,18 @@ function click(target, stamp, { movement = 0, hold = 30, word = false, ...props 
     selected = last.args.index;
     update({ sel: selected });
   }
+  return mouseDown.defaultPrevented === true;
 }
 
 const card = index => root.firstElementChild.cards[index];
 const names = () => calls.map(call => call.name);
+
+function showSingleResult() {
+  show();
+  update({ candidates: [model.candidates[0]] });
+  delete card(0).dataset.act;
+  card(0).matches = selector => ['[data-candidate-gesture]', '.rtext'].includes(selector);
+}
 
 test('the passive Windows result forwards the OS double-click message as the second press', () => {
   const shell = '../../../shell/PromptOptimizer.Shell/';
@@ -215,13 +228,48 @@ test('an intervening version, next-model choice, edit or new address invalidates
 });
 
 test('a ready single result with no list selection still uses its exact version', () => {
-  show();
-  update({ candidates: [model.candidates[0]] });
-  delete card(0).dataset.act;
-  card(0).matches = selectors => selectors === '[data-candidate-gesture]';
+  showSingleResult();
   click(card(0).text, 100);
   assert.deepEqual(names(), []);
   click(card(0).text, 240);
   assert.deepEqual(calls[0], { surface_id: address, name: 'replace',
     args: { index: 0, candidate_token: 'a', generation_token: 'a-generation', require_selected: true } });
+});
+
+test('the verified second press prevents automatic single-result selection past the candidate', () => {
+  showSingleResult();
+  assert.equal(click(card(0).text, 100), false);
+  Object.assign(selection, { anchorNode: card(0).text, focusNode: card(0).text });
+  assert.equal(click(card(0).text, 333, {
+    detail: 2, automaticWord: true, wordEnd: root.firstElementChild,
+  }), true);
+  assert.deepEqual(calls, [{ surface_id: address, name: 'replace',
+    args: { index: 0, candidate_token: 'a', generation_token: 'a-generation', require_selected: true } }]);
+});
+
+test('single-result selection protection leaves unrelated input alone and rejects new cross-row selection', () => {
+  for (const [prepare, props] of [
+    [() => {}, { shiftKey: true }],
+    [() => { selection.isCollapsed = false; }, {}],
+    [() => document.emit('keydown', { key: 'Tab', target: card(0).text }), {}],
+    [() => root.emit('wheel', {}), {}],
+    [() => { model.candidates[0].generation_token = 'new'; }, {}],
+  ]) {
+    showSingleResult();
+    click(card(0).text, 100);
+    prepare();
+    assert.equal(click(card(0).text, 333, { detail: 2, ...props }), false);
+    assert.deepEqual(names(), []);
+  }
+
+  showSingleResult();
+  click(card(0).text, 100);
+  click(card(0).text, 333, { detail: 2, word: true, wordEnd: root.firstElementChild });
+  assert.deepEqual(names(), []);
+  assert.equal(selection.isCollapsed, false);
+
+  showSingleResult();
+  click(card(0).text, 100);
+  click(card(0).text, 333, { detail: 2, automaticWord: true, movement: 1 });
+  assert.deepEqual(names(), []);
 });
