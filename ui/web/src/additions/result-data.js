@@ -111,13 +111,15 @@ export function bindClipboardRecovery(kit, root, model, compact = false) {
   const row = root.querySelector('.target');
   if (!message || !row) return;
   const canRetry = model.can_replace && model.target.retry_replace;
-  const recovery = canRetry
-    ? t('Return to the same selection and retry, or copy and paste manually.',
-      '可回到同一选区后重试，也可复制后手动粘贴。')
-    : t('Check the editor, then copy and paste manually if needed.', '请先检查编辑器，需要时可复制后手动粘贴。');
+  const retry = reason === 'clipboard_busy'
+    ? t('Wait, then retry with the same selection.', '稍候回到原选区重试。')
+    : t('Return to the original selection and retry.', '回到原选区后重试。');
+  const recovery = reason === 'clipboard_unsupported'
+    ? t('Save its contents before copying the candidate.', '复制候选前，请先保存剪贴板内容。')
+    : canRetry ? retry : t('Check the editor before pasting manually.', '手动粘贴前，请先检查编辑器。');
   const label = row.querySelector(':scope > span:not([class])');
   if (label) {
-    label.textContent = [message, canRetry && clipboardRetryAdvice(kit, reason), recovery].filter(Boolean).join(' ');
+    label.textContent = `${message} ${recovery}`;
     label.setAttribute('role', 'status');
     label.dataset.writebackReason = reason;
   }

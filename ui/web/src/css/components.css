@@ -628,7 +628,14 @@ mark.g-warn { background: var(--warning-soft); color: inherit; border-radius: 3p
 .original > span:not(.prop):not(.src-badge) { flex: 1; min-width: 0; }
 .original .prop, .original .src-badge, .original .prop span { flex: none; overflow: visible; }
 .original:has(.prop) { overflow: visible; }
-.target > span:not(.ok):not(.na):not(.prop-tag) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.target > span:not(.ok):not(.na):not(.prop-tag):not([data-writeback-reason]) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.target > [data-writeback-reason] {
+  min-width: 0;
+  color: var(--text-1);
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .target .ok, .target .na { flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 .toast > span:not(.prop-tag) { flex: 0 1 auto; min-width: 0; line-height: 18px; }
 .toast { max-width: 100%; }
