@@ -2,6 +2,7 @@
 
 import ctypes
 from contextlib import contextmanager
+from collections.abc import Callable
 from dataclasses import dataclass
 from ctypes import wintypes
 from time import monotonic, sleep
@@ -148,7 +149,7 @@ class _RichField:
 
 @dataclass
 class RangePlacement:
-    check: object
+    check: Callable[[], bool]
     sent: bool = False
 
 
@@ -211,7 +212,8 @@ class UIAEdit:
         if (not prefix.MoveEndpointByRange(end, selected, start, waitTime=0)
                 or not suffix.MoveEndpointByRange(start, selected, end, waitTime=0)
                 or self._compare(prefix, end, selected, start) != 0
-                or self._compare(suffix, start, selected, end) != 0):
+                or self._compare(suffix, start, selected, end) != 0
+                or not owns(prefix) or not owns(suffix)):
             return None
         before, chosen, after = (part.GetText(limit) for part in (prefix, selected, suffix))
         if before + chosen + after != document:
@@ -241,7 +243,8 @@ class UIAEdit:
                 and self.current_target() == target)
 
     def _rich_state(self, data):
-        if not self._rich_current(data):
+        if (not self._rich_current(data) or not data.scope.writable(data.whole)
+                or not data.scope.writable(data.selected)):
             return None
         value = data.value
         text = value.Value if value is not None else data.whole.GetText(MAX_READ_UNITS + 2)
@@ -413,6 +416,8 @@ class UIAEdit:
 
     def _exact_document(self, data, text):
         span = data.whole.Clone()
+        if not data.scope.writable(span):
+            return None
         document = span.GetText(MAX_READ_UNITS + 2)
         if document == text:
             return span
