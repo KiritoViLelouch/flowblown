@@ -72,12 +72,16 @@ class WindowsPaste:
         return handle
 
     @contextmanager
-    def _open(self):
-        for _ in range(8):
+    def _open(self, phase, *, current=None):
+        for attempt in range(8):
+            if current is not None and not current():
+                raise ClipboardStageError("clipboard_changed")
             if self.user.OpenClipboard(self.window):
                 break
-            time.sleep(.05)
+            if attempt < 7:
+                time.sleep(.05)
         else:
+            self._log_busy(phase)
             raise ClipboardStageError("clipboard_busy")
         try:
             yield
@@ -161,6 +165,7 @@ class WindowsPaste:
         if not self._same_owner():
             return self._refuse("clipboard_changed")
         if not self.user.OpenClipboard(self.window):
+            self._log_busy("ownership_open")
             return self._refuse("clipboard_busy")
         try:
             owned = self._owned_open()
@@ -181,9 +186,13 @@ class WindowsPaste:
         self.failure = reason
         return False
 
+    def _log_busy(self, phase):
+        self.log(f"writeback stage=clipboard code=clipboard_busy phase={phase}")
+
     def _stage(self, text, check):
         before = self.user.GetClipboardSequenceNumber()
         if not before:
+            self._log_busy("snapshot_sequence")
             return self._refuse("clipboard_busy")
         owner = self.user.GetClipboardOwner()
         # HWND_MESSAGE is not visible and cannot activate or displace the editor.
@@ -192,7 +201,7 @@ class WindowsPaste:
             return self._refuse("write_error")
         self.data = text.encode("utf-16-le") + b"\0\0"
         self.pending = self._allocate(self.data, len(self.data))
-        with self._open():
+        with self._open("snapshot_open"):
             if not self._matches_clipboard(before, owner):
                 return self._refuse("clipboard_changed")
             if not self._snapshot(before, owner):
@@ -202,11 +211,13 @@ class WindowsPaste:
             return False
         # No wait between final validation and publication. Any contention aborts.
         if not self.user.OpenClipboard(self.window):
+            self._log_busy("publish_open")
             return self._refuse("clipboard_busy")
         try:
             if not self._matches_clipboard(before, owner):
                 return self._refuse("clipboard_changed")
             if not self.user.EmptyClipboard():
+                self._log_busy("publish_empty")
                 return self._refuse("clipboard_busy")
             if not self.user.SetClipboardData(CF_UNICODETEXT, self.pending):
                 self._restore_open()
@@ -215,11 +226,17 @@ class WindowsPaste:
         finally:
             self.user.CloseClipboard()
         # Closing can synthesize other text formats and advance the sequence.
-        # Adopt the published generation only if its HWND and actual staged
-        # Unicode bytes are still ours. Do not restore over an external writer.
+        # A reader can briefly hold the clipboard immediately after publication.
+        # Only this first verification can wait. The caller still rechecks the
+        # editor and then calls owned() without waiting before sending input.
         self.sequence = self.user.GetClipboardSequenceNumber()
-        if not self.owned():
-            return False
+        try:
+            with self._open("published_open", current=self._same_owner):
+                owned = self._owned_open()
+        except ClipboardStageError as exc:
+            return self._refuse(exc.reason)
+        if not owned or not self._same_owner():
+            return self._refuse("clipboard_changed")
         self.log("writeback stage=clipboard code=owned")
         return True
 
@@ -231,7 +248,7 @@ class WindowsPaste:
             try:
                 if (not self.committed or self.restore_consumed) and self._same_owner():
                     try:
-                        with self._open():
+                        with self._open("restore_open"):
                             if self._owned_open():
                                 self._restore_open()
                     except Exception:

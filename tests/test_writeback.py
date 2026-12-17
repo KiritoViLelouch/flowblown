@@ -1233,17 +1233,107 @@ class ClipboardOwnershipTests(TestCase):
             self.assertEqual(self.clipboard.contents(), {CF_UNICODETEXT: utf16(CHOSEN) + b"\0\0"})
         self.assertEqual(self.clipboard.contents(), self.clipboard.original)
 
+    def test_first_post_close_verification_tolerates_one_transient_clipboard_reader(self):
+        transient = Mock(side_effect=[False, True, True])
+        open_clipboard = self.clipboard.user.OpenClipboard.side_effect
+
+        def open_with_reader(hwnd):
+            if self.clipboard.owner == self.clipboard.window and not transient():
+                return False
+            return open_clipboard(hwnd)
+
+        self.clipboard.user.OpenClipboard.side_effect = open_with_reader
+        with patch("windows_paste.time.sleep") as pause:
+            with self.transaction.stage(CHOSEN, lambda: True) as stage:
+                self.assertIs(stage, self.transaction)
+                self.assertEqual(transient.call_count, 2)
+                self.assertEqual(self.clipboard.contents(), {CF_UNICODETEXT: utf16(CHOSEN) + b"\0\0"})
+            pause.assert_called_once_with(.05)
+        self.assertEqual(transient.call_count, 3)
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
+    def test_first_post_close_verification_abandons_publication_if_a_writer_wins_the_wait(self):
+        external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
+        open_clipboard = self.clipboard.user.OpenClipboard.side_effect
+
+        def open_with_reader(hwnd):
+            return self.clipboard.owner != self.clipboard.window and open_clipboard(hwnd)
+
+        def publish_during_wait(_seconds):
+            self.assertEqual(self.clipboard.owner, self.clipboard.window)
+            self.clipboard.publish(external, 44)
+
+        self.clipboard.user.OpenClipboard.side_effect = open_with_reader
+        with patch("windows_paste.time.sleep", side_effect=publish_during_wait) as pause:
+            with self.transaction.stage(CHOSEN, lambda: True) as stage:
+                self.assertIsNone(stage)
+        self.assertEqual(self.transaction.failure, "clipboard_changed")
+        pause.assert_called_once_with(.05)
+        self.clipboard.user.EmptyClipboard.assert_called_once_with()
+        self.assertEqual(self.clipboard.user.OpenClipboard.call_count, 3)
+        self.assertEqual(self.clipboard.contents(), external)
+
+    def test_first_post_close_verification_reports_busy_after_limited_attempts(self):
+        transient = Mock(side_effect=[False] * 8 + [True])
+        open_clipboard = self.clipboard.user.OpenClipboard.side_effect
+        self.transaction.log = Mock()
+
+        def open_with_reader(hwnd):
+            if self.clipboard.owner == self.clipboard.window and not transient():
+                return False
+            return open_clipboard(hwnd)
+
+        self.clipboard.user.OpenClipboard.side_effect = open_with_reader
+        with patch("windows_paste.time.sleep") as pause:
+            with self.transaction.stage(CHOSEN, lambda: True) as stage:
+                self.assertIsNone(stage)
+            self.assertEqual(pause.call_count, 7)
+        self.assertEqual(self.transaction.failure, "clipboard_busy")
+        self.transaction.log.assert_called_once_with("writeback stage=clipboard code=clipboard_busy phase=published_open")
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
+    def test_delivery_ownership_check_refuses_a_reader_without_waiting(self):
+        with patch("windows_paste.time.sleep") as pause:
+            with self.transaction.stage(CHOSEN, lambda: True) as stage:
+                self.assertIs(stage, self.transaction)
+                with patch.object(self.clipboard.user, "OpenClipboard", return_value=False) as busy:
+                    self.assertFalse(stage.owned())
+                    self.assertEqual(self.transaction.failure, "clipboard_busy")
+                    busy.assert_called_once_with(self.clipboard.window)
+        pause.assert_not_called()
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
+    def test_snapshot_lock_exhaustion_refuses_before_opening_for_publication(self):
+        self.clipboard.user.OpenClipboard.side_effect = None
+        self.clipboard.user.OpenClipboard.return_value = False
+        self.transaction.log = Mock()
+        check = Mock()
+        with patch("windows_paste.time.sleep") as pause:
+            with self.assertRaisesRegex(ClipboardStageError, "clipboard_busy"):
+                with self.transaction.stage(CHOSEN, check):
+                    self.fail("clipboard stage was entered")
+            self.assertEqual(pause.call_count, 7)
+        check.assert_not_called()
+        self.clipboard.user.EmptyClipboard.assert_not_called()
+        self.transaction.log.assert_called_once_with("writeback stage=clipboard code=clipboard_busy phase=snapshot_open")
+        self.assertEqual(self.clipboard.contents(), self.clipboard.original)
+
     def test_busy_clipboard_does_not_overwrite_original_bytes(self):
+        self.transaction.log = Mock()
+
         def contention():
             self.clipboard.user.OpenClipboard.side_effect = None
             self.clipboard.user.OpenClipboard.return_value = False
             return True
 
-        with self.transaction.stage(CHOSEN, contention) as stage:
-            self.assertIsNone(stage)
+        with patch("windows_paste.time.sleep") as pause:
+            with self.transaction.stage(CHOSEN, contention) as stage:
+                self.assertIsNone(stage)
+        pause.assert_not_called()
         self.assertEqual(self.transaction.failure, "clipboard_busy")
         self.assertEqual(self.clipboard.contents(), self.clipboard.original)
         self.clipboard.user.EmptyClipboard.assert_not_called()
+        self.transaction.log.assert_called_once_with("writeback stage=clipboard code=clipboard_busy phase=publish_open")
 
     def test_outside_change_before_publication_is_never_overwritten(self):
         external = {CF_UNICODETEXT: utf16("other") + b"\0\0"}
