@@ -371,7 +371,9 @@ html:not([data-contrast="high"]) .result.po-live {
 .fb-candidate-voice-note strong { color: var(--text-1); }
 .fb-candidate-voice-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .fb-candidate-voice-controls:empty, .fb-candidate-voice-status:empty { display: none; }
+.fb-candidate-voice-model { display: grid; gap: 4px; border-block-start: 1px solid var(--stroke); padding-block-start: 5px; }
 .fb-candidate-voice-transcript {
+  position: relative;
   max-height: min(100px, 26vh);
   overflow: auto;
   padding: 4px 6px;
@@ -379,6 +381,11 @@ html:not([data-contrast="high"]) .result.po-live {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   user-select: text;
+}
+.fb-candidate-voice-transcript mark {
+  background: var(--surface-hover);
+  color: var(--text-1);
+  border-inline-start: 2px solid var(--accent);
 }
 .po-live [tabindex="0"]:focus-visible, .onb [tabindex="0"]:focus-visible {
   outline: 2px solid var(--accent);

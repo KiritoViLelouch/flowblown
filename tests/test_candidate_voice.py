@@ -4,6 +4,7 @@ from unittest.mock import Mock, patch
 
 from test_manual_draft import ManualFixture
 from enhancement import Session, Settings
+from undo_replacement import EditorState, utf16
 from ui.contract.py.transport import ContractError, notification
 from ui.web_voice import VoiceError
 
@@ -30,11 +31,12 @@ class CandidateVoiceTests(ManualFixture):
 
     def tearDown(self):
         self.runtime.dispose()
-        self.core._selection_target.assert_not_called()
-        self.core.get_clipboard_text.assert_not_called()
-        self.core.set_clipboard_text.assert_not_called()
+        if not hasattr(self, "editor_watch"):
+            self.core._selection_target.assert_not_called()
+            self.core.get_clipboard_text.assert_not_called()
+            self.core.set_clipboard_text.assert_not_called()
 
-    def open_result(self, *, ready=True):
+    def open_result(self, *, ready=True, target=None, validator=None):
         original = "Synthetic scheduling draft."
         self.session = Session(original, [Settings(LUNA, "writing", "quick", "") for _ in range(2)])
         for index, key in enumerate(self.session.candidate_ids, 1):
@@ -43,32 +45,130 @@ class CandidateVoiceTests(ManualFixture):
                 self.session.finish(pending.ids, f"Synthetic candidate {index}.")
             else:
                 self.session.fail(pending.ids, "connection_failed")
-        self.runtime._open_picker(original, (400, 280), object(), session=self.session, source="manual")
+        self.runtime._open_picker(original, (400, 280), object(), target, self.session,
+                                  source="selection" if target else "manual", validate_editor=validator)
 
     def model(self, surface="result"):
         return self.shell.model(surface)
 
-    def voice(self, command, surface="result", **extra):
+    def voice(self, command, surface="result", *, hwnd=0, **extra):
         model = self.model(surface)
         args = dict(model["candidate_voice"]["binding"])
         args.update(extra)
-        self.intent(surface, "candidate_voice", command=command, **args)
+        if hwnd:
+            message = notification("intent", {"surface_id": self.runtime.surface_ids[surface],
+                "name": "candidate_voice", "args": dict(args, command=command)}, "from_shell")
+            self.runtime.receive(dict(message, source_window=hwnd))
+        else:
+            self.intent(surface, "candidate_voice", command=command, **args)
 
-    def record(self, surface="result", text=SPOKEN):
-        self.voice("open", surface)
-        self.voice("start", surface)
+    def record(self, surface="result", text=SPOKEN, *, source=0, after_stop=lambda: None):
+        self.voice("open", surface, hwnd=source)
+        self.voice("start", surface, hwnd=source)
         job = self.dictation.return_value
 
         def run(stage):
             stage("recording")
             self.assertEqual(self.model(surface)["candidate_voice"]["state"], "recording")
-            self.voice("stop", surface)
+            self.voice("stop", surface, hwnd=source)
+            after_stop()
             stage("transcribing")
             return text
 
         job.run.side_effect = run
         self.jobs.pop(0)()
         return job
+
+    def selected_editor(self, foreground=501):
+        original = self.runtime.picker.original
+        text = "Before · " + original + " · keep tail"
+        start = len(utf16("Before · ")) // 2
+        end = start + len(utf16(original)) // 2
+        self.editor = EditorState((501, 502, 8, 7, 6, 5, "edit"), text, (start, end))
+        self.editor_watch = Mock()
+        self.core._watch_voice_editor = Mock(return_value=self.editor_watch)
+        self.core.user32.GetForegroundWindow.return_value = foreground
+        self.core._selection_target = Mock(return_value=self.TARGET)
+        self.core._writeback_state = Mock(side_effect=lambda *_, **_kw: self.editor)
+        self.core._is_visible_shell_window = Mock(return_value=True)
+        guard = self.core._SelectionGuard(self.TARGET, None, self.editor)
+        self.open_result(target=self.TARGET, validator=guard)
+        self.core._apply_choice = Mock()
+        return guard
+
+    def test_passive_result_confirms_preview_once_without_model_or_clipboard(self):
+        guard = self.selected_editor()
+        self.record(text="Supplement.", source=501)
+        voice = self.model()["candidate_voice"]
+        self.assertEqual((voice["append_status"], voice["append_original"], voice["append_suffix"]),
+                         ("ready", "Synthetic scheduling draft.", " Supplement."))
+        self.core._apply_choice.assert_not_called()
+        self.voice("append", hwnd=501)
+        self.voice("append", hwnd=501, **voice["binding"])
+        self.assertEqual(len(self.jobs), 1)
+        self.jobs.pop()()
+        args, kwargs = self.core._apply_choice.call_args
+        self.assertEqual(args, (voice["append_original"], voice["append_suffix"], self.TARGET))
+        self.assertEqual((kwargs["selection_guard"], kwargs["selection_append"]), (guard, True))
+        self.core.run_enhancement_worker.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_focus_loss_during_transcription_preserves_copy_even_if_original_editor_returns(self):
+        self.selected_editor()
+
+        def lose_focus():
+            self.core.user32.GetForegroundWindow.return_value = 703
+            self.editor_watch.valid.return_value = False
+            self.runtime.tick()
+            self.core.user32.GetForegroundWindow.return_value = 501
+
+        self.record(source=501, after_stop=lose_focus)
+        voice = self.model()["candidate_voice"]
+        self.assertEqual((voice["append_status"], voice["transcript"]), ("detached", SPOKEN))
+        self.assertNotIn("append_suffix", voice)
+        self.voice("append", hwnd=501)
+        self.assertEqual(self.jobs, [])
+        self.core._apply_choice.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+        self.core.get_clipboard_text = Mock(return_value=SPOKEN)
+        self.core.set_clipboard_text.side_effect = None
+        self.voice("copy_transcript", hwnd=501)
+        self.core.set_clipboard_text.assert_called_once_with(SPOKEN)
+        self.assertEqual(self.model()["candidate_voice"]["copy_status"], "copied")
+
+    def test_foreground_review_confirm_hands_back_only_to_origin_and_refuses_stale_worker(self):
+        self.selected_editor(foreground=701)
+        self.runtime.restore_editor = Mock(return_value=True)
+        self.intent("result", "review", mode="refine")
+        self.record("review", source=701)
+        self.core._watch_voice_editor.assert_called_once_with(701, None)
+        self.voice("append", "review", hwnd=701)
+        self.runtime.restore_editor.assert_called_once_with(self.TARGET, source=701)
+        self.intent("review", "select_candidate", index=1)
+        self.jobs.pop()()
+        self.core._apply_choice.assert_not_called()
+        self.core.run_enhancement_worker.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_review_refusal_recovers_transcript_without_implicit_copy(self):
+        self.selected_editor(foreground=701)
+        self.intent("result", "review", mode="refine")
+        self.record("review", source=701)
+        self.runtime.restore_editor = Mock(return_value=False)
+        self.voice("append", "review", hwnd=701)
+        current = self.model("review")["candidate_voice"]
+        self.assertEqual((current["append_status"], current["transcript"]), ("detached", SPOKEN))
+        self.assertEqual(self.jobs, [])
+        self.core._apply_choice.assert_not_called()
+        self.core.set_clipboard_text.assert_not_called()
+
+    def test_manual_voice_preview_has_no_local_target(self):
+        self.record()
+        voice = self.model()["candidate_voice"]
+        self.assertEqual((voice["append_status"], voice["transcript"]), ("no_target", SPOKEN))
+        self.voice("append")
+        self.assertEqual(self.jobs, [])
+        self.core.run_enhancement_worker.assert_not_called()
 
     def test_confirmed_voice_uses_bound_candidate_and_model_then_keeps_failed_text(self):
         initial = self.model()["candidates"][0]

@@ -229,7 +229,8 @@ class WindowsEdit:
             raise EditCapacityExceeded
         text = ctypes.create_unicode_buffer(replacement)
         if plan.append:
-            at_end = (original_end, original_end)
+            offset = selected[1] if plan.at_selection_end else original_end
+            at_end = (offset, offset)
             external_end = (plan.replacement_span[0],) * 2
             moved_selection = selected != at_end
             if moved_selection:

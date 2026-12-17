@@ -310,10 +310,13 @@ internal sealed class ShellHost
         (long window, string? activation) = opensProviders || action == "dismiss"
             ? Manager.CaptureWindowHandoff(id, action == "dismiss")
             : default;
-        if (activation is not null || opensProviders || opensReview || mayConfirmModel || action is "settings" or "shortcut_action")
+        if (activation is not null || opensProviders || opensReview || mayConfirmModel || action is "settings" or "shortcut_action" or "candidate_voice")
         {
             var envelope = JsonNode.Parse(message.GetRawText())!.AsObject();
-            envelope["source_window"] = Math.Max(0, activation is null ? Native.GetForegroundWindow().ToInt64() : window);
+            nint foreground = Native.GetForegroundWindow();
+            if (action == "candidate_voice" && !Manager.IsPassiveResult(id) && Manager.Find(id)?.Handle != foreground)
+                foreground = 0;
+            envelope["source_window"] = Math.Max(0, activation is null ? foreground.ToInt64() : window);
             if (activation is not null) envelope["source_activation"] = activation;
             _ = WritePageIntentAsync(envelope.ToJsonString());
         }

@@ -2391,7 +2391,7 @@
     "Args_candidate_voice": {
       "type": "object",
       "properties": {
-        "command": { "enum": ["open", "close", "start", "stop", "cancel", "edit", "send", "install", "draft"] },
+        "command": { "enum": ["open", "close", "start", "stop", "cancel", "append", "copy_transcript", "edit", "send", "install", "draft"] },
         "index": { "type": "integer", "minimum": 0, "maximum": 5 },
         "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },

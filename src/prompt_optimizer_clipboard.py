@@ -589,6 +589,13 @@ user32.GetSystemMetrics.argtypes = [ctypes.c_int]
 user32.GetSystemMetrics.restype = ctypes.c_int
 user32.GetForegroundWindow.argtypes = []
 user32.GetForegroundWindow.restype = wintypes.HWND
+WINEVENTPROC = ctypes.WINFUNCTYPE(None, wintypes.HANDLE, wintypes.DWORD, wintypes.HWND,
+                                 wintypes.LONG, wintypes.LONG, wintypes.DWORD, wintypes.DWORD)
+user32.SetWinEventHook.argtypes = [wintypes.DWORD, wintypes.DWORD, wintypes.HMODULE, WINEVENTPROC,
+                                  wintypes.DWORD, wintypes.DWORD, wintypes.DWORD]
+user32.SetWinEventHook.restype = wintypes.HANDLE
+user32.UnhookWinEvent.argtypes = [wintypes.HANDLE]
+user32.UnhookWinEvent.restype = wintypes.BOOL
 user32.SetForegroundWindow.argtypes = [wintypes.HWND]
 user32.SetForegroundWindow.restype = wintypes.BOOL
 user32.IsChild.argtypes = [wintypes.HWND, wintypes.HWND]
@@ -3613,6 +3620,45 @@ def _selection_target():
     return None
 
 
+class _VoiceEditorWatch:
+    """Observe focus only while a candidate transcript can be appended."""
+
+    def __init__(self, foreground, editor):
+        self.foreground, self.editor = foreground, editor
+        self.lost = False
+        self.hooks = []
+        self.callback = WINEVENTPROC(self._event)
+        # Out-of-context events arrive through the owning Qt thread's queue.
+        events = (0x0003, 0x8005) if editor else (0x0003,)  # foreground, object focus
+        for event in events:
+            hook = user32.SetWinEventHook(event, event, None, self.callback, 0, 0, 0)
+            if not hook:
+                self.close()
+                break
+            self.hooks.append(hook)
+
+    def _event(self, _hook, event, hwnd, _object, _child, _thread, _time):
+        if event == 0x0003:
+            self.lost |= hwnd != self.foreground
+        elif self.editor and hwnd and (hwnd in self.editor or user32.IsChild(self.editor[0], hwnd)):
+            # Browser fields can share the HWND. A focus event in the origin
+            # invalidates the attachment even if focus later returns to it.
+            self.lost = True
+
+    def valid(self):
+        return (bool(self.hooks) and not self.lost and user32.GetForegroundWindow() == self.foreground
+                and (self.editor is None or _selection_target() == self.editor))
+
+    def close(self):
+        for hook in self.hooks:
+            user32.UnhookWinEvent(hook)
+        self.hooks.clear()
+
+
+def _watch_voice_editor(source, target=None):
+    return _VoiceEditorWatch(source, target)
+
+
 def _return_to_editor(target, *, source=None):
     """Return focus from our own UI only. A focused frame is not a focused editor."""
     if not target:
@@ -4320,6 +4366,8 @@ def _restore_rich_range(editor, target, plan, is_live):
         if position is None or not position.check():
             return False
         if plan.append:
+            if not editor.has_focus(target, plan.identity) or _selection_target() != target or not permitted():
+                return False
             position.sent = True
             try:
                 user32.keybd_event(VK_DELETE, 0, 0, 0)
@@ -4344,13 +4392,14 @@ def _restore_rich_range(editor, target, plan, is_live):
 
 
 def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_editor=None,
-                  report_outcome=None, continuation=None, selection_guard=None) -> bool:
+                  report_outcome=None, continuation=None, selection_guard=None, selection_append=False) -> bool:
     """Replace at most once. Failure to confirm never authorizes a copy."""
     global _aoi_undo
     app = _target_app(target)
     outcome = "error"
     report = report_outcome or _report_outcome
     stage, backend = "validate", "unresolved"
+    insertion = selection_append or continuation is not None
     bound = selection_guard or validate_editor
     stamp = bound.original if isinstance(bound, _SelectionGuard) and target == bound.target else None
     if stamp:
@@ -4401,6 +4450,15 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 if len(draft) + len(suffix) > min(MAX_CHARS, 12000):
                     return refuse("append_blocked", reason="capacity")
                 plan = Replacement.prepare_append(state, suffix)
+            elif selection_append:
+                if not stamp or stamp[0][0] == UIA_RANGE or not bound():
+                    return refuse()
+                state = _writeback_state(target, identity=stamp[0])
+                suffix = edit_line_endings(chosen) if native else chosen
+                if state is not None and len(state.text) + len(suffix) > min(MAX_CHARS, 12000):
+                    return refuse("append_blocked", reason="capacity")
+                plan = Replacement.prepare_selection_append(state, draft, suffix,
+                    caret_at_field_end=bool(state and state.identity[0] == UIA_VALUE))
             elif native:
                 plan = _prepare_undo(target, draft, chosen)
             else:
@@ -4421,13 +4479,13 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                     if not _replacement_editor().apply(target, plan, is_live=current):
                         return refuse()
                 except EditCapacityExceeded:
-                    return refuse("append_blocked" if continuation and report_outcome is not None else "copy_only",
+                    return refuse("append_blocked" if insertion and report_outcome is not None else "copy_only",
                                   reason="capacity")
             elif plan.identity[0] == UIA_VALUE:
                 try:
                     sent = _uia_replacement_editor().apply(target, plan, is_live=current)
                 except EditCapacityExceeded:
-                    return refuse("append_blocked" if continuation is not None else "copy_only", reason="capacity")
+                    return refuse("append_blocked" if insertion else "copy_only", reason="capacity")
                 if not sent:
                     return refuse()
                 if sent == "uncertain":
@@ -4475,10 +4533,12 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                             readback, token, reason = _confirm_undo(target, plan, unchanged_selection=unchanged)
                             if rich and delivery_uncertain and readback == "unchanged":
                                 readback, reason = "inconclusive", "readback_unavailable"
-                            if rich and readback == "verified":
+                            if selection_append and readback == "inconclusive" and staged.owned():
+                                reason = "clipboard_staged"
+                            if rich and (readback == "verified" or (selection_append and readback == "unchanged")):
                                 staged.restore_on_exit()
                             # Export only a still-owned committed candidate on a proven unchanged editor.
-                            elif readback == "unchanged" and still_bound() and staged.committed:
+                            elif readback == "unchanged" and not selection_append and still_bound() and staged.committed:
                                 copied = staged.owned()
                                 if not copied and staged.failure:
                                     reason = staged.failure
@@ -4489,7 +4549,10 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 log(f"writeback stage=write editor={backend} code=sent")
                 undo_state.clear()
                 stage = "readback"
-                readback, token, reason = _confirm_undo(target, plan)
+                if native and selection_append:
+                    readback, token, reason = _confirm_undo(target, plan, unchanged_selection=(plan.replacement_span[0],) * 2)
+                else:
+                    readback, token, reason = _confirm_undo(target, plan)
             outcome = AOI_OUTCOMES.get(readback, "paste_unconfirmed")
             _aoi_undo = (token, aoi) if aoi and token else None
             if token:
@@ -4499,7 +4562,7 @@ def _apply_choice(draft: str, chosen: str, target=None, *, aoi=None, validate_ed
                 expiry.start()
         # Unsuccessful and unconfirmed results stay in History, marked so they never count as successes.
         stage = "finish"
-        if not continuation:
+        if not insertion:
             record_history(draft, chosen, outcome=HISTORY_OUTCOMES.get(readback, "unconfirmed"))
         if readback == "verified":
             log(f"writeback stage=readback editor={backend} code=verified")

@@ -1,12 +1,14 @@
 """Private in-memory dictation for a live draft or a bound candidate version."""
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 import threading
 from uuid import uuid4
 
 import voice_assets
 from local_voice import Dictation, VoiceError
+from windows_uia_edit import UIA_RANGE
 
 ERRORS = frozenset({"denied", "no_device", "busy", "too_short", "quiet",
                     "capture_failed", "missing", "timeout", "engine", "cancelled", "uninstalled", "incompatible"})
@@ -180,6 +182,13 @@ def _join(first, second):
     return first + ("\n" if first and not first.endswith(("\n", "\r")) else "") + second
 
 
+@dataclass(repr=False)
+class _VoiceSelection:
+    target: tuple
+    guard: object
+    source: int
+    watch: object
+
 
 class CandidateVoiceActions(VoiceActions):
     MAX_FEEDBACK = 4000
@@ -187,10 +196,14 @@ class CandidateVoiceActions(VoiceActions):
 
     def __init__(self, ui):
         super().__init__(ui)
+        self.selection = None
         self.leave()
 
     def leave(self):
         super().leave()
+        self._detach("")
+        self.transfer = None
+        self.copy_status = ""
         self.scope = None
         self.open = False
         self.token = uuid4().hex
@@ -218,6 +231,7 @@ class CandidateVoiceActions(VoiceActions):
         if scope != self.scope:
             if self.scope and scope[1:] == self.scope[1:]:
                 self.interrupt()
+                self._detach("detached")
                 self.token = uuid4().hex
             else:
                 self.leave()
@@ -236,7 +250,15 @@ class CandidateVoiceActions(VoiceActions):
             state = self.display_state
         view = dict(binding=self._binding(), open=self.open, can_start=ready and not updating, state=state)
         if self.transcript:
-            view["transcript"] = self.transcript
+            view["transcript"] = self.transcript[:self.MAX_TRANSCRIPT]
+            if len(self.transcript) > self.MAX_TRANSCRIPT:
+                view["transcript_limited"] = True
+            view["append_status"] = self.append_status
+            if self.selection is not None and self.append_status in {"ready", "appending"}:
+                view["append_original"] = ("…" if len(picker.original) > 240 else "") + picker.original[-240:]
+                view["append_suffix"] = self._suffix(picker.original)
+            if self.copy_status:
+                view["copy_status"] = self.copy_status
         if self.edit_token:
             view.update(editor_text=self.editor_text, edit_token=self.edit_token)
         return view
@@ -266,16 +288,26 @@ class CandidateVoiceActions(VoiceActions):
         self.ui._render_picker()
 
     def _add_transcript(self, text):
-        if not text or not text.strip():
+        if not text or not text.strip() or "\0" in text or any(0xD800 <= ord(char) <= 0xDFFF for char in text):
+            self._detach("detached")
             return "quiet"
         text = text.strip()
-        if len(text) > self.MAX_TRANSCRIPT:
-            return "full"
         self.transcript = text
+        self.copy_status = ""
         self.submitted = None
+        if len(text) > self.MAX_TRANSCRIPT:
+            self._detach("capacity")
+            return "full"
+        if self.selection is not None:
+            self.append_status = "ready"
         if len(text) <= self.MAX_FEEDBACK:
             self.ui.tutorial.record("voice_transcript", epoch=self._tutorial_epoch)
         return "full" if len(text) > self.MAX_FEEDBACK else "ready"
+
+    def _finish(self, job, status, text=None):
+        if self.job is job and status != "added" and self.append_status == "listening":
+            self._detach("detached")
+        super()._finish(job, status, text)
 
     def model_changed(self, picker):
         if self.scope is None:
@@ -285,18 +317,161 @@ class CandidateVoiceActions(VoiceActions):
         if scope[:3] != self.scope[:3]:
             return
         self.interrupt()
+        self._detach("detached")
         self.scope = scope
         self.token = uuid4().hex
 
     def interrupt(self):
+        if self.transfer is not None:
+            self.transfer = None
+            self._detach("detached")
+            self.token = uuid4().hex
+            return True
         if self.job is None:
             return False
         job, self.job = self.job, None
         self._surface = None
         job.cancel()
+        self._detach("detached")
         self.state = "ready" if self.transcript else "cancelled"
         self.token = uuid4().hex
         return True
+
+    def _detach(self, status):
+        if self.selection is not None:
+            self.selection.watch.close()
+            self.selection = None
+        self.append_status = status
+
+    def check_focus(self):
+        if self.selection is not None and self.transfer is None and not self.selection.watch.valid():
+            self._detach("detached")
+            if not self.busy:
+                self._refresh()
+
+    def _attach(self, picker, surface, source):
+        ui = self.ui
+        core = ui.core
+        self._detach("no_target")
+        if picker.manual or picker.voice_origin is None or picker.selection_pending:
+            return
+        target, guard = picker.voice_origin
+        stamp = guard.original if isinstance(guard, core._SelectionGuard) else None
+        if (not stamp or stamp[0][0] == UIA_RANGE or not picker.original
+                or picker.target != target or picker.validate_editor is not guard):
+            return
+        compact = surface == "result"
+        if (not source or core.user32.GetForegroundWindow() != source
+                or (compact and source != target[0])
+                or (not compact and not core._is_visible_shell_window(source, getattr(ui.transport, "pid", None)))):
+            self.append_status = "detached"
+            return
+        watch = None
+        try:
+            watch = core._watch_voice_editor(source, target if compact else None)
+            if watch.valid() and (not compact or guard()):
+                self.selection = _VoiceSelection(target, guard, source, watch)
+                self.append_status = "listening"
+                return
+        except Exception:
+            core.log("voice_append stage=watch code=local_error")
+        if watch:
+            watch.close()
+        self.append_status = "detached"
+
+    def _suffix(self, original):
+        # Keep the transcript literal. Separate ordinary Latin words where the
+        # selection ends directly before the next word, and preview the space.
+        first, last = self.transcript[0], original[-1:]
+        separator = " " if first.isascii() and first.isalnum() and last and last.isascii() and (
+            last.isalnum() or last in ".,!?;:") else ""
+        return separator + self.transcript
+
+    def _copy_transcript(self):
+        core = self.ui.core
+        try:
+            with core._selection_lock:
+                core.set_clipboard_text(self.transcript)
+                copied = core._clipboard_holds(self.transcript)
+        except Exception:
+            copied = False
+        self.copy_status = "copied" if copied else "copy_failed"
+        self._refresh()
+
+    def _append(self, picker, surface, source):
+        ui, selection = self.ui, self.selection
+        core = ui.core
+        if not selection or self.append_status != "ready":
+            return
+        if (source != selection.source or not selection.watch.valid()
+                or picker.target != selection.target or picker.validate_editor is not selection.guard):
+            self._detach("detached")
+            self._refresh()
+            return
+        ticket = self.transfer = object()
+        owner, scope = self._owner(), self.scope
+        suffix = self._suffix(picker.original)
+        self.append_status = "appending"
+        self._refresh()
+        token = self.token
+
+        def live():
+            return (ui.ready and not ui.closed and ui.picker is picker and self.transfer is ticket
+                    and self.scope == scope and self.token == token and self._owner() == owner
+                    and picker.target == selection.target and picker.validate_editor is selection.guard)
+
+        def complete(status, undo=None):
+            if not live():
+                return
+            self.transfer = None
+            self._detach(status)
+            if status == "appended" and undo:
+                ui._dismiss_picker("voice_appended")
+                ui.notice(core.tr("voice_appended"), "ok", token=undo, duration=core.undo_state.remaining(undo),
+                          action={"intent": "undo", "label": core.tr("undo")})
+                return
+            if surface == "review" and core._selection_target() == selection.target:
+                core._restore_focus(source, source=selection.target[0], check=lambda: self._owner() == owner)
+            self._refresh()
+
+        if surface == "review":
+            # The confirm click in the active review window authorizes this
+            # single handoff. No other window is allowed to return focus.
+            selection.watch.close()
+            try:
+                restored = live() and ui.restore_editor(selection.target, source=source)
+            except Exception:
+                restored = False
+            if not restored:
+                complete("detached")
+                return
+
+        def permitted():
+            return live() and (surface == "review" or selection.watch.valid())
+
+        def worker():
+            def report(kind, _app, undo=None, copied=False, *, reason=None):
+                status = {"verified": "appended", "append_blocked": "capacity", "copy_only": "detached",
+                          "not_replaced": "not_written"}.get(kind, "unconfirmed")
+                if reason and reason.startswith("clipboard_"):
+                    status = "clipboard_unavailable"
+                if reason == "clipboard_staged":
+                    status = "unconfirmed_clipboard"
+                ui.post(lambda: complete(status, undo))
+
+            try:
+                if not permitted():
+                    ui.post(lambda: complete("detached"))
+                    return
+                core._apply_choice(picker.original, suffix, selection.target, validate_editor=permitted,
+                                   report_outcome=report, selection_guard=selection.guard, selection_append=True)
+            except Exception:
+                ui.post(lambda: complete("unconfirmed"))
+
+        try:
+            ui.submit(worker)
+        except Exception:
+            complete("not_written")
 
     def _request_started(self, picker, scope, request):
         # Keep this recording available if this exact submission fails. A completed
@@ -332,6 +507,7 @@ class CandidateVoiceActions(VoiceActions):
             self.interrupt()
             if command == "close":
                 self.open = False
+                self._detach("detached")
             self._refresh()
             return
         if command == "draft" and not self._ready(ui, picker, card):
@@ -347,7 +523,7 @@ class CandidateVoiceActions(VoiceActions):
                 self.state = "transcribing"
                 self._refresh()
             return
-        if self.busy:
+        if self.busy or self.transfer is not None:
             return
         if command == "start":
             availability = voice_assets.status()
@@ -356,13 +532,22 @@ class CandidateVoiceActions(VoiceActions):
                 self._refresh()
             else:
                 self._tutorial_epoch = ui.tutorial.epoch
+                self._attach(picker, surface, source_window)
                 self._record()
             return
         if command == "install":
             if args.get("source") and self.display_state in {"uninstalled", "incompatible", "install_failed"}:
                 self._install(args["source"])
             return
-        if command not in {"edit", "send"} or not self.transcript:
+        if not self.transcript:
+            return
+        if command == "copy_transcript":
+            self._copy_transcript()
+            return
+        if command == "append":
+            self._append(picker, surface, source_window)
+            return
+        if command not in {"edit", "send"}:
             return
 
         feedback = _join(args.get("feedback", "") if surface == "review" else "", self.transcript)
@@ -375,6 +560,7 @@ class CandidateVoiceActions(VoiceActions):
             self.scope = self._scope(picker, card)
             self.editor_text, self.edit_token = feedback, uuid4().hex
             self.transcript, self.state, self.open = "", "idle", False
+            self._detach("")
             self.submitted = None
             self.token = uuid4().hex
             if surface == "result":
@@ -385,6 +571,7 @@ class CandidateVoiceActions(VoiceActions):
             return
 
         scope = self.scope
+        self._detach("detached")
         self._refresh()
         ui._iterate(picker, picker.selected, card, feedback=feedback,
                     depth=args.get("depth") if surface == "review" else None, source_window=source_window,

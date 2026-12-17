@@ -137,6 +137,11 @@ class CandidateVoice(TypedDict):
     can_start: bool
     state: Literal['unavailable', 'idle', 'opening', 'recording', 'transcribing', 'ready', 'sending', 'cancelled', 'denied', 'no_device', 'busy', 'too_short', 'quiet', 'capture_failed', 'missing', 'timeout', 'engine', 'full', 'uninstalled', 'incompatible', 'install_failed', 'installing', 'installed']
     transcript: NotRequired[str]
+    transcript_limited: NotRequired[bool]
+    append_status: NotRequired[Literal['', 'no_target', 'listening', 'ready', 'detached', 'appending', 'appended', 'capacity', 'not_written', 'unconfirmed', 'unconfirmed_clipboard', 'clipboard_unavailable']]
+    append_original: NotRequired[str]
+    append_suffix: NotRequired[str]
+    copy_status: NotRequired[Literal['copied', 'copy_failed']]
     editor_text: NotRequired[str]
     edit_token: NotRequired[str]
 
@@ -696,7 +701,7 @@ type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | 
 
 
 class Args_candidate_voice(TypedDict):
-    command: Literal['open', 'close', 'start', 'stop', 'cancel', 'edit', 'send', 'install', 'draft']
+    command: Literal['open', 'close', 'start', 'stop', 'cancel', 'append', 'copy_transcript', 'edit', 'send', 'install', 'draft']
     index: int
     candidate_token: str
     generation_token: str

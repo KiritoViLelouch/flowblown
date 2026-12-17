@@ -80,12 +80,28 @@ test('the existing manual draft still posts its own real recording action', () =
   assert.match(page, /停止并转写/);
 });
 
-test('review shares a toolbar and groups ready transcript actions after the preview', () => {
+test('review puts local confirmation after the exact boundary and keeps model feedback separate', () => {
   const model = view('ready');
-  model.candidate_voice.transcript = 'Spoken requirement.';
+  Object.assign(model.candidate_voice, { transcript: 'Spoken requirement.', append_status: 'ready',
+    append_original: 'End of <original>.', append_suffix: ' Spoken requirement.' });
   const review = render(model, true);
   assert.equal(review.togglePlacement, 'before');
-  assert.match(review.panel, /fb-candidate-voice-transcript[\s\S]*data-voice-command="send"[\s\S]*data-voice-command="edit"[\s\S]*data-voice-command="start"/);
+  assert.match(review.panel, /End of &lt;original&gt;.<\/span><mark[^>]*> Spoken requirement.<\/mark>/);
+  assert.match(review.panel, /fb-candidate-voice-transcript[\s\S]*data-voice-command="append"[\s\S]*data-voice-command="copy_transcript"[\s\S]*作为候选修改要求发送给[\s\S]*data-voice-command="send"/);
+  assert.doesNotMatch(button(review.panel, 'append'), /data-fields/);
+  assert.match(button(review.panel, 'append'), /btn primary/);
+  assert.doesNotMatch(button(review.panel, 'send'), /btn primary/);
+});
+
+test('a detached or manual recording offers recovery without exposing confirmation', () => {
+  for (const append_status of ['no_target', 'detached', 'capacity', 'unconfirmed']) {
+    const model = view('ready');
+    Object.assign(model.candidate_voice, { transcript: 'Spoken requirement.', append_status });
+    const result = render(model);
+    assert.ok(button(result.panel, 'copy_transcript'));
+    assert.ok(button(result.panel, 'send'));
+    assert.equal(button(result.panel, 'append'), undefined);
+  }
 });
 
 test('advancing review voice states reveal the panel in its own column without repeat scrolling', () => {

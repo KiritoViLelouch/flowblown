@@ -496,6 +496,7 @@ STRINGS = {
     "continuation_field_unavailable": ("Couldn’t verify the active input field. Focus a writable text field and open Continue again.",
                                        "无法确认当前输入框。请将光标放在可编辑的输入框内，再打开续写。"),
     "continuation_appended": ("Continuation appended · verified", "已追加续写 · 已验证"),
+    "voice_appended": ("Speech appended to the original selection", "语音已追加到原选区末尾"),
     "app_unknown": ("the active app", "当前应用"),
     "replace_target": ("Replaces your selection in {app}", "将替换此处的选中文本：{app}"),
     "outcome_verified": ("Replaced in {app} · verified", "已在 {app} 中替换 · 已验证"),

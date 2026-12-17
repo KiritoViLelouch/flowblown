@@ -451,7 +451,7 @@ class UIAEdit:
                 span.MoveEndpointByUnit(start, self.automation.TextUnit.Character, -len(plan.replacement), waitTime=0)
                 expected = plan.replacement_span
             elif plan.append:
-                span = self._exact_document(data, state.text)
+                span = data.selected.Clone() if plan.at_selection_end else self._exact_document(data, state.text)
                 if span is not None and not span.MoveEndpointByRange(start, span, end, waitTime=0):
                     span = None
                 expected = (plan.replacement_span[0],) * 2
@@ -525,13 +525,14 @@ class UIAEdit:
             if not data or not plan.matches_before(data[0]):
                 return False
             state, value = data
-            edited = (state.text + plan.replacement if plan.append
-                      else self._replace_span(state.text, plan.original_selection, plan.replacement))
+            span = (plan.replacement_span[0],) * 2 if plan.append else plan.original_selection
+            edited = self._replace_span(state.text, span, plan.replacement)
             if len(utf16(edited)) > MAX_READ_UNITS * 2:
                 if plan.append:
                     raise EditCapacityExceeded
                 return False
-            if not is_live() or not self._current(target, *plan.identity[2:], value):
+            if (not is_live() or (plan.at_selection_end and not plan.matches_before(self.read(target, identity=plan.identity)))
+                    or not is_live() or not self._current(target, *plan.identity[2:], value)):
                 return False
             # The operation can have taken effect even if the provider throws.
             # Its return value cannot establish either success or no change.
@@ -552,7 +553,8 @@ class UIAEdit:
                 return False
             state, value = data
             original = self._replace_span(state.text, plan.replacement_span, "" if plan.append else plan.original)
-            if not self._current(target, *plan.identity[2:], value):
+            if ((plan.at_selection_end and not plan.matches_after(self.read(target, identity=plan.identity)))
+                    or not is_live() or not self._current(target, *plan.identity[2:], value)):
                 return False
             try:
                 value.SetValue(original, waitTime=0)

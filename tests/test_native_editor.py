@@ -196,6 +196,37 @@ class NativeEditorPaths(TestCase):
         self.assertEqual(field.edits, [])
         self.no_global_input()
 
+    def test_voice_inserts_at_selection_end_and_undo_removes_only_the_suffix(self):
+        for name, span, physical_end in (("RichEditD2DPT", (6, 11), 11), ("Edit", (7, 12), 12)):
+            with self.subTest(editor=name):
+                field = NativeField(self.core, name)
+                field.selection = span
+                original, guard = self.core._capture_selection(field.target)
+                report = Mock()
+                self.assertTrue(self.core._apply_choice(original, " 附加😀\n第二行", field.target,
+                    selection_guard=guard, selection_append=True, report_outcome=report))
+                self.assertEqual(field.text, "保留 😀\r\n选中 😀 附加😀\r\n第二行\r\n末尾")
+                self.assertEqual(field.edits[0][:2], (physical_end, physical_end))
+                self.assertEqual(report.call_args.args[0], "verified")
+                self.core.undo_optimization(report.call_args.args[2])
+                self.assertEqual(field.text, "保留 😀\r\n选中 😀\r\n末尾")
+                self.assertEqual(field.edits[1][2], "")
+                self.no_global_input()
+
+    def test_voice_capacity_refuses_before_moving_native_selection(self):
+        field = NativeField(self.core, "RichEditD2DPT")
+        field.selection = (6, 11)
+        field.capacity = units(field.logical)
+        original, guard = self.core._capture_selection(field.target)
+        report = Mock()
+        self.assertFalse(self.core._apply_choice(original, " extra", field.target, selection_guard=guard,
+                         selection_append=True, report_outcome=report))
+        self.assertNotIn(EM_SETSEL, field.messages)
+        self.assertEqual(field.edits, [])
+        self.assertEqual(report.call_args.args[0], "append_blocked")
+        self.assertEqual(report.call_args.kwargs["reason"], "capacity")
+        self.no_global_input()
+
     def test_read_only_password_and_masked_richedit_never_read_text(self):
         for style, mask in ((ES_READONLY, 0), (ES_PASSWORD, 0), (ES_MULTILINE, ord("*"))):
             with self.subTest(style=style, mask=mask):

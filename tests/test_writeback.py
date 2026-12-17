@@ -271,6 +271,81 @@ class WritebackTests(TestCase):
         self.assertEqual(field.selections, [(0, units(VALUE))])
         self.assertEqual(self.core.continuation_selection(self.target, editor=editor), snapshot)
 
+    def test_voice_inserts_just_after_the_original_selection_in_a_plain_field(self):
+        expected = f"{DRAFT}\nKeep {DRAFT} plus 😀\nTail 😀"
+        guard = self.bound()
+        report = Mock()
+        self.core._apply_choice(DRAFT, " plus 😀", self.target, selection_guard=guard,
+                                selection_append=True, report_outcome=report)
+        self.assertEqual((self.a.writes, self.b.writes), ([expected], []))
+        self.assertEqual(report.call_args.args[0], "verified")
+        self.core.undo_optimization(report.call_args.args[2])
+        self.assertEqual(self.a.writes, [expected, VALUE])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.core.set_clipboard_text.assert_not_called()
+        self.core.record_history.assert_not_called()
+
+    def test_voice_pastes_and_undoes_only_the_suffix_in_a_rich_field(self):
+        field = self.rich_field("group")
+        clipboard, paste = self.install_rich_paste()
+        suffix = " plus 😀"
+        end = field.selection[1]
+        guard = self.bound()
+        report = Mock()
+
+        def delete(key, _scan, flags, _extra):
+            self.assertEqual(key, self.core.VK_DELETE)
+            if flags:
+                return
+            start, stop = field.selection
+            self.assertEqual((start, stop), (end, end + units(suffix)))
+            source = utf16(field.Value)
+            field.Value = (source[:start * 2] + source[stop * 2:]).decode("utf-16-le")
+            field.selection = (start, start)
+
+        self.core.user32.keybd_event.side_effect = delete
+        self.core._apply_choice(DRAFT, suffix, self.target, selection_guard=guard,
+                                selection_append=True, report_outcome=report)
+        self.assertEqual((field.Value, self.b.Value, paste), (f"{DRAFT}\nKeep {DRAFT}{suffix}\nTail 😀", VALUE, [suffix]))
+        self.assertEqual(report.call_args.args[0], "verified")
+        self.assertEqual(clipboard.contents(), clipboard.original)
+        self.core.undo_optimization(report.call_args.args[2])
+        self.assertEqual((field.Value, self.b.Value, field.writes), (VALUE, VALUE, []))
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_voice_rich_refusal_does_not_export_the_transcript(self):
+        field = self.rich_field("textbox")
+        clipboard, _ = self.install_rich_paste()
+        self.core.tap_ctrl = Mock()
+        report = Mock()
+        self.core._apply_choice(DRAFT, " transcript", self.target, selection_guard=self.bound(),
+                                selection_append=True, report_outcome=report)
+        self.assertEqual((field.Value, self.b.Value), (VALUE, VALUE))
+        self.assertEqual(report.call_args.args[0], "not_replaced")
+        self.assertFalse(report.call_args.kwargs["copied"])
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_voice_rich_inconclusive_delivery_never_retries_or_offers_undo(self):
+        field = self.rich_field("textbox")
+        clipboard, _ = self.install_rich_paste()
+        suffix = " transcript"
+
+        def queued(_key):
+            self.focused = self.b
+            raise RuntimeError("synthetic input interruption")
+
+        self.core.tap_ctrl = Mock(side_effect=queued)
+        report = Mock()
+        self.core._apply_choice(DRAFT, suffix, self.target, selection_guard=self.bound(),
+                                selection_append=True, report_outcome=report)
+        self.core.tap_ctrl.assert_called_once_with(self.core.VK_V)
+        self.assertEqual((field.Value, self.b.Value), (VALUE, VALUE))
+        self.assertEqual(report.call_args.args[0], "unconfirmed")
+        self.assertEqual(len(report.call_args.args), 2)
+        self.assertEqual(report.call_args.kwargs["reason"], "clipboard_staged")
+        self.assertEqual(clipboard.contents()[CF_UNICODETEXT], utf16(suffix) + b"\0\0")
+
     def test_chromium_rich_continuation_reads_full_context_and_pastes_only_confirmed_suffix(self):
         field = self.rich_field("textbox")
         _clipboard, writes = self.install_rich_paste()

@@ -90,6 +90,7 @@ class PickerState:
     tutorial_epoch: object | None = None
     tutorial_source: str = ""
     tutorial_iterations: dict = field(default_factory=dict, repr=False)
+    voice_origin: tuple | None = field(default=None, repr=False)
 
 
 @dataclass(repr=False)
@@ -409,6 +410,7 @@ class WebRuntime(SettingsActions):
 
     def tick(self):
         now = self.clock()
+        self.candidate_voice.check_focus()
         if self._window_focus and now >= self._window_focus.deadline:
             self._window_focus = None
         selection = self.capsule_selection
@@ -1310,6 +1312,8 @@ class WebRuntime(SettingsActions):
                              session, validate_editor if source not in {"clipboard", "manual"} else None,
                              manual=manual, tutorial_epoch=self.tutorial.epoch,
                              tutorial_source=source or ("selection" if target else ""))
+        if picker.target and picker.validate_editor:
+            picker.voice_origin = picker.target, picker.validate_editor
         picker.mode = "refine" if self.core.get_overlay_mode() == "adjust" else "compact"
         if session is None:
             picker.candidates = [
@@ -1540,6 +1544,7 @@ class WebRuntime(SettingsActions):
             self.core.aoi_post(session, session.candidate_ids[0], "dismiss", action="dismiss", outcome="closed")
         entries = self._current_candidates(picker)
         picker.target = picker.fresh = picker.failed_app = picker.validate_editor = picker.request = None
+        picker.voice_origin = None
         if any(card["status"] == "ready" for card in entries):
             self._clear_kept()
             self.kept = self.clock(), picker

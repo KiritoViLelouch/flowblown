@@ -144,6 +144,11 @@ export interface CandidateVoice {
   can_start: boolean;
   state: "unavailable" | "idle" | "opening" | "recording" | "transcribing" | "ready" | "sending" | "cancelled" | "denied" | "no_device" | "busy" | "too_short" | "quiet" | "capture_failed" | "missing" | "timeout" | "engine" | "full" | "uninstalled" | "incompatible" | "install_failed" | "installing" | "installed";
   transcript?: string;
+  transcript_limited?: boolean;
+  append_status?: "" | "no_target" | "listening" | "ready" | "detached" | "appending" | "appended" | "capacity" | "not_written" | "unconfirmed" | "unconfirmed_clipboard" | "clipboard_unavailable";
+  append_original?: string;
+  append_suffix?: string;
+  copy_status?: "copied" | "copy_failed";
   editor_text?: string;
   edit_token?: string;
 }
@@ -765,7 +770,7 @@ export type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Inte
 
 
 export interface Args_candidate_voice {
-  command: "open" | "close" | "start" | "stop" | "cancel" | "edit" | "send" | "install" | "draft";
+  command: "open" | "close" | "start" | "stop" | "cancel" | "append" | "copy_transcript" | "edit" | "send" | "install" | "draft";
   index: number;
   candidate_token: string;
   generation_token: string;

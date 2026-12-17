@@ -43,6 +43,7 @@ class Replacement:
     replacement_span: tuple[int, int]
     caret_after: int | None = None
     append: bool = False
+    at_selection_end: bool = False
 
     @classmethod
     def prepare(cls, state, original, replacement, *, caret_at_field_end=False):
@@ -72,6 +73,21 @@ class Replacement:
         return cls(state.identity, state.text, suffix, fingerprint(state.text),
                    hashlib.sha256(source + addition).digest(), state.selection,
                    (offset, offset + len(addition)//2), append=True)
+
+    @classmethod
+    def prepare_selection_append(cls, state, original, suffix, *, caret_at_field_end=False):
+        if state is None or not original or not suffix:
+            return None
+        source, addition = utf16(state.text), utf16(suffix)
+        start, end = state.selection
+        if not 0 <= start < end <= len(source)//2 or source[start*2:end*2] != utf16(original):
+            return None
+        before, after = source[:end*2], source[end*2:]
+        return cls(state.identity, original, suffix, fingerprint(state.text),
+                   hashlib.sha256(before + addition + after).digest(), state.selection,
+                   (end, end + len(addition)//2),
+                   (len(source) + len(addition))//2 if caret_at_field_end else None,
+                   append=True, at_selection_end=True)
 
     def matches_before(self, state):
         return (state is not None and state.identity == self.identity

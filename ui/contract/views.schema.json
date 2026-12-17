@@ -583,6 +583,11 @@
           ]
         },
         "transcript": { "type": "string", "maxLength": 12000 },
+        "transcript_limited": { "type": "boolean" },
+        "append_status": { "enum": ["", "no_target", "listening", "ready", "detached", "appending", "appended", "capacity", "not_written", "unconfirmed", "unconfirmed_clipboard", "clipboard_unavailable"] },
+        "append_original": { "type": "string", "maxLength": 241 },
+        "append_suffix": { "type": "string", "maxLength": 12001 },
+        "copy_status": { "enum": ["copied", "copy_failed"] },
         "editor_text": { "type": "string", "maxLength": 4000 },
         "edit_token": { "type": "string", "minLength": 1, "maxLength": 128 }
       },
