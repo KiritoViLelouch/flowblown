@@ -66,7 +66,7 @@ class TextRange:
         return data[start*2:min(end, start+limit)*2].decode("utf-16-le")
 
     def Clone(self):
-        return TextRange(self.field, *self.span)
+        return type(self)(self.field, *self.span)
 
     def MoveEndpointByRange(self, endpoint, other, other_endpoint, *, waitTime):
         self.field.case.assertEqual(waitTime, 0)
@@ -149,6 +149,16 @@ class Field:
         self.selection = (units(text), units(text))
         self.case.target = (FRAME, CHILD)
         return True
+
+
+class EdgePublishedRange(TextRange):
+    def MoveEndpointByUnit(self, endpoint, unit, count, *, waitTime):
+        if self.span[endpoint] > units(self.field.document):
+            # A move from Chromium's virtual caret can keep its virtual end.
+            points = list(self.span)
+            points[endpoint] = units(self.field.document)
+            self.span = tuple(points)
+        return super().MoveEndpointByUnit(endpoint, unit, count, waitTime=waitTime)
 
 
 class WritebackTests(TestCase):
@@ -241,6 +251,41 @@ class WritebackTests(TestCase):
 
         self.core.tap_ctrl = Mock(side_effect=paste)
         return clipboard, writes
+
+    def emulate_edge_selection(self, field, *, alias=True, publication_lag=0.0):
+        clock = SimpleNamespace(now=0.0, pending=None)
+        self.enterContext(patch("windows_uia_edit.monotonic", side_effect=lambda: clock.now))
+
+        def sleep(interval):
+            clock.now += interval
+
+        self.enterContext(patch("windows_uia_edit.sleep", side_effect=sleep))
+
+        def selected():
+            if clock.pending and clock.pending[0] <= clock.now:
+                _, field.selection = clock.pending
+                clock.pending = None
+            start, end = field.selection
+            if alias and end == units(field.document):
+                start += start == end
+                end += 1
+            return [EdgePublishedRange(field, start, end)]
+
+        field.GetSelection = selected
+        original_select = TextRange.Select
+
+        def select(span, *, waitTime):
+            if span.span[1] > units(field.document):
+                # Edge can accept Select but leave the DOM caret unchanged.
+                field.selections.append(span.span)
+                return True
+            if publication_lag:
+                field.selections.append(span.span)
+                clock.pending = clock.now + publication_lag, span.span
+                return True
+            return original_select(span, waitTime=waitTime)
+
+        self.enterContext(patch.object(TextRange, "Select", select))
 
     def test_chromium_textbox_captures_pastes_only_the_verified_occurrence_and_undoes(self):
         field = self.rich_field("textbox")
@@ -358,6 +403,85 @@ class WritebackTests(TestCase):
         self.assertEqual((report.call_args.args[0], field.Value, self.b.Value, writes),
                          ("verified", VALUE + " Continue.", VALUE, [" Continue."]))
         self.assertEqual(field.selections, [(units(VALUE), units(VALUE))])
+
+    def test_edge_append_accepts_only_the_proven_virtual_terminal_caret(self):
+        field = self.rich_field("group")
+        self.emulate_edge_selection(field)
+        clipboard, writes = self.install_rich_paste()
+        source = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+        report = Mock()
+        self.core._apply_choice(VALUE, VALUE + " End.", self.target, continuation=source, report_outcome=report)
+        self.assertEqual((report.call_args.args[0], field.Value, self.b.Value, writes),
+                         ("verified", VALUE + " End.", VALUE, [" End."]))
+        self.assertEqual(field.selections, [(units(VALUE), units(VALUE))])
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+        token = report.call_args.args[2]
+
+        def delete(key, _scan, flags, _extra):
+            self.assertEqual(key, self.core.VK_DELETE)
+            if flags == 0:
+                offset = units(VALUE)
+                self.assertEqual(field.selection, (offset, units(VALUE + " End.")))
+                field.Value, field.selection = VALUE, (offset, offset)
+
+        self.core.user32.keybd_event.side_effect = delete
+        self.core.undo_optimization(token)
+        self.assertEqual((field.Value, self.b.Value, writes), (VALUE, VALUE, [" End."]))
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual(self.core.user32.keybd_event.call_count, 2)
+
+    def test_edge_undo_builds_the_exact_terminal_occurrence_from_document_range(self):
+        field = self.rich_field("textbox")
+        field.Value = text = f"{CHOSEN} | 😀 | {DRAFT}"
+        field.selection = units(text.removesuffix(DRAFT)), units(text)
+        self.emulate_edge_selection(field)
+        clipboard, writes = self.install_rich_paste()
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "verified")
+        self.core.undo_optimization(result[2])
+        self.assertEqual(self.core._ui_post.call_args.args[0][-1], "undo_restored")
+        self.assertEqual((field.Value, self.b.Value, writes), (text, VALUE, [CHOSEN, DRAFT]))
+        self.assertEqual(field.selections, [(units(text.removesuffix(DRAFT)), units(text.removesuffix(DRAFT) + CHOSEN))])
+        self.assertEqual(clipboard.contents(), clipboard.original)
+
+    def test_edge_undo_waits_for_lagged_but_exact_selection_and_sends_once(self):
+        field = self.rich_field("textbox")
+        self.emulate_edge_selection(field, alias=False, publication_lag=.18)
+        _clipboard, writes = self.install_rich_paste()
+        result = self.apply(self.bound())
+        self.assertEqual(result[0], "verified")
+        self.core.undo_optimization(result[2])
+        self.assertEqual((field.Value, writes), (VALUE, [CHOSEN, DRAFT]))
+        self.assertEqual(len(field.selections), 1)
+
+    def test_edge_uncertain_terminal_shape_or_focus_change_never_pastes(self):
+        field = self.rich_field("group")
+        self.emulate_edge_selection(field)
+        clipboard, writes = self.install_rich_paste()
+        get_selection = field.GetSelection
+        caret = (units(VALUE),) * 2
+        original_selection = field.selection
+        for variant in ("shape", "focus"):
+            with self.subTest(variant=variant):
+                self.focused, field.selection = field, original_selection
+
+                def published():
+                    if field.selection == caret:
+                        if variant == "focus":
+                            self.focused = self.b
+                        else:
+                            return [EdgePublishedRange(field, caret[0], caret[1] + 1)]
+                    return get_selection()
+
+                field.GetSelection = published
+                report = Mock()
+                source = self.core.continuation_field(self.target, editor=field.GetRuntimeId())
+                self.core._apply_choice(VALUE, VALUE + " End.", self.target, continuation=source, report_outcome=report)
+                self.assertEqual(report.call_args.args[0], "copy_only")
+                self.assertEqual((field.Value, self.b.Value, field.selection, writes), (VALUE, VALUE, caret, []))
+                self.assertEqual(clipboard.contents(), clipboard.original)
+        self.assertEqual(field.selections, [caret, caret])
 
     def test_scoped_paragraphs_allow_local_context_and_reject_interactive_children(self):
         field, paragraph = self.paragraph_field("group")

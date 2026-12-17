@@ -18,7 +18,7 @@ UIA_BACKENDS = (UIA_VALUE, UIA_RANGE, UIA_RICH)
 PASTE_BACKENDS = (UIA_RANGE, UIA_RICH)
 UNDO_READBACK_SECONDS = 0.5
 UNDO_READBACK_INTERVAL = 0.025
-SELECTION_READBACK_SECONDS = .12
+SELECTION_READBACK_SECONDS = .5
 MAX_FIELD_NODES = 32
 
 
@@ -429,6 +429,58 @@ class UIAEdit:
             return span
         return None
 
+    def _document_span(self, data, text, offsets):
+        """Construct an exact UTF-16 slice from the nominal, owned document range."""
+        span = self._exact_document(data, text)
+        if span is None:
+            return None
+        source = utf16(text)
+        first, last = offsets
+        if not 0 <= first <= last <= len(source) // 2:
+            return None
+        try:
+            prefix = source[:first * 2].decode("utf-16-le")
+            suffix = source[last * 2:].decode("utf-16-le")
+            chosen = source[first * 2:last * 2].decode("utf-16-le")
+        except UnicodeError:
+            return None
+        start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
+        character = self.automation.TextUnit.Character
+        if prefix:
+            span.MoveEndpointByUnit(start, character, len(prefix), waitTime=0)
+        if suffix:
+            span.MoveEndpointByUnit(end, character, -len(suffix), waitTime=0)
+        if (data.scope.writable(span) and self._span(data.whole, span, text, data.scope.owns) == offsets
+                and span.GetText(MAX_READ_UNITS + 2) == chosen):
+            return span
+        return None
+
+    def _matches_placed_range(self, data, text, expected, placed):
+        observed = data.selected
+        if placed.textRange.Compare(observed.textRange):
+            return True
+        # Edge may publish a later virtual endpoint for the same terminal slice.
+        # Only that shape can override Compare, with the exact text and owner intact.
+        encoded = utf16(text)
+        first, last = expected
+        if last != len(encoded) // 2 or not data.scope.writable(placed):
+            return False
+        start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
+        if (self._compare(placed, end, observed, end) >= 0
+                or self._compare(placed, start, observed, start) != (-1 if first == last else 0)
+                or _node_id(placed.GetEnclosingControl(), data.scope.pid)
+                != _node_id(observed.GetEnclosingControl(), data.scope.pid)):
+            return False
+        if first == last and (self._compare(placed, start, placed, end) != 0
+                              or self._compare(observed, start, observed, end) != 0):
+            return False
+        nominal = self._exact_document(data, text)
+        if nominal is None or self._compare(placed, end, nominal, end) != 0:
+            return False
+        chosen = encoded[first * 2:last * 2].decode("utf-16-le")
+        limit = MAX_READ_UNITS + 2
+        return placed.GetText(limit) == chosen and observed.GetText(limit) == chosen
+
     def _select_once(self, data, state, span, is_live):
         return (data.scope.writable(span) and is_live() and self._rich_state(data) == state
                 and is_live() and self._rich_current(data) and span.Select(waitTime=0))
@@ -445,31 +497,37 @@ class UIAEdit:
             state, data = snapshot
             start, end = self.automation.TextPatternRangeEndpoint.Start, self.automation.TextPatternRangeEndpoint.End
             span, expected = data.selected, state.selection
-            moving = inverse or plan.append
             if inverse:
-                span = data.selected.Clone()
-                span.MoveEndpointByUnit(start, self.automation.TextUnit.Character, -len(plan.replacement), waitTime=0)
                 expected = plan.replacement_span
+                span = self._document_span(data, state.text, expected)
             elif plan.append:
-                span = data.selected.Clone() if plan.at_selection_end else self._exact_document(data, state.text)
-                if span is not None and not span.MoveEndpointByRange(start, span, end, waitTime=0):
-                    span = None
                 expected = (plan.replacement_span[0],) * 2
+                if expected != state.selection:
+                    at_field_end = expected[1] == len(utf16(state.text)) // 2
+                    span = self._exact_document(data, state.text) if at_field_end else data.selected.Clone()
+                    if span is not None and not span.MoveEndpointByRange(start, span, end, waitTime=0):
+                        span = None
             if (span is None or not data.scope.writable(span)
                     or self._span(data.whole, span, state.text, data.scope.owns) != expected):
                 yield None
                 return
 
-            def at_position():
+            def observe_position():
                 actual = self._snapshot(target, identity=plan.identity)
-                return (actual is not None and actual[0].text == state.text and actual[0].selection == expected
-                        and span.textRange.Compare(actual[1].selected.textRange))
+                if actual is None or actual[0].text != state.text or actual[1].scope != data.scope:
+                    return None
+                current, ranges = actual
+                if current.selection == expected and self._matches_placed_range(ranges, state.text, expected, span):
+                    return "positioned"
+                if current.selection == state.selection and data.selected.textRange.Compare(ranges.selected.textRange):
+                    return "prior"
+                return None
 
-            placement = RangePlacement(lambda: is_live() and at_position() and is_live())
-            changed = moving and not data.selected.textRange.Compare(span.textRange)
+            placement = RangePlacement(lambda: is_live() and observe_position() == "positioned" and is_live())
+            ready = expected == state.selection
             attempted = False
             try:
-                if changed:
+                if not ready:
                     # Mark the attempted selection before the provider call. An exception can arrive
                     # after the selection changes, so its return is not enough to decide rollback.
                     attempted = True
@@ -477,15 +535,24 @@ class UIAEdit:
                         yield None
                         return
                     deadline = monotonic() + SELECTION_READBACK_SECONDS
-                    while is_live() and not at_position():
-                        if self._rich_state(data) != state or monotonic() >= deadline:
+                    while is_live():
+                        observation = observe_position()
+                        if observation == "positioned":
+                            ready = True
                             break
-                        sleep(.01)
-                yield placement if placement.check() else None
+                        remaining = deadline - monotonic()
+                        if observation != "prior" or remaining <= 0:
+                            break
+                        sleep(min(.01, remaining))
+                yield placement if ready and placement.check() else None
             finally:
-                if attempted and not placement.sent and at_position() and self._rich_current(data):
-                    if data.scope.writable(data.selected) and self._rich_current(data):
-                        data.selected.Select(waitTime=0)
+                if attempted and not placement.sent and observe_position() == "positioned" and self._rich_current(data):
+                    prior = data.selected
+                    if self._compare(prior, end, data.whole, end) > 0:
+                        prior = self._document_span(data, state.text, state.selection)
+                    if (prior is not None and data.scope.writable(prior)
+                            and observe_position() == "positioned" and self._rich_current(data)):
+                        prior.Select(waitTime=0)
 
     def has_focus(self, target, identity):
         with self.automation.UIAutomationInitializerInThread(debug=False):
@@ -503,8 +570,8 @@ class UIAEdit:
 
     def read_after(self, target, identity):
         current = self.current_target()
-        # Chromium can move focus from the frame to a renderer child during
-        # SetValue. Only read that child if the same frame and process remain.
+        # Chromium can move focus from the frame to a renderer child during a
+        # write. The read still requires the same frame, process and UIA field.
         if (not current or current[0] != target[0]
                 or (current != target and (current[1] == current[0]
                                             or not self.user.IsChild(current[0], current[1])))):
