@@ -27,6 +27,7 @@ class ShortcutGuideTests(TestCase):
         self.core.user32.GetDoubleClickTime.return_value = 500
         self.core._is_own_hwnd = Mock(return_value=False)
         self.core._exit_guard_ready = Mock(return_value=True)
+        self.real_run_request = self.core._run_request
         self.core._run_request = Mock()
         self.core._capture_app = Mock()
         self.core.continuation_selection = Mock(return_value=("", ("caret",), True))
@@ -111,6 +112,58 @@ class ShortcutGuideTests(TestCase):
         self.core._run_request.assert_called_once()
         self.core.select_current_field.assert_not_called()
 
+    def test_selected_capsule_dispatch_does_not_award_guide_progress(self):
+        self.runtime.tutorial.epoch = object()
+        self.core.continuation_selection.return_value = (self.draft, ("range",), True)
+        self.dots.capsule_origin = Mock(return_value=(self.sample, lambda: True))
+        self.runtime.show_entry(self.anchor, capsule=True)
+        self.shell.emit("intent", surface_id=self.runtime.surface_ids["capsule"], name="optimize", args={})
+        self.core._run_request.assert_called_once()
+        self.assertEqual(self.runtime.tutorial.completed, set())
+
+    def test_selected_guide_dispatch_counts_after_picker_consumes_capsule_state(self):
+        tutorial = self.runtime.tutorial
+        tutorial.epoch = object()
+        self.core.continuation_selection.return_value = (self.draft, ("range",), True)
+        self.core._selection_anchor = Mock(return_value=(400, 280))
+        self.core._bind_selection = Mock(return_value=None)
+        self.core._run_request = Mock(wraps=self.real_run_request)
+
+        def generate(_draft, _ready, _progress, *, session, pending, on_event, **_):
+            self.assertIsNone(self.runtime.capsule_selection)
+            self.assertEqual(tutorial.completed, set())
+            for job in pending:
+                session.finish(job.ids, "Synthetic optimized text.")
+                on_event(job.ids, "success", None)
+            return ["Synthetic optimized text."]
+
+        self.core.generate_candidates_streaming = Mock(side_effect=generate)
+        snapshot = self.open()
+        self.click("optimize", snapshot)
+        self.click("optimize", snapshot)
+
+        self.core._run_request.assert_called_once()
+        self.core.generate_candidates_streaming.assert_called_once()
+        self.assertIs(self.runtime.picker.request, self.core._run_request.call_args.args[2])
+        self.assertIsNone(self.runtime.capsule_selection)
+        self.assertEqual(tutorial.completed, {"selection", "dot_action", "dot_optimize"})
+
+    def test_selected_guide_dispatch_keeps_its_original_practice_epoch(self):
+        tutorial = self.runtime.tutorial
+        tutorial.epoch = object()
+        self.core.continuation_selection.return_value = (self.draft, ("range",), True)
+        self.core._selection_anchor = Mock(return_value=(400, 280))
+        pending = []
+        self.runtime.submit = pending.append
+
+        self.click("optimize", self.open())
+        self.core._run_request.assert_not_called()
+        tutorial.epoch = object()
+        (worker,) = pending
+        worker()
+        self.core._run_request.assert_called_once()
+        self.assertEqual(tutorial.completed, set())
+
     def test_settings_and_quit_use_existing_entry_points_once(self):
         with patch.object(self.runtime, "_open_settings") as settings:
             snapshot = self.open()
@@ -191,6 +244,7 @@ class ShortcutGuideTests(TestCase):
             reopen.assert_called_once_with()
 
     def test_stale_editor_wrong_source_and_retired_notice_cannot_launch_an_action(self):
+        self.runtime.tutorial.epoch = object()
         snapshot = self.open()
         self.click("optimize", snapshot, source=999)
         self.core.continuation_selection.assert_not_called()
@@ -205,6 +259,7 @@ class ShortcutGuideTests(TestCase):
         self.core.continuation_selection.assert_not_called()
         self.dots.shortcut_sheet()
         self.assertIsNone(self.shell.model("notice"))
+        self.assertEqual(self.runtime.tutorial.completed, set())
 
     def test_unregistered_rows_cannot_dispatch_even_with_current_token(self):
         self.states.update(optimize="in_use", capsule="unset", settings="inactive")

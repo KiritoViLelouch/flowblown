@@ -496,25 +496,27 @@ class WebRuntime(SettingsActions):
                     if phase == "sending" and (fingerprint(draft), stamp, native) != state.proof:
                         snapshot = None
                     elif phase == "sending" or (phase == "opening" and draft):
+                        request_started = False
                         dispatched = False
 
                         def generate():
-                            nonlocal dispatched
+                            nonlocal request_started, dispatched
                             core._capture_app(target)
                             anchor = core._selection_anchor(target)
                             with core._selection_lock:
                                 if (not live() or core.continuation_selection(target, editor=editor) != snapshot
                                         or not live()):
                                     return
-                            dispatched = True
+                            request_started = True
                             core._run_request(draft, anchor, request, target, validate_editor=state.check,
                                               source="whole_field" if phase == "sending" else None)
+                            dispatched = True
 
                         admitted = core._admit_draft(draft)
                         if admitted:
                             core._guarded_request(request, generate)
                         self.post(lambda: self._finish_capsule_selection(state, None,
-                            finished=dispatched or not admitted, dispatched=dispatched))
+                            finished=request_started or not admitted, dispatched=dispatched))
                         return
             except Exception as exc:
                 core.log(f"capsule selection: {type(exc).__name__}")
@@ -524,10 +526,11 @@ class WebRuntime(SettingsActions):
         self.submit(capture)
 
     def _finish_capsule_selection(self, state, snapshot, *, finished=False, dispatched=False):
+        # Presenting the picker can retire the capsule before this dispatch acknowledgment arrives.
+        if dispatched and self.ready and not self.closed:
+            self.tutorial.record("dot_action", "dot_optimize", epoch=state.tutorial_guide_epoch)
         if self.capsule_selection is not state:
             return
-        if dispatched:
-            self.tutorial.record("dot_action", "dot_optimize", epoch=state.tutorial_guide_epoch)
         if finished or snapshot is None or not self.dots.matches(state.origin):
             self._dismiss_capsule_selection()
             if not finished:
