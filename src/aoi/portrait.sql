@@ -36,6 +36,33 @@ CREATE TABLE IF NOT EXISTS portrait_notes (
     PRIMARY KEY(scope, field)
 );
 
+CREATE TABLE IF NOT EXISTS portrait_impressions (
+    id TEXT PRIMARY KEY NOT NULL,
+    scope TEXT NOT NULL,
+    field TEXT NOT NULL CHECK(field IN ('identity','preference','domain','goal','avoid','style')),
+    text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 200),
+    fingerprint TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    confirmed INTEGER NOT NULL DEFAULT 0 CHECK(confirmed IN (0,1)),
+    paused INTEGER NOT NULL DEFAULT 0 CHECK(paused IN (0,1)),
+    style TEXT,
+    UNIQUE(scope, fingerprint),
+    CHECK(style IS NULL OR (field='style' AND confirmed=1))
+);
+
+-- Separate trigger names keep older installations and rollback builds compatible.
+CREATE TRIGGER IF NOT EXISTS portrait_clear_impressions AFTER UPDATE OF last_injection ON aoi_meta
+WHEN NEW.last_injection IS NULL AND NEW.enabled=0
+BEGIN
+    DELETE FROM portrait_impressions;
+END;
+
+CREATE TRIGGER IF NOT EXISTS portrait_revoke_impression_styles AFTER UPDATE OF allow_local ON source_grants
+WHEN OLD.namespace='optimizer:live' AND OLD.allow_local=1 AND NEW.allow_local=0
+BEGIN
+    UPDATE portrait_impressions SET style=NULL WHERE style IS NOT NULL;
+END;
+
 -- Also honor source revocation and a full AOI clear performed by the v6 application.
 CREATE TRIGGER IF NOT EXISTS portrait_revoke_live AFTER UPDATE OF allow_local ON source_grants
 WHEN OLD.namespace='optimizer:live' AND OLD.allow_local=1 AND NEW.allow_local=0

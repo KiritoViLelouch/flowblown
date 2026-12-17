@@ -3,12 +3,13 @@
 import json
 from pathlib import Path
 import sqlite3
+from uuid import uuid4
 
 from aoi.adaptation import SAFE_EXAMPLE, compile_snapshot
 from aoi.evidence import LIVE
 from aoi.imports import preview
 from aoi.manage import DEFAULTS
-from aoi import portrait
+from aoi import impressions, portrait
 from aoi.store import scope
 from model_client import MODELS, ModelError
 from .web_settings import build_label
@@ -18,6 +19,8 @@ FLAGS = ("enabled", "learn", "apply", "learn_selected", "personal_examples", "pe
 BUDGET = {"requests": "request_limit", "tokens": "token_limit", "cost_limit": "cost_limit",
           "input_price": "input_price", "output_price": "output_price"}
 ERRORS = (sqlite3.Error, OSError, ValueError, KeyError, TypeError, ModelError)
+EXPECTED_ERRORS = {"portrait_private", "portrait_evidence", "impression_input", "impression_private",
+                   "impression_stale", "impression_duplicate", "impression_limit"}
 
 
 class MemoryActions:
@@ -30,11 +33,13 @@ class MemoryActions:
         self._read_epoch = 0
         self._reading = False
         self._queued = None
+        self._import_binding = None
 
     def cancel_read(self):
         self._read_epoch += 1
         self._queued = None
         self.scopes = {}
+        self._import_binding = None
 
     def _read(self, surface, blank, complete, *, portrait_context=None):
         """Only one store reader. Navigation supersedes queued work, even A -> B -> A."""
@@ -107,7 +112,7 @@ class MemoryActions:
         context = (current.scenario, current.project) if current.profile_available else None
         self._read("memory", dict(page="memory", state=self.ui.memory_state, build=build_label(),
                                   preferences=[], examples=[], scopes=[], suppressed=[], templates=[],
-                                  local=False, consented=False, report=""), self._memory_ready,
+                                  local=False, consented=False, report="", portrait_import=None), self._memory_ready,
                    portrait_context=context)
 
     def _memory_ready(self, data):
@@ -139,9 +144,13 @@ class MemoryActions:
                                  for k in self.scopes],
                          suppressed=[dict(id=str(r["id"]), label=r["normalized_text"]) for r in data.get("suppressed", [])],
                          templates=[dict(id=k, label=tr("aoi_example_"+k)) for k in SAFE_EXAMPLE],
-                         report=self.report[:32000], loading=False)
-            if data.get("portrait"):
-                model["portrait"] = data["portrait"]
+                         report=self.report[:32000], loading=False, portrait_import=None)
+            scenario = self.core.get_scenario() or "development"
+            if data.get("portrait") and data["portrait"]["scope"] == portrait.distinct_scope(
+                    scenario, project.id if project else None):
+                model["portrait"] = dict(data["portrait"], context=tr("impression_context",
+                    scenario=tr("scene_" + scenario),
+                    project=project.name if project else tr("impression_no_project")))
             self.ui._show("memory", model)
         except ERRORS:
             # Keep navigation usable even when the local store cannot be opened.
@@ -171,11 +180,10 @@ class MemoryActions:
             if ui.closed or origin[0] != ui.settings_page or origin[1] not in ui.surface_ids.values():
                 return
             if not ok or value is False:
-                if error == "portrait_private":
-                    ui.notice(self.core.tr("portrait_private"), "warn")
-                elif error == "portrait_evidence":
-                    ui.notice(self.core.tr("portrait_evidence"), "warn")
-                    self.show()
+                if error in EXPECTED_ERRORS:
+                    if error in {"portrait_evidence", "impression_stale"}:
+                        self.show()
+                    ui.notice(self.core.tr(error), "warn")
                 else:
                     self.failed()
                 return
@@ -192,7 +200,7 @@ class MemoryActions:
             try:
                 value = work()
             except ValueError as exc:
-                code = exc.args[0] if exc.args and exc.args[0] in {"portrait_private", "portrait_evidence"} else ""
+                code = exc.args[0] if exc.args and exc.args[0] in EXPECTED_ERRORS else ""
                 ui.post(lambda: finish(False, error=code))
             except Exception as exc:
                 self.core.log(f"memory operation failed: {type(exc).__name__}")
@@ -315,6 +323,10 @@ class MemoryActions:
             ui.memory_state = args["state"]
             self.report = ""
             self.show()
+        elif name.startswith("portrait_import_"):
+            self._import_action(name, args)
+        elif name == "portrait_impression":
+            self._impression_action(args)
         elif name.startswith("portrait_") or (name == "memory_file" and args.get("kind") == "portrait_export"):
             self._portrait_action(name, args, model.get("portrait"))
         elif name == "memory_local":
@@ -355,6 +367,117 @@ class MemoryActions:
         elif name == "memory_remove" and has("examples"):
             ui._ask(tr("aoi_delete_example") + "?", tr("delete"), lambda: self._run(
                 lambda: m.delete_example(uid)), danger=True)
+
+    def _binding(self, data):
+        return (self._read_epoch, self.ui.surface_ids.get("memory"), data["scope"], data["revision"])
+
+    def _binding_current(self, binding):
+        data = self.ui.models.get("memory", {}).get("portrait")
+        if self.ui.closed or self.ui.settings_page != "memory" or not data or self._binding(data) != binding:
+            return False
+        settings = self.core.continuation_settings()
+        return settings.profile_available and portrait.distinct_scope(settings.scenario, settings.project) == binding[2]
+
+    def _render_import(self, stage=None):
+        self.ui._show("memory", dict(self.ui.models["memory"], portrait_import=stage))
+
+    def _import_action(self, name, args):
+        ui, tr = self.ui, self.core.tr
+        model = ui.models["memory"]
+        if not (data := model.get("portrait")):
+            return
+        binding = self._binding(data)
+        stage = model.get("portrait_import")
+        if name == "portrait_import_open":
+            if self._binding_current(binding):
+                self._import_binding = (binding, ui.clock() + 900)
+                questions = {source: impressions.question(source, self.core.UI_LANGUAGE.startswith("zh"))
+                             for source in impressions.SOURCES}
+                self._render_import(dict(stage="paste", token=uuid4().hex, prompts=questions))
+            else:
+                self.show()
+            return
+        if not stage or args["token"] != stage["token"]:
+            return
+
+        def current():
+            return (self._import_binding is not None and self._import_binding[0] == binding
+                    and ui.clock() < self._import_binding[1] and self._binding_current(binding)
+                    and ui.models.get("memory", {}).get("portrait_import") is stage)
+
+        if not current():
+            self.show()
+            ui.notice(tr("impression_stale"), "warn")
+            return
+        if name == "portrait_import_cancel":
+            self._import_binding = None
+            self._render_import()
+        elif name == "portrait_import_copy" and stage["stage"] == "paste":
+            try:
+                if self.core.set_clipboard_text(stage["prompts"][args["source"]]) is False:
+                    ui.notice(tr("impression_copy_failed"), "warn")
+                else:
+                    ui.notice(tr("copied"), "ok")
+            except (OSError, RuntimeError, UnicodeError):
+                ui.notice(tr("impression_copy_failed"), "warn")
+        elif name == "portrait_import_preview" and stage["stage"] == "paste":
+            try:
+                rows, blocked = impressions.preview(args["text"])
+            except ValueError as exc:
+                ui.notice(tr(exc.args[0]), "warn")
+                return
+            self._render_import(dict(stage="review", token=uuid4().hex, source=args["source"],
+                                     rows=rows, blocked=blocked))
+        elif name == "portrait_import_save" and stage["stage"] == "review":
+            rows, allowed = args["rows"], {row["id"] for row in stage["rows"]}
+            ids = {row["id"] for row in rows}
+            if not rows or len(ids) != len(rows) or not ids <= allowed:
+                ui.notice(tr("impression_input"), "warn")
+                return
+            try:
+                for row in rows:
+                    impressions.checked_text(row["text"])
+            except ValueError as exc:
+                ui.notice(tr(exc.args[0]), "warn")
+                return
+
+            def accept():
+                def save():
+                    impressions.import_rows(self.core.aoi_store, data["scope"], data["revision"],
+                                            stage["source"], rows, current=current)
+                    self.core.aoi_evidence.refresh()
+                self._run(save)
+            ui._ask(tr("impression_confirm_save", count=len(rows)), tr("impression_save"), accept)
+
+    def _impression_action(self, args):
+        ui, tr, memory = self.ui, self.core.tr, self.core.aoi_memory
+        data = ui.models["memory"].get("portrait")
+        if data is None or data["revision"] != args["revision"]:
+            return
+        row = next((item for item in data["impressions"] if item["id"] == args["id"]), None)
+        if row is None:
+            return
+        binding = self._binding(data)
+        operation, style = args["operation"], args.get("style")
+
+        def apply():
+            def work():
+                impressions.update(memory.store, data["scope"], data["revision"], row["id"], operation,
+                                   current=lambda: self._binding_current(binding), style=style,
+                                   text=args.get("text"), field=args.get("field"))
+                memory.evidence.refresh()
+            self._run(work, tutorial_event={"edit": "portrait_correct", "pause": "portrait_pause"}.get(operation))
+
+        if operation == "adopt":
+            if not row["confirmed"] or row["field"] != "style" or row["paused"] or style not in portrait.STYLES:
+                return
+            ui._ask(tr("portrait_approve", style=tr("portrait_style_"+style)), tr("portrait_confirm"), apply)
+        elif operation == "resume" and row["style"]:
+            ui._ask(tr("portrait_approve", style=tr("portrait_style_"+row["style"])), tr("portrait_confirm"), apply)
+        elif operation == "forget":
+            ui._ask(tr("impression_confirm_forget"), tr("aoi_forget"), apply, danger=True)
+        else:
+            apply()
 
     def _portrait_action(self, name, args, data):
         if not data:
@@ -404,7 +527,7 @@ class MemoryActions:
 
             def export():
                 summary = portrait.digest(memory.store, settings.scenario, settings.project)
-                content = {key: summary[key] for key in ("samples", "sources", "latest", "habits", "notes")}
+                content = {key: summary[key] for key in ("samples", "sources", "latest", "habits", "notes", "impressions")}
                 with path.open("x", encoding="utf-8") as out:
-                    json.dump({"schema_version": 1, **content}, out, ensure_ascii=False, indent=2)
+                    json.dump({"schema_version": 2, **content}, out, ensure_ascii=False, indent=2)
             run(export)

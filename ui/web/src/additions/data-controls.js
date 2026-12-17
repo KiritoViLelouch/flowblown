@@ -12,7 +12,7 @@ const row = (title, ctl, note = '') => `<div class="row"><div class="text"><div 
 const stack = body => `<div class="po-stack" data-form>${body}</div>`;
 const bar = body => `<div class="po-bar">${body}</div>`;
 const entry = (name, label, value, max, multiline = false, required = false) => {
-  const attr = `class="field" name="${name}" maxlength="${max}" autocomplete="off" ${required ? 'required' : ''}`;
+  const attr = `class="field" name="${name}" ${max ? `maxlength="${max}"` : ''} autocomplete="off" ${required ? 'required' : ''}`;
   return `<label class="po-label">${label}${multiline ? `<textarea ${attr} rows="4">${esc(value)}</textarea>` : `<input ${attr} value="${esc(value)}">`}</label>`;
 };
 const check = (name, label, checked) => `<label class="po-check"><input type="checkbox" name="${name}" ${checked ? 'checked' : ''}>${label}</label>`;
@@ -120,9 +120,102 @@ export function privacy({ t, chip }, { privacy: data }) {
         bar(save('memory_authorize',t('Authorize cloud learning','授权云端学习'))))));
 }
 
+
+const impressionProviders = { chatgpt: 'ChatGPT', claude: 'Claude' };
+const impressionFields = t => ({
+  identity: t('Identity or role', '身份或角色'),
+  domain: t('Area of work', '领域'),
+  goal: t('Ongoing work or goal', '长期工作或目标'),
+  avoid: t('Something to avoid', '想避免的事'),
+  style: t('Writing habit', '发言习惯'),
+  preference: t('Long-term preference', '长期偏好'),
+});
+const impressionCategories = (t, field) => select('field', t('Category', '类别'),
+  Object.entries(impressionFields(t)).map(([id, label]) => ({ id, label })), field);
+
+export function impressionRows(root) {
+  return Array.from(root.querySelectorAll('[data-impression-preview]'))
+    .filter(row => row.querySelector('[data-impression-include]').checked)
+    .map(row => ({
+      id: row.dataset.impressionPreview,
+      text: row.querySelector('[name=text]').value,
+      field: row.querySelector('[name=field]').value,
+    }));
+}
+
+function impressionImport(t, stage, context) {
+  const token = stage.token;
+  const title = t('Import impressions from ChatGPT / Claude', '从 ChatGPT / Claude 导入印象');
+  const cancel = () => button('portrait_import_cancel', t('Cancel import', '取消导入'), {token});
+  if (stage.stage === 'paste') {
+    const questions = Object.entries(impressionProviders).map(([source, provider]) =>
+      row(provider, button('portrait_import_copy', t('Copy question for ' + provider, '复制 ' + provider + ' 提问'),
+        {source, token}), '') + fold(t('Read the question for ' + provider, '查看 ' + provider + ' 提问'),
+        `<div class="t-desc fb-impression-question">${esc(stage.prompts[source])}</div>`)).join('');
+    return `<div data-portrait-import="paste">` + head(title, esc(context)) +
+      area(t('Ask in your own app', '在你自己的应用中提问'), questions +
+        stack(`<div class="t-desc">${t('Copy a question and ask it in your own ChatGPT or Claude. Then paste only the answer you want to review. Avoid names, contact details, and credentials.',
+          '复制一条问题，自行在 ChatGPT 或 Claude 中提问。只粘贴希望审核的回复，请先去除真实姓名、联系方式和凭据。')}</div>`)) +
+      area(t('Preview on this PC', '在本机预览'), stack(
+        select('source', t('Source of this answer', '这份回复的来源'),
+          [{id:'', label:t('Choose a source','选择来源')},
+            ...Object.entries(impressionProviders).map(([id, label]) => ({id, label}))], '') +
+        entry('text', t('Paste the answer (up to 6,000 characters)', '粘贴回复（最多 6000 字）'), '', null, true, true) +
+        bar(save('portrait_import_preview', t('Preview impressions', '预览印象'), {token}) + cancel()) +
+        `<div class="t-caption">${t('FlowBlown reads only what you paste here and saves only the items you confirm.', 'FlowBlown 只读取你粘贴到此处的内容，仅保存你确认的条目。')}</div>`)) + '</div>';
+  }
+  const rows = stage.rows.map(item => `<fieldset class="fb-impression-row" data-impression-preview="${esc(item.id)}">
+    <legend>${t('Impression', '印象')} ${esc(item.id)}</legend>${stack(
+      impressionCategories(t, item.field) + entry('text', t('Observation', '观察内容'), item.text, null, true, true) +
+      bar(`<label class="po-check"><input type="checkbox" data-impression-include checked>${t('Include when saving', '纳入保存')}</label>` +
+        `<button type="button" class="btn sm danger-ghost" data-impression-remove>${t('Remove from preview', '从预览移除')}</button>`))}</fieldset>`).join('');
+  const blocked = stage.blocked ? stack(`<p class="t-desc" role="status">${t(
+    `${stage.blocked} lines were excluded for sensitive content or invalid text. You can save the remaining observations.`,
+    `有 ${stage.blocked} 行含敏感内容或格式无效，已排除。可继续保存其余印象。`)}</p>`) : '';
+  return `<div data-portrait-import="review">` + head(t('Review AI impressions', '审核 AI 印象'), esc(context)) +
+    area(t('AI impressions may be inaccurate', 'AI 印象，可能有偏差'), stack(
+      `<p class="t-desc">${esc(impressionProviders[stage.source])} · ${t(
+        'Edit, remove, or uncheck observations before saving. Saving keeps them local and does not apply a style.',
+        '保存前可编辑、移除或取消勾选。保存的印象仅留在本机，不会启用风格。')}</p>`) +
+      blocked + rows + stack(bar(button('portrait_import_save', t('Save selected to this PC', '将所选保存到本机'), {token}, 'primary') + cancel()))) +
+    '</div>';
+}
+
+function impressionList(t, data, rows, styles = [], labels = {}) {
+  return rows.map(item => {
+    const id = item.id;
+    const act = (operation, label, kind = 'secondary') =>
+      button('portrait_impression', label, {id, revision:data.revision, operation}, kind);
+    const edit = (operation, label, kind = 'primary') =>
+      button('portrait_impression', label, {id, revision:data.revision, operation}, kind, true);
+    const source = Object.entries(item.sources).map(([name, date]) =>
+      `${impressionProviders[name]} · ${date.slice(0, 16).replace('T', ' ')} UTC`).join(' / ');
+    const status = item.confirmed ? t('Confirmed by you', '本人确认属实') : t('AI impression, may be inaccurate', 'AI 印象，可能有偏差');
+    const detail = [status, source, item.paused ? t('Paused', '已暂停') : '',
+      item.style ? `${t('Approved style', '已授权风格')} · ${labels[item.style]}` : ''].filter(Boolean).join(' · ');
+    const correction = stack(impressionCategories(t, item.field) +
+      entry('text', t('Correct the observation', '纠正观察内容'), item.text, null, true, true) +
+      `<div class="t-caption">${t('Changes need fresh confirmation and withdraw any style approval for this item.',
+        '改动后需重新确认，并撤回此条原有的风格授权。')}</div>` +
+      bar(edit('edit', t('Save correction', '保存纠正'))));
+    const styleChoices = item.confirmed && !item.paused && item.field === 'style' ? fold(
+      t('Choose a matching style', '选用对应风格'), stack(
+        select('style', t('Approved wording for requests', '可授权发送的风格'),
+          [{id:'', label:t('Choose a matching style','选择对应风格')},
+            ...styles.map(key => ({id:key, label:labels[key]}))], item.style) +
+        bar(edit('adopt', t('Review style approval', '查看并授权风格')) +
+          (item.style ? act('unapprove', t('Withdraw style approval', '撤回风格授权')) : '')))) : '';
+    return `<div data-impression-id="${esc(id)}">` + row(esc(item.text),
+      (!item.confirmed ? act('confirm', t('Confirm as true', '确认属实')) : '') +
+      act(item.paused ? 'resume' : 'pause', item.paused ? t('Resume', '恢复') : t('Pause', '暂停')) +
+      act('forget', t('Forget', '忘记'), 'danger-ghost'), esc(detail)) +
+      fold(t('Edit impression', '编辑印象'), correction) + styleChoices + '</div>';
+  }).join('');
+}
+
 function portraitPanels({t, chip}, data, canDraft) {
   if (!data) return '';
-  const {policy, samples, sources, habits, notes, latest, source_revoked: revoked} = data;
+  const {policy, samples, sources, habits, notes, latest, source_revoked: revoked, impressions = []} = data;
   const fields = {
     identity: t('How I describe myself', '我的自述'), preference: t('Long-term preferences', '长期偏好'),
     domain: t('Common situations or fields', '常用场景或领域'), goal: t('Communication goals', '沟通目标'),
@@ -196,8 +289,10 @@ function portraitPanels({t, chip}, data, canDraft) {
   return permissions +
     area(t('Self-portrait','自画像'), row(t('Your own notes','本人填写'), '',
       t('Identity, goals and boundaries are yours to describe. These notes stay local.', '身份、目标和边界由本人填写，始终保留在本机。')) + notesRows +
+    impressionList(t, data, impressions.filter(item => item.field !== 'style')) +
       (portraitTopics.length ? fold(t('Observed contexts','观察到的场景'),portraitTopics.map(habit).join('')) : '')) +
     area(t('Writing habits','发言习惯'), stack(confidence) + stable.map(habit).join('') +
+      impressionList(t, data, impressions.filter(item => item.field === 'style'), styleKeys, labels) +
       (recent.length ? fold(t('Recent observations','近期观察'),recent.map(habit).join('')) : '') + manual) +
     area(t('Portrait data','画像数据'), row(t('Export this context or clear all contexts','导出当前范围或清空所有范围'),
       exportFile + remove('portrait_clear', t('Clear portrait data','清空画像数据')),
@@ -206,6 +301,7 @@ function portraitPanels({t, chip}, data, canDraft) {
 
 export function memory({t, chip}, data) {
   const { state, preferences = [], examples = [], scopes = [], templates = [], suppressed = [] } = data;
+  if (data.portrait_import) return impressionImport(t, data.portrait_import, data.portrait?.context ?? '');
   const scope = select('scope', t('Scope','作用域'), scopes);
   const rule = r => {
     const act = (op, label) => button('memory_rule',label,{id:r.id,operation:op},['forget','delete'].includes(op)?'danger-ghost':'secondary');
@@ -230,6 +326,11 @@ export function memory({t, chip}, data) {
   const shots = area(t('Personal examples','个人示例'), examples.map(e => row(esc(e.label),remove('memory_remove',t('Delete','删除'),{id:e.id}))).join('') || empty) +
     area(t('Add a safe example','添加安全示例'),stack(scope + select('template',t('Template','模板'),templates) + bar(save('memory_example',t('Add example','添加示例')))));
   return head(t('Memory Center','记忆中心'),t('Review the preferences used for optimization.','查看优化时使用的偏好。')) +
+    (data.portrait ? area(t('Your AI impressions','你的 AI 印象'), row(t('Review and save impressions in the current context',
+      '在当前范围内审核和保存印象'), button('portrait_import_open',
+      t('Import impressions from ChatGPT / Claude','从 ChatGPT / Claude 导入印象'), {}, 'primary'),
+      t('Imported text stays on this PC. Only separately approved preset styles can be used in requests.',
+        '导入的文字留在本机。只有单独授权的预设风格可用于请求。'))) : '') +
     area(t('Preference rules','偏好规则'),row(data.local ? chip(t('Rule learning is on','规则学习已开启'),'success') : chip(t('Rule learning is off','规则学习已关闭')),
       button('settings',t('Permissions','权限'),{page:'privacy'}),data.consented?t('Cloud learning authorized','已授权云端学习'):'')) +
     portraitPanels({t, chip}, data.portrait, data.manual_available) +

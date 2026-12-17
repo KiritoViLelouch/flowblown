@@ -1073,6 +1073,7 @@
       "type": "object",
       "properties": {
         "portrait": { "$ref": "#/$defs/Portrait" },
+        "portrait_import": { "anyOf": [{ "$ref": "#/$defs/ImpressionImport" }, { "type": "null" }] },
         "manual_available": { "type": "boolean" },
         "page": {
           "const": "memory"
@@ -1159,7 +1160,10 @@
         "sources": { "type": "object" },
         "latest": { "type": "string", "maxLength": 10 },
         "habits": { "type": "array", "items": { "$ref": "#/$defs/PortraitHabit" }, "maxItems": 40 },
-        "notes": { "type": "object" }
+        "notes": { "type": "object" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "context": { "type": "string", "maxLength": 250 },
+        "impressions": { "type": "array", "maxItems": 80, "items": { "$ref": "#/$defs/Impression" } }
       },
       "required": ["policy", "scope", "source_revoked", "samples", "sources", "latest", "habits", "notes"],
       "additionalProperties": false
@@ -1173,6 +1177,55 @@
         "sources": { "type": "object" }
       },
       "required": ["key", "count", "state", "sources"],
+      "additionalProperties": false
+    },
+    "ImpressionCategory": {
+      "enum": ["identity", "preference", "domain", "goal", "avoid", "style"]
+    },
+    "ImpressionSource": {
+      "enum": ["chatgpt", "claude"]
+    },
+    "ImpressionDraftRow": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[1-9][0-9]?$" },
+        "field": { "$ref": "#/$defs/ImpressionCategory" },
+        "text": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["id", "field", "text"],
+      "additionalProperties": false
+    },
+    "ImpressionImport": {
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "stage": { "enum": ["paste", "review"] },
+        "prompts": { "type": "object", "properties": {
+          "chatgpt": { "type": "string", "maxLength": 1000 },
+          "claude": { "type": "string", "maxLength": 1000 }
+        }, "required": ["chatgpt", "claude"], "additionalProperties": false },
+        "source": { "$ref": "#/$defs/ImpressionSource" },
+        "blocked": { "type": "integer", "minimum": 0, "maximum": 6000 },
+        "rows": { "type": "array", "maxItems": 24, "items": { "$ref": "#/$defs/ImpressionDraftRow" } }
+      },
+      "required": ["token", "stage"],
+      "additionalProperties": false
+    },
+    "Impression": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "field": { "$ref": "#/$defs/ImpressionCategory" },
+        "text": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "sources": { "type": "object", "properties": {
+          "chatgpt": { "type": "string", "maxLength": 40 },
+          "claude": { "type": "string", "maxLength": 40 }
+        }, "additionalProperties": false },
+        "confirmed": { "type": "boolean" },
+        "paused": { "type": "boolean" },
+        "style": { "enum": ["", "concise", "short_sentences", "connected_sentences", "natural", "formal", "direct", "courteous", "keep_terms", "safety"] }
+      },
+      "required": ["id", "field", "text", "sources", "confirmed", "paused", "style"],
       "additionalProperties": false
     },
     "MemoryPreference": {

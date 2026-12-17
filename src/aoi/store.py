@@ -117,7 +117,8 @@ class Store:
             version = db.execute("SELECT extension_version FROM portrait_policy WHERE id=1").fetchone()
             if version is None or version[0] != 1:
                 raise sqlite3.DatabaseError("portrait_schema_version")
-            return
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='portrait_impressions'").fetchone():
+                return
         script = Path(__file__).with_name("portrait.sql").read_text(encoding="utf-8")
         try:
             db.executescript("BEGIN IMMEDIATE;\n" + script + "\nCOMMIT;")

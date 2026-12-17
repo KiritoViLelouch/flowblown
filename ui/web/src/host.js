@@ -6,6 +6,7 @@ import { mountEntry } from './additions/entry.js';
 import { toggleModelMenu } from './additions/result-data.js';
 import { revealReviewFeedback, revealReviewVoice } from './additions/candidate-voice.js';
 import { listenForCandidateGesture } from './additions/candidate-gesture.js';
+import { impressionRows } from './additions/data-controls.js';
 import { observeAppearancePreview } from './surfaces/appearance-preview.js';
 
 const root = document.querySelector('#surface');
@@ -116,7 +117,9 @@ function sizeReview() {
 
 function render(fresh = false) {
   const scroll = root.querySelector('.content-scroll');
-  const top = scroll?.dataset.page === surface?.model.page ? scroll?.scrollTop : 0;
+  const impressionStage = root.querySelector('[data-portrait-import]')?.dataset.portraitImport;
+  const stageChanged = impressionStage !== surface?.model.portrait_import?.stage;
+  const top = !stageChanged && scroll?.dataset.page === surface?.model.page ? scroll?.scrollTop : 0;
   const oldId = root.firstElementChild?.dataset.surface;
   const resultList = oldId === surface?.id && surface?.type === 'result'
     ? root.querySelector('.result .cands') : null;
@@ -276,6 +279,13 @@ function render(fresh = false) {
     next.dataset.page = surface.model.page;
     next.scrollTop = top || 0;
   }
+  if (stageChanged && surface?.type === 'memory') {
+    const focus = root.querySelector('[data-portrait-import] .t-title, [data-act=portrait_import_open]');
+    if (focus) {
+      focus.tabIndex = focus.matches('button') ? 0 : -1;
+      focus.focus({preventScroll: true});
+    }
+  }
   const nextList = surface?.type === 'result' ? root.querySelector('.result .cands') : null;
   if (nextList) {
     nextList.scrollTop = resultScroll;
@@ -409,6 +419,15 @@ function draftFitsBridge(field) {
   return false;
 }
 
+function impressionLength(field, max) {
+  if (!field) return false;
+  if ([...field.value].length > max) {
+    field.setCustomValidity(lang === 'zh' ? `最多 ${max} 字，请缩短后重试。` : `Shorten the text to ${max} characters.`);
+    field.addEventListener('input', () => field.setCustomValidity(''), {once: true});
+  }
+  return field.reportValidity();
+}
+
 function draftMessage(text, tone = 'error') {
   const note = root.querySelector('#fb-draft-msg');
   if (!note) return;
@@ -491,6 +510,19 @@ function post(control) {
       args[field.name] = field.type === 'checkbox' ? field.checked
         : field.type === 'number' ? field.valueAsNumber : field.value;
     }
+  }
+  if (action === 'portrait_import_preview' || (action === 'portrait_impression' && args.operation === 'edit')) {
+    const max = action === 'portrait_import_preview' ? 6000 : 200;
+    if (!impressionLength(control.closest('[data-form]')?.querySelector('[name=text]'), max)) return false;
+  } else if (action === 'portrait_import_save') {
+    const review = control.closest('[data-portrait-import=review]');
+    if (!review) return false;
+    for (const row of review.querySelectorAll('[data-impression-preview]')) {
+      if (row.querySelector('[data-impression-include]').checked
+          && !impressionLength(row.querySelector('[name=text]'), 200)) return false;
+    }
+    args.rows = impressionRows(review);
+    if (!args.rows.length) return false;
   }
   // A control may take one value from an input at click time (a key, a preference text).
   if (control.dataset.argsFrom) {

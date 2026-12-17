@@ -64,6 +64,14 @@ html[data-host="desktop"], [data-host="desktop"] body {
 .po-data input[type="number"] { width: 132px; }
 .po-data .row .seg { max-width: 100%; flex-wrap: wrap; height: auto; }
 .po-data .t-desc { white-space: pre-wrap; overflow-wrap: anywhere; }
+[data-portrait-import], .fb-impression-row { min-width: 0; }
+.fb-impression-row { margin: 8px 12px; border: 1px solid var(--divider); border-radius: var(--r-md); padding: 0; }
+.fb-impression-row legend { margin-inline: 10px; padding-inline: 6px; color: var(--text-2); }
+[data-portrait-import] .btn, [data-act=portrait_import_open], [data-impression-id] .btn {
+  white-space: normal; height: auto; min-height: 28px; max-width: 100%; overflow-wrap: anywhere;
+}
+[data-portrait-import] .po-stack { grid-template-columns: minmax(0, 1fr); }
+.fb-impression-question { user-select: text; }
 .fb-policy-group:not(:first-child) { border-top: 1px solid var(--divider); padding-top: 16px; margin-top: 4px; }
 .fb-policy-group + .t-desc { margin-top: -7px; }
 .fb-policy-option .t-caption { margin: 2px 0 0 32px; color: var(--text-2); }

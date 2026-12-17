@@ -260,6 +260,7 @@ class Settings(TypedDict):
 
 class Memory(TypedDict):
     portrait: NotRequired[Portrait]
+    portrait_import: NotRequired[ImpressionImport | None]
     manual_available: NotRequired[bool]
     page: Literal['memory']
     state: Literal['prefs', 'examples', 'empty', 'auth', 'pending', 'failed', 'revoked']
@@ -284,6 +285,9 @@ class Portrait(TypedDict):
     latest: str
     habits: list[PortraitHabit]
     notes: Mapping[str, object]
+    revision: NotRequired[int]
+    context: NotRequired[str]
+    impressions: NotRequired[list[Impression]]
 
 
 class PortraitHabit(TypedDict):
@@ -291,6 +295,37 @@ class PortraitHabit(TypedDict):
     count: int
     state: Literal['suggested', 'approved', 'manual', 'needs_review', 'recent']
     sources: Mapping[str, object]
+
+
+type ImpressionCategory = Literal['identity', 'preference', 'domain', 'goal', 'avoid', 'style']
+
+
+type ImpressionSource = Literal['chatgpt', 'claude']
+
+
+class ImpressionDraftRow(TypedDict):
+    id: str
+    field: ImpressionCategory
+    text: str
+
+
+class ImpressionImport(TypedDict):
+    token: str
+    stage: Literal['paste', 'review']
+    prompts: NotRequired[Mapping[str, object]]
+    source: NotRequired[ImpressionSource]
+    blocked: NotRequired[int]
+    rows: NotRequired[list[ImpressionDraftRow]]
+
+
+class Impression(TypedDict):
+    id: str
+    field: ImpressionCategory
+    text: str
+    sources: Mapping[str, object]
+    confirmed: bool
+    paused: bool
+    style: Literal['', 'concise', 'short_sentences', 'connected_sentences', 'natural', 'formal', 'direct', 'courteous', 'keep_terms', 'safety']
 
 
 class MemoryPreference(TypedDict):
@@ -697,7 +732,7 @@ class Args_history_filter(TypedDict):
     outcome: Literal['all', 'verified', 'not_replaced', 'unconfirmed']
 
 
-type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90 | Intent_91
+type Intent = Intent_1 | Intent_2 | Intent_3 | Intent_4 | Intent_5 | Intent_6 | Intent_7 | Intent_8 | Intent_9 | Intent_10 | Intent_11 | Intent_12 | Intent_13 | Intent_14 | Intent_15 | Intent_16 | Intent_17 | Intent_18 | Intent_19 | Intent_20 | Intent_21 | Intent_22 | Intent_23 | Intent_24 | Intent_25 | Intent_26 | Intent_27 | Intent_28 | Intent_29 | Intent_30 | Intent_31 | Intent_32 | Intent_33 | Intent_34 | Intent_35 | Intent_36 | Intent_37 | Intent_38 | Intent_39 | Intent_40 | Intent_41 | Intent_42 | Intent_43 | Intent_44 | Intent_45 | Intent_46 | Intent_47 | Intent_48 | Intent_49 | Intent_50 | Intent_51 | Intent_52 | Intent_53 | Intent_54 | Intent_55 | Intent_56 | Intent_57 | Intent_58 | Intent_59 | Intent_60 | Intent_61 | Intent_62 | Intent_63 | Intent_64 | Intent_65 | Intent_66 | Intent_67 | Intent_68 | Intent_69 | Intent_70 | Intent_71 | Intent_72 | Intent_73 | Intent_74 | Intent_75 | Intent_76 | Intent_77 | Intent_78 | Intent_79 | Intent_80 | Intent_81 | Intent_82 | Intent_83 | Intent_84 | Intent_85 | Intent_86 | Intent_87 | Intent_88 | Intent_89 | Intent_90 | Intent_91 | Intent_92 | Intent_93 | Intent_94 | Intent_95 | Intent_96 | Intent_97
 
 
 class Args_candidate_voice(TypedDict):
@@ -735,6 +770,35 @@ class Args_portrait_choice(TypedDict):
 
 class Args_portrait_clear(TypedDict):
     pass
+
+
+class Args_portrait_import_copy(TypedDict):
+    source: Literal['chatgpt', 'claude']
+    token: str
+
+
+class Args_portrait_import_preview(TypedDict):
+    source: Literal['chatgpt', 'claude']
+    token: str
+    text: str
+
+
+class Args_portrait_import_save(TypedDict):
+    token: str
+    rows: list[ImpressionDraftRow]
+
+
+class Args_portrait_import_cancel(TypedDict):
+    token: str
+
+
+class Args_portrait_impression(TypedDict):
+    id: str
+    revision: int
+    operation: Literal['edit', 'confirm', 'pause', 'resume', 'forget', 'adopt', 'unapprove']
+    text: NotRequired[str]
+    field: NotRequired[ImpressionCategory]
+    style: NotRequired[Literal['concise', 'short_sentences', 'connected_sentences', 'natural', 'formal', 'direct', 'courteous', 'keep_terms', 'safety']]
 
 
 class Args_manual_send(TypedDict):
@@ -1001,6 +1065,7 @@ class ViewPatch(TypedDict):
     profiles: NotRequired[list[Profile]]
     style_entries: NotRequired[list[str]]
     portrait: NotRequired[Portrait]
+    portrait_import: NotRequired[ImpressionImport | None]
     preferences: NotRequired[list[MemoryPreference]]
     consented: NotRequired[bool]
     step: NotRequired[int]
@@ -1665,6 +1730,42 @@ class Intent_91(TypedDict):
     surface_id: str
     name: Literal['tutorial']
     args: Args_tutorial
+
+
+class Intent_92(TypedDict):
+    surface_id: str
+    name: Literal['portrait_import_open']
+    args: Args_portrait_clear
+
+
+class Intent_93(TypedDict):
+    surface_id: str
+    name: Literal['portrait_import_copy']
+    args: Args_portrait_import_copy
+
+
+class Intent_94(TypedDict):
+    surface_id: str
+    name: Literal['portrait_import_preview']
+    args: Args_portrait_import_preview
+
+
+class Intent_95(TypedDict):
+    surface_id: str
+    name: Literal['portrait_import_save']
+    args: Args_portrait_import_save
+
+
+class Intent_96(TypedDict):
+    surface_id: str
+    name: Literal['portrait_import_cancel']
+    args: Args_portrait_import_cancel
+
+
+class Intent_97(TypedDict):
+    surface_id: str
+    name: Literal['portrait_impression']
+    args: Args_portrait_impression
 
 
 class Params_surface_show_1(TypedDict):

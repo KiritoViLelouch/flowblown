@@ -2385,6 +2385,66 @@
           },
           "required": ["surface_id", "name", "args"],
           "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_import_open" },
+            "args": { "$ref": "#/$defs/Args_portrait_clear" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_import_copy" },
+            "args": { "$ref": "#/$defs/Args_portrait_import_copy" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_import_preview" },
+            "args": { "$ref": "#/$defs/Args_portrait_import_preview" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_import_save" },
+            "args": { "$ref": "#/$defs/Args_portrait_import_save" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_import_cancel" },
+            "args": { "$ref": "#/$defs/Args_portrait_import_cancel" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "surface_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+            "name": { "const": "portrait_impression" },
+            "args": { "$ref": "#/$defs/Args_portrait_impression" }
+          },
+          "required": ["surface_id", "name", "args"],
+          "additionalProperties": false
         }
       ]
     },
@@ -2445,6 +2505,55 @@
       "type": "object",
       "properties": {},
       "required": [],
+      "additionalProperties": false
+    },
+    "Args_portrait_import_copy": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["chatgpt", "claude"] },
+        "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" }
+      },
+      "required": ["source", "token"],
+      "additionalProperties": false
+    },
+    "Args_portrait_import_preview": {
+      "type": "object",
+      "properties": {
+        "source": { "enum": ["chatgpt", "claude"] },
+        "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "text": { "type": "string", "maxLength": 12000 }
+      },
+      "required": ["source", "token", "text"],
+      "additionalProperties": false
+    },
+    "Args_portrait_import_save": {
+      "type": "object",
+      "properties": {
+        "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "rows": { "type": "array", "maxItems": 24, "items": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/ImpressionDraftRow"
+        } }
+      },
+      "required": ["token", "rows"],
+      "additionalProperties": false
+    },
+    "Args_portrait_import_cancel": {
+      "type": "object",
+      "properties": { "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" } },
+      "required": ["token"],
+      "additionalProperties": false
+    },
+    "Args_portrait_impression": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
+        "revision": { "type": "integer", "minimum": 0 },
+        "operation": { "enum": ["edit", "confirm", "pause", "resume", "forget", "adopt", "unapprove"] },
+        "text": { "type": "string", "maxLength": 200 },
+        "field": { "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/ImpressionCategory" },
+        "style": { "enum": ["concise", "short_sentences", "connected_sentences", "natural", "formal", "direct", "courteous", "keep_terms", "safety"] }
+      },
+      "required": ["id", "revision", "operation"],
       "additionalProperties": false
     },
     "Args_manual_send": {

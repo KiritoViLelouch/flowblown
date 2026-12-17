@@ -309,6 +309,12 @@
         "portrait": {
           "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Portrait"
         },
+        "portrait_import": {
+          "anyOf": [
+            { "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/ImpressionImport" },
+            { "type": "null" }
+          ]
+        },
         "preferences": {
           "type": "array",
           "items": {

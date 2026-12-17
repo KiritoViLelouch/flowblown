@@ -232,14 +232,18 @@ def summarize(db, scope, policy):
 
 
 def digest(store, scenario, project):
+    from .impressions import records
+
     scope = distinct_scope(scenario, project)
     if not store.path.is_file():
         return dict(policy=dict.fromkeys(FLAGS, False), scope=scope, source_revoked=False,
-                    samples=0, sources={}, latest="", habits=[], notes={})
+                    samples=0, sources={}, latest="", habits=[], notes={}, impressions=[], revision=0)
     store.initialize()
     with store.read(timeout=.05) as db:
         db.execute("BEGIN")
-        return summarize(db, scope, db.execute("SELECT * FROM portrait_policy WHERE id=1").fetchone())
+        policy = db.execute("SELECT * FROM portrait_policy WHERE id=1").fetchone()
+        return dict(summarize(db, scope, policy), impressions=list(records(db, scope)),
+                    revision=policy["portrait_revision"])
 
 
 def bump(db):
@@ -332,6 +336,7 @@ def clear_all(store):
         db.execute("DELETE FROM portrait_samples")
         db.execute("DELETE FROM portrait_choices")
         db.execute("DELETE FROM portrait_notes")
+        db.execute("DELETE FROM portrait_impressions")
         db.execute("UPDATE portrait_policy SET portrait_learn=0,portrait_drafts=0,portrait_apply=0 WHERE id=1")
         bump(db)
     try:
@@ -353,12 +358,17 @@ class OutgoingStyle:
 
 
 def approved_styles(db, scope, policy):
+    from .impressions import approved_keys
+
     if not policy["portrait_apply"]:
         return ()
     if active_grant(db, scope) is None:
         return ()
-    return tuple(row["key"] for row in summarize(db, scope, policy)["habits"]
-                 if row["key"] in STYLES and row["state"] in {"approved", "manual"})
+    local = tuple(row["key"] for row in summarize(db, scope, policy)["habits"]
+                  if row["key"] in STYLES and row["state"] in {"approved", "manual"})
+    prior_dimensions = {STYLES[key][0] for key in local}
+    return local + tuple(key for key in dict.fromkeys(approved_keys(db, scope))
+                         if STYLES[key][0] not in prior_dimensions)
 
 
 def compile_style(store, draft, scenario, project=None, *, feedback="", project_instructions=""):
