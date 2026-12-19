@@ -2218,6 +2218,7 @@ class WebRuntime(SettingsActions):
                 "theme": cfg.get("theme") if cfg.get("theme") in {"dark", "light", "glass"} else "dark",
                 "scenario": c.get_scenario() or "",
                 "overlay_mode": "expanded" if c.get_overlay_mode() == "adjust" else "compact",
+                "professional_mode": c.engineering_mode,
                 "candidate_count": c.active_slots(), "same_model": c.same_model_mode(),
                 "trigger_mode": trigger_mode(cfg), "chip_enabled": c._boolean_setting("chip_enabled"),
                 "chip_hover_only": c.CHIP_HOVER_ONLY, "history_enabled": bool(c.HISTORY_ENABLED),

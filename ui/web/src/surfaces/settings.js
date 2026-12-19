@@ -79,6 +79,7 @@ function wire(kit, root, page, model) {
       setAction(card, 'set_preference', { name: 'scenario', value: SCENARIOS[index] });
     });
     each(root, '[data-professional-mode]', (control) => {
+      if (control.tagName === 'SELECT') control.value = values.professional_mode ?? 'assist';
       const choose = () => {
         setAction(control, 'set_preference', { name: 'professional_mode', value: control.value });
         control.click();

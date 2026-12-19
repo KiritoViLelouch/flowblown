@@ -88,7 +88,7 @@ export function installLivePages(PO) {
 
       <section class="section">
         <div class="section-head"><span class="t-subtitle">${t('Usage scenario', '使用场景')}</span><span class="t-desc">${t('Default optimization style. You can change it anytime.', '默认优化风格，可随时更改。')}</span></div>
-        ${PO.scenarios(scenario)}
+        ${PO.scenarios(scenario, { professional: data.professional_mode })}
       </section>
 
       <section class="section">
