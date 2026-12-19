@@ -611,6 +611,16 @@ root.addEventListener('click', event => {
     return;
   }
   const control = event.target.closest('[data-act]');
+  const auditExport = event.target.closest('[data-audit-export]');
+  if (auditExport && surface?.model?.audit) {
+    const blob = new Blob([JSON.stringify(surface.model.audit, null, 2)], { type: 'application/json' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'flowblown-audit.json';
+    link.click();
+    URL.revokeObjectURL(link.href);
+    return;
+  }
   const direction = event.target.closest('.fb-direction-chip[data-direction]');
   if (direction && surface?.type === 'review') {
     const feedback = root.querySelector('#feedback');

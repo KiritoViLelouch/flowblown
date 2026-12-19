@@ -98,6 +98,18 @@ export function liveReview(kit, model) {
     main.querySelector('.main-bar .grow')?.before(star);
   }
   if (status) main.append(fragment(`<span class="t-caption" role="status">${status}</span>`));
+  if (model.audit) {
+    const audit = model.audit;
+    const auditText = [
+      t('Provider', '供应商') + ': ' + audit.provider,
+      t('Model', '模型') + ': ' + audit.model,
+      t('Requests', '请求次数') + ': ' + audit.request_count,
+      t('Professional mode', '专业模式') + ': ' + audit.professional_mode,
+      t('Memory/profile', '记忆/档案') + ': ' + (audit.memory_included || audit.profile_included ? t('Included', '已包含') : t('None', '未包含')),
+      audit.failure ? t('Failure', '失败') + ': ' + audit.failure : '',
+    ].filter(Boolean).join(' · ');
+    main.append(fragment(`<div class="fb-audit-card" data-audit-card><span class="t-caption">${escape(auditText)}</span><button type="button" class="btn ghost sm" data-audit-export>${t('Export redacted audit','导出脱敏审计')}</button></div>`));
+  }
   if (card.same_as && !editing) main.append(fragment(matchingDraft(kit, card)));
   if (card.failure && !editing && !updating) main.append(fragment(candidateFailure(kit, card, index)));
   if (mode === 'compare') {

@@ -1531,6 +1531,15 @@ class WebRuntime(SettingsActions):
             version = slot.selected
             selected_settings = version.settings if version else slot.settings
             shared["engineering"] = selected_settings.engineering
+            shared["audit"] = {
+                "provider": str(selected_settings.model).split(":", 1)[0],
+                "model": selected_settings.model,
+                "request_count": len(entries),
+                "professional_mode": selected_settings.engineering,
+                "memory_included": bool(selected_settings.aoi),
+                "profile_included": bool(selected_settings.profile),
+                "failure": str(slot.error or ""),
+            }
             shared["available_models"] = [dict(id=identity, title=model_name(identity))
                                           for identity, model in MODELS.items()
                                           if {"regenerate", "switch_model"}.issubset(model.tasks)]

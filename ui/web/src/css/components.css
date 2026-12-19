@@ -403,6 +403,9 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .professional-submodes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .professional-submodes .btn { min-height: 26px; }
 .professional-domain { min-width: 160px; min-height: 32px; }
+.fb-audit-card { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; padding:8px 10px; border:1px solid var(--control-border); border-radius:10px; }
+.fb-audit-card .t-caption { flex:1 1 400px; }
+.fb-regression-cards { display:grid; gap:6px; }
 .fb-direction-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .fb-direction-chip { min-height: 27px; }
 

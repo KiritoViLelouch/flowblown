@@ -4,9 +4,10 @@ from dataclasses import dataclass
 
 from enhancement import Settings, review_rewrite
 from industrial import constraints, inventory, load_pack
+from professional import preview as professional_preview
 from prompt_profiles import PreferenceError
 
-ACTIONS = frozenset({"engineering_mode", "professional_mode", "template_open", "template_save",
+ACTIONS = frozenset({"engineering_mode", "professional_mode", "professional_regression_run", "template_open", "template_save",
                      "template_delete", "template_copy", "prompt_compare"})
 
 
@@ -20,6 +21,18 @@ def _template(profile, *, include_body=False):
 
 def findings(issues):
     return [dict(kind=item.kind, message=item.expected) for item in issues[:32]]
+
+
+REGRESSION_CASES = (
+    ("industrial", "Industrial units and negation", "工业单位与否定", "assist",
+     "保留 12 mA 和 250 ms，不要把它写成设备故障。", ("industrial.normx",)),
+    ("software", "Idempotency and cancellation", "软件幂等与取消", "software",
+     "重复点击同一个请求不要产生两次副作用，并支持取消。", ("software.idempotency", "software.abort")),
+    ("game", "Trail and hit feedback", "游戏拖尾与命中反馈", "game",
+     "挥剑后留下拖尾，命中时短暂停顿。", ("game.trail", "game.hitstop")),
+    ("quant", "Slippage and drawdown", "量化滑点与回撤", "quant",
+     "比较预期价和成交价，并检查最大回撤。", ("quant.slippage", "quant.drawdown")),
+)
 
 
 def _fits_editor(text):
@@ -82,9 +95,20 @@ class PromptTools:
         except (PreferenceError, OSError, ValueError):
             items, available = [], False
         pack = load_pack()
+        regression_cases = [{"id": case[0], "status": "NOT RUN"} for case in REGRESSION_CASES]
+        if event and event.get("regression"):
+            update = event["regression"]
+            for item in regression_cases:
+                if item["id"] == update.get("id"):
+                    item["status"] = update.get("status", item["status"])
         return dict(mode=self.runtime.core.engineering_mode,
                     pack=f"Siemens · {pack.version}", items=items, available=available,
-                    serial=self.sequence, **(event or {}))
+                    regression_cases=[dict(id=case[0], title=case[1], title_zh=case[2], mode=case[3],
+                                           draft=case[4], expected=list(case[5]), status=next(
+                                               item["status"] for item in regression_cases if item["id"] == case[0]))
+                                      for case in REGRESSION_CASES],
+                    serial=self.sequence,
+                    **(event or {}))
 
     def _display(self, action, **fields):
         self.sequence += 1
@@ -160,6 +184,17 @@ class PromptTools:
                 if changed and args["mode"] != "off":
                     r.tutorial.record("industrial")
                 self._display("mode")
+            return
+        if name == "professional_regression_run":
+            case_id = args.get("id")
+            row = next((item for item in REGRESSION_CASES if item[0] == case_id), None)
+            if row is None:
+                return
+            result = professional_preview(row[4], row[3])
+            found = {item["id"] for item in result["terms"]}
+            passed = all(expected in found for expected in row[5])
+            self._display("regression", regression=dict(id=case_id, status="PASS" if passed else "FAIL",
+                                                         found=sorted(found), expected=list(row[5])))
             return
         if name == "prompt_compare":
             if args["original"].strip() and args["a"].strip() and self.pending is None:

@@ -34,6 +34,13 @@ const heading = (title, controls = '') =>
 export function promptTools({ t }, tools) {
   if (!tools) return '';
   const option = (v, label) => `<option value="${v}"${tools.mode === v ? ' selected' : ''}>${label}</option>`;
+  const regression = '<section class="section po-data"><div class="section-head"><span class="t-subtitle">' +
+    t('Professional regression cards', '专业模式回归卡') + '</span></div><div class="group fb-regression-cards">' +
+    (tools.regression_cases || []).map(item => '<div class="row fb-regression-card" data-regression="' + item.id + '">' +
+      '<div class="text"><div class="label">' + t(item.title, item.title_zh) + '</div><div class="t-desc">' + item.status +
+      ' · ' + item.expected.join(', ') + '</div></div><div class="ctl"><button type="button" class="btn ghost sm" ' +
+      'data-tool="professional-regression" data-id="' + item.id + '">' + t('Run locally', '本机运行') +
+      '</button></div></div>').join('') + '</div></section>';
   const engineering = `<section class="section po-data">
     ${heading(t('Professional prompt modes', '专业提示词模式'))}
     <div class="group"><div class="row"><div class="text">
@@ -102,7 +109,7 @@ export function promptTools({ t }, tools) {
       <div id="fb-report" aria-live="polite"></div>
     </div></div>
   </section>`;
-  return `<div class="fb-tools">${engineering}${library}${comparison}
+  return `<div class="fb-tools">${engineering}${regression}${library}${comparison}
     <section id="fb-transfer" class="section po-data" hidden><div class="group"><div class="po-stack">
       <label class="po-label"><span id="fb-format"></span><textarea class="field" rows="5" id="fb-json"
         spellcheck="false" autocomplete="off" maxlength="160000"></textarea></label>
@@ -544,6 +551,10 @@ export function mountPromptTools(root, tools, lang, send, previous) {
     const control = event.target.closest('[data-tool]');
     if (!control || control.disabled) return;
     const action = control.dataset.tool;
+    if (action === 'professional-regression') {
+      send('professional_regression_run', { id: control.dataset.id });
+      return;
+    }
     el('discard').hidden = true;
     el('status').textContent = '';
     if (action === 'discard') { const go = discard; discard = null; go?.(); return; }
