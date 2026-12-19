@@ -71,10 +71,22 @@ export function liveReview(kit, model) {
     <option value="quick">${kit.vT('Concise')}</option>
     <option value="deep" ${card.detail === 'Detailed' ? 'selected' : ''}>${kit.vT('Detailed')}</option></select></label></div>`;
   const refineArgs = escape(JSON.stringify({ ...generationArgs(card, index), attempt: card.failure?.attempt }));
+  const directions = [
+    ['polish', t('Polish', '润色')],
+    ['formal', t('Formalize', '正式化')],
+    ['casual', t('Casual', '口语化')],
+    ['shorten', t('Shorten', '缩短')],
+    ['elaborate', t('Elaborate', '展开')],
+    ['rephrase', t('Rephrase', '重述')],
+    ['translate', t('Translate to English', '翻译成英文')],
+  ];
   const feedback = `<div data-form class="po-label">${inputs}
     <div class="po-label fb-feedback-entry"><label class="po-label">${t('What should change?', '哪里需要调整？')}
       <textarea id="feedback" name="feedback" class="field" rows="3" maxlength="4000"
         placeholder="${t('Leave blank to regenerate', '留空可重新生成')}"${pause}></textarea></label>
+      <div class="fb-direction-chips" role="group" aria-label="${t('Quick directions', '快捷方向')}">
+        ${directions.map(([id, label]) => `<button type="button" class="btn ghost sm fb-direction-chip" data-direction="${id}"${pause}>${label}</button>`).join('')}
+      </div>
       <div class="po-bar fb-refine-actions"><button class="btn primary sm" data-act="refine" data-args="${refineArgs}"
         data-fields${card.generation_token ? pause : ' disabled'}>${I('sparkle-solo')}${t('Refine', '调整')}</button></div>
     </div></div>`;

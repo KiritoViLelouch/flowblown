@@ -152,6 +152,14 @@
     "quant.prices": {
       "title": "QuantConnect · Data normalization",
       "url": "https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions"
+    },
+    "xqc.dictionary": {
+      "title": "xQc AI Academy · Dictionary",
+      "url": "https://xqc.academy/dictionary"
+    },
+    "xqc.swarm": {
+      "title": "xQc AI Academy · Swarm words",
+      "url": "https://xqc.academy/swarm-words"
     }
   }
 }

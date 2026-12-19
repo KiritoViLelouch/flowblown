@@ -611,6 +611,26 @@ root.addEventListener('click', event => {
     return;
   }
   const control = event.target.closest('[data-act]');
+  const direction = event.target.closest('.fb-direction-chip[data-direction]');
+  if (direction && surface?.type === 'review') {
+    const feedback = root.querySelector('#feedback');
+    if (!feedback || direction.disabled) return;
+    const messages = {
+      polish: ['Polish this wording with a substantive improvement while preserving meaning.', '在保留原意的前提下实质性润色，避免只换同义词。'],
+      formal: ['Make the wording more formal while preserving the author’s intent.', '在保留原意的前提下让表达更正式。'],
+      casual: ['Make the wording more natural and conversational while preserving the request.', '在保留请求的前提下让表达更自然、更口语化。'],
+      shorten: ['Shorten the prompt without dropping facts, constraints or requested output.', '缩短提示词，但不要丢失事实、约束或输出要求。'],
+      elaborate: ['Add only the details that the draft clearly supports. Do not invent facts.', '只补充原文明确支持的细节，不要编造事实。'],
+      rephrase: ['Rephrase the prompt with a clearer structure while preserving every requirement.', '在保留全部要求的前提下重述提示词，让结构更清楚。'],
+      translate: ['Translate the prompt to English while preserving facts, constraints and format.', '把提示词翻译成英文，保留事实、约束和格式。'],
+    };
+    const line = lang === 'zh' ? messages[direction.dataset.direction][1] : messages[direction.dataset.direction][0];
+    const old = feedback.value.trim();
+    feedback.value = old ? old + '\\n' + line : line;
+    feedback.dispatchEvent(new Event('input', { bubbles: true }));
+    feedback.focus({ preventScroll: true });
+    return;
+  }
   // Selecting a phrase inside a candidate must not rebuild its card on mouse-up.
   if (control?.dataset.act === 'select_candidate' && !document.getSelection()?.isCollapsed) return;
   post(control);

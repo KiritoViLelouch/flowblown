@@ -3105,6 +3105,528 @@
       "sources": [
         "quant"
       ]
+    },
+    {
+      "id": "game.hit_confirmation",
+      "domain": "game",
+      "zh": {
+        "label": "命中确认",
+        "meaning": "用标记、声音或受击反应证明命中。",
+        "action": "用命中确认描述命中标记、声音、受击动画和反馈时机。"
+      },
+      "en": {
+        "label": "Hit confirmation",
+        "meaning": "Shows a hit through marker, sound or reaction.",
+        "action": "Specify hit marker, sound, hit reaction and feedback timing."
+      },
+      "match": [
+        [
+          "命中确认"
+        ],
+        [
+          "受击",
+          "声音"
+        ],
+        [
+          "hit confirmation"
+        ],
+        [
+          "hitmarker"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.sound_occlusion",
+      "domain": "game",
+      "zh": {
+        "label": "声音遮挡",
+        "meaning": "墙体或门会削弱其后的声音。",
+        "action": "用声音遮挡描述遮挡体、衰减和定位清晰度。"
+      },
+      "en": {
+        "label": "Sound occlusion",
+        "meaning": "Walls or doors muffle sounds behind them.",
+        "action": "Specify occluders, attenuation and positional clarity."
+      },
+      "match": [
+        [
+          "声音遮挡"
+        ],
+        [
+          "墙",
+          "脚步"
+        ],
+        [
+          "sound occlusion"
+        ],
+        [
+          "footsteps",
+          "walls"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.audio_ducking",
+      "domain": "game",
+      "zh": {
+        "label": "音频闪避",
+        "meaning": "重要声音出现时降低背景音乐或环境音。",
+        "action": "用音频闪避描述触发声音、降低幅度和恢复时间。"
+      },
+      "en": {
+        "label": "Audio ducking",
+        "meaning": "Background audio drops when an important sound plays.",
+        "action": "Specify trigger sound, reduction and recovery timing."
+      },
+      "match": [
+        [
+          "音频闪避"
+        ],
+        [
+          "音乐",
+          "降低"
+        ],
+        [
+          "audio ducking"
+        ],
+        [
+          "duck",
+          "music"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.air_strafing",
+      "domain": "game",
+      "zh": {
+        "label": "空中转向",
+        "meaning": "在空中通过方向输入调整移动轨迹。",
+        "action": "用空中转向描述空中控制、速度和转向限制。"
+      },
+      "en": {
+        "label": "Air strafing",
+        "meaning": "Steer movement in the air with directional input.",
+        "action": "Specify air control, speed and steering limits."
+      },
+      "match": [
+        [
+          "空中转向"
+        ],
+        [
+          "air strafing"
+        ],
+        [
+          "air",
+          "steer"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.momentum",
+      "domain": "game",
+      "zh": {
+        "label": "动量保持",
+        "meaning": "连续动作之间保留已获得的速度。",
+        "action": "用动量保持描述连续动作之间的速度传递和取消条件。"
+      },
+      "en": {
+        "label": "Momentum preservation",
+        "meaning": "Speed carries across chained moves.",
+        "action": "Specify speed transfer across chained moves and cancellation conditions."
+      },
+      "match": [
+        [
+          "动量保持"
+        ],
+        [
+          "保留",
+          "速度"
+        ],
+        [
+          "momentum preservation"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.coyote_time",
+      "domain": "game",
+      "zh": {
+        "label": "Coyote time · 土狼时间",
+        "meaning": "离开边缘后的短窗口仍允许跳跃。",
+        "action": "用 coyote time 描述边缘后可跳窗口和容许帧数。"
+      },
+      "en": {
+        "label": "Coyote time",
+        "meaning": "A short window still permits a jump after leaving an edge.",
+        "action": "Specify the post-edge jump window and forgiveness frames."
+      },
+      "match": [
+        [
+          "土狼时间"
+        ],
+        [
+          "coyote time"
+        ],
+        [
+          "edge",
+          "jump"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.input_buffer",
+      "domain": "game",
+      "zh": {
+        "label": "输入缓冲 · Input buffering",
+        "meaning": "提前输入在动作可用时仍会生效。",
+        "action": "用输入缓冲描述提前输入窗口、消费时机和重复输入。"
+      },
+      "en": {
+        "label": "Input buffering",
+        "meaning": "An early input is kept until the move becomes available.",
+        "action": "Specify the input window, consumption point and repeated-input behavior."
+      },
+      "match": [
+        [
+          "输入缓冲"
+        ],
+        [
+          "提前",
+          "输入"
+        ],
+        [
+          "input buffering"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.weight_transfer",
+      "domain": "game",
+      "zh": {
+        "label": "重量转移",
+        "meaning": "车辆刹车或转弯时重心变化影响抓地。",
+        "action": "用重量转移描述刹车、转向、抓地和滑移反馈。"
+      },
+      "en": {
+        "label": "Weight transfer",
+        "meaning": "Braking and turning shift vehicle weight and grip.",
+        "action": "Specify braking, steering, grip and slip feedback."
+      },
+      "match": [
+        [
+          "重量转移"
+        ],
+        [
+          "车辆",
+          "刹车"
+        ],
+        [
+          "weight transfer"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.drift_forgiveness",
+      "domain": "game",
+      "zh": {
+        "label": "漂移容错",
+        "meaning": "允许漂移在一定范围内保持可控。",
+        "action": "用漂移容错描述可控范围、纠正输入和失控条件。"
+      },
+      "en": {
+        "label": "Drift forgiveness",
+        "meaning": "A drift remains controllable within a forgiving range.",
+        "action": "Specify the controllable range, correction input and spin-out condition."
+      },
+      "match": [
+        [
+          "漂移容错"
+        ],
+        [
+          "漂移",
+          "不易失控"
+        ],
+        [
+          "drift forgiveness"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.active_ragdoll",
+      "domain": "game",
+      "zh": {
+        "label": "主动布娃娃 · Active ragdoll",
+        "meaning": "物理驱动身体仍尝试保持姿态和动作。",
+        "action": "用主动布娃娃描述物理驱动、姿态目标和受击恢复。"
+      },
+      "en": {
+        "label": "Active ragdoll",
+        "meaning": "A physics-driven body still tries to balance and move.",
+        "action": "Specify physics drive, pose target and recovery after impact."
+      },
+      "match": [
+        [
+          "主动布娃娃"
+        ],
+        [
+          "物理",
+          "平衡"
+        ],
+        [
+          "active ragdoll"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.systemic",
+      "domain": "game",
+      "zh": {
+        "label": "系统性互动 · Systemic interactions",
+        "meaning": "多个系统之间自然反应而不依赖逐条脚本。",
+        "action": "用系统性互动描述火焰、爆炸、车辆和环境之间的连锁规则。"
+      },
+      "en": {
+        "label": "Systemic interactions",
+        "meaning": "Systems react to each other without every outcome being scripted.",
+        "action": "Specify chain rules between fire, explosions, vehicles and environment."
+      },
+      "match": [
+        [
+          "系统性互动"
+        ],
+        [
+          "系统",
+          "连锁"
+        ],
+        [
+          "systemic interactions"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.sightlines",
+      "domain": "game",
+      "zh": {
+        "label": "战斗视线 · Sightlines",
+        "meaning": "站位决定可见和可射击区域。",
+        "action": "用战斗视线描述遮挡、射界和交战位置。"
+      },
+      "en": {
+        "label": "Sightlines",
+        "meaning": "Position determines what can be seen and shot.",
+        "action": "Specify occlusion, firing lanes and engagement positions."
+      },
+      "match": [
+        [
+          "战斗视线"
+        ],
+        [
+          "射界"
+        ],
+        [
+          "sightlines"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.silhouette",
+      "domain": "game",
+      "zh": {
+        "label": "轮廓可读性 · Silhouette readability",
+        "meaning": "仅凭形状也能识别对象。",
+        "action": "用轮廓可读性描述远距离辨识、形状区分和光照条件。"
+      },
+      "en": {
+        "label": "Silhouette readability",
+        "meaning": "An object remains identifiable from its shape alone.",
+        "action": "Specify distant recognition, shape distinction and lighting conditions."
+      },
+      "match": [
+        [
+          "轮廓可读性"
+        ],
+        [
+          "形状",
+          "看得出"
+        ],
+        [
+          "silhouette readability"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.diegetic_ui",
+      "domain": "game",
+      "zh": {
+        "label": "世界内界面 · Diegetic UI",
+        "meaning": "信息显示在游戏世界内而不是覆盖层。",
+        "action": "用世界内界面描述信息承载物、可见性和交互。"
+      },
+      "en": {
+        "label": "Diegetic UI",
+        "meaning": "Information appears inside the game world instead of an overlay.",
+        "action": "Specify the in-world carrier, visibility and interaction."
+      },
+      "match": [
+        [
+          "世界内界面"
+        ],
+        [
+          "游戏内",
+          "UI"
+        ],
+        [
+          "diegetic UI"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.property_test",
+      "domain": "game",
+      "zh": {
+        "label": "属性测试 · Property test",
+        "meaning": "用大量输入反复验证一条不变量。",
+        "action": "把已发现的游戏 bug 变成属性测试，写清不变量和反例。"
+      },
+      "en": {
+        "label": "Property test",
+        "meaning": "Repeated inputs check that an invariant always holds.",
+        "action": "Turn the bug into a property test with an invariant and counterexample."
+      },
+      "match": [
+        [
+          "属性测试"
+        ],
+        [
+          "不变量",
+          "测试"
+        ],
+        [
+          "property test"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.replay_seed",
+      "domain": "game",
+      "zh": {
+        "label": "回放种子 · Replay seed",
+        "meaning": "保存能重现崩溃或错误的输入序列。",
+        "action": "用回放种子描述复现步骤、随机源和修复后重放。"
+      },
+      "en": {
+        "label": "Replay seed",
+        "meaning": "Preserves an input sequence that reproduces a crash or bug.",
+        "action": "Specify reproduction steps, random seed and post-fix replay."
+      },
+      "match": [
+        [
+          "回放种子"
+        ],
+        [
+          "崩溃",
+          "复现"
+        ],
+        [
+          "replay seed"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
+    },
+    {
+      "id": "game.playtest_loop",
+      "domain": "game",
+      "zh": {
+        "label": "游戏循环验收 · Game loop / playtest",
+        "meaning": "通过试玩核对核心循环是否有趣且可理解。",
+        "action": "用 game loop 和 playtest 组织玩家动作、反馈、目标和验收条件。"
+      },
+      "en": {
+        "label": "Game loop and playtest",
+        "meaning": "Playtesting checks whether the core loop is understandable and fun.",
+        "action": "Organize player action, feedback, goal and acceptance through a game loop and playtest."
+      },
+      "match": [
+        [
+          "游戏循环"
+        ],
+        [
+          "核心循环"
+        ],
+        [
+          "game loop"
+        ],
+        [
+          "playtest"
+        ]
+      ],
+      "sources": [
+        "xqc.dictionary",
+        "xqc.swarm"
+      ]
     }
   ]
 }
