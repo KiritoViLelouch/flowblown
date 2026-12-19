@@ -490,7 +490,10 @@
           "enum": [
             "off",
             "assist",
-            "brief"
+            "brief",
+            "software",
+            "game",
+            "quant"
           ]
         },
         "constraints": {

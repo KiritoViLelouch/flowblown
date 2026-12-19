@@ -1,0 +1,2600 @@
+{
+  "version": "1.0",
+  "terms": [
+    {
+      "id": "game.trail",
+      "domain": "game",
+      "zh": {
+        "label": "运动拖尾 · Trail",
+        "meaning": "沿运动路径留下逐渐变细或消退的连续光带。",
+        "action": "沿运动轨迹设计拖尾，说明轨迹宽度如何收束、尾迹何时淡出。"
+      },
+      "en": {
+        "label": "Motion trail",
+        "meaning": "A continuous strip traces movement and fades behind the source.",
+        "action": "Describe how the motion trail follows the path, tapers and fades."
+      },
+      "match": [
+        [
+          "拖尾"
+        ],
+        [
+          "刀光"
+        ],
+        [
+          "剑光"
+        ],
+        [
+          "光带",
+          "划"
+        ],
+        [
+          "光带",
+          "拖"
+        ],
+        [
+          "挥剑",
+          "留"
+        ],
+        [
+          "挥刀",
+          "弧线"
+        ],
+        [
+          "一条",
+          "光痕"
+        ],
+        [
+          "拖出",
+          "光"
+        ],
+        [
+          "划过",
+          "光"
+        ],
+        [
+          "光线",
+          "跟着"
+        ],
+        [
+          "身后",
+          "光"
+        ],
+        [
+          "身后",
+          "尾巴"
+        ],
+        [
+          "身后",
+          "尾迹"
+        ],
+        [
+          "一路",
+          "光迹"
+        ],
+        [
+          "trail renderer"
+        ],
+        [
+          "sword trail"
+        ],
+        [
+          "sword",
+          "streak"
+        ],
+        [
+          "glowing trail"
+        ],
+        [
+          "trail of light"
+        ],
+        [
+          "light trail"
+        ],
+        [
+          "trail behind"
+        ],
+        [
+          "ribbon trail"
+        ],
+        [
+          "weapon trail"
+        ]
+      ],
+      "sources": [
+        "trail",
+        "ribbon"
+      ]
+    },
+    {
+      "id": "game.hitstop",
+      "domain": "game",
+      "zh": {
+        "label": "命中停顿 · Hit stop",
+        "meaning": "接触的一瞬短暂停住受影响的动作，突出碰撞的重量。",
+        "action": "用命中停顿描述接触瞬间的节奏，说明哪些动作短暂停住、何时恢复，保留原有操控要求。"
+      },
+      "en": {
+        "label": "Hit stop",
+        "meaning": "A brief pause in affected animations gives an impact weight.",
+        "action": "Describe the hit stop at contact, which actions pause and how they resume while preserving the requested controls."
+      },
+      "match": [
+        [
+          "卡肉"
+        ],
+        [
+          "顿帧"
+        ],
+        [
+          "打击停顿"
+        ],
+        [
+          "命中停顿"
+        ],
+        [
+          "打击感"
+        ],
+        [
+          "打中",
+          "停"
+        ],
+        [
+          "击中",
+          "停"
+        ],
+        [
+          "砍中",
+          "顿"
+        ],
+        [
+          "砍中",
+          "停"
+        ],
+        [
+          "打中",
+          "顿"
+        ],
+        [
+          "命中",
+          "停"
+        ],
+        [
+          "命中",
+          "顿"
+        ],
+        [
+          "砸中",
+          "停"
+        ],
+        [
+          "打到",
+          "停"
+        ],
+        [
+          "砍到",
+          "卡"
+        ],
+        [
+          "拳拳到肉"
+        ],
+        [
+          "打击",
+          "重量"
+        ],
+        [
+          "攻击",
+          "拳头",
+          "重"
+        ],
+        [
+          "hit stop"
+        ],
+        [
+          "hitstop"
+        ],
+        [
+          "hit pause"
+        ],
+        [
+          "impact",
+          "freeze"
+        ],
+        [
+          "pause on hit"
+        ],
+        [
+          "weighty hits"
+        ],
+        [
+          "impact",
+          "pause"
+        ],
+        [
+          "hit",
+          "heavier"
+        ],
+        [
+          "punch",
+          "impact"
+        ],
+        [
+          "hit",
+          "freeze"
+        ]
+      ],
+      "sources": [
+        "hitstop"
+      ]
+    },
+    {
+      "id": "game.shake",
+      "domain": "game",
+      "zh": {
+        "label": "镜头震动 · Camera shake",
+        "meaning": "镜头受到一次冲击后偏移，再逐渐回稳。",
+        "action": "描述镜头震动的触发时机、方向与衰减，交代画面何时恢复稳定。"
+      },
+      "en": {
+        "label": "Camera shake",
+        "meaning": "The view reacts to an impulse and settles back.",
+        "action": "Specify the camera shake trigger, direction, falloff and return to a stable view."
+      },
+      "match": [
+        [
+          "镜头震"
+        ],
+        [
+          "镜头抖"
+        ],
+        [
+          "镜头晃"
+        ],
+        [
+          "震屏"
+        ],
+        [
+          "屏幕震"
+        ],
+        [
+          "屏幕抖"
+        ],
+        [
+          "屏幕晃"
+        ],
+        [
+          "画面震"
+        ],
+        [
+          "画面抖"
+        ],
+        [
+          "画面晃"
+        ],
+        [
+          "镜头",
+          "震一下"
+        ],
+        [
+          "镜头",
+          "抖一下"
+        ],
+        [
+          "屏幕",
+          "摇一下"
+        ],
+        [
+          "镜头",
+          "冲击"
+        ],
+        [
+          "camera shake"
+        ],
+        [
+          "screen shake"
+        ],
+        [
+          "shakes",
+          "camera"
+        ],
+        [
+          "camera",
+          "jolt"
+        ],
+        [
+          "screen",
+          "shudder"
+        ],
+        [
+          "shake the screen"
+        ],
+        [
+          "shake the camera"
+        ]
+      ],
+      "sources": [
+        "shake"
+      ]
+    },
+    {
+      "id": "game.particles",
+      "domain": "game",
+      "zh": {
+        "label": "粒子爆发 · Burst",
+        "meaning": "在特定时刻集中发射许多小元素，随后各自消散。",
+        "action": "把飞散效果写成一次粒子爆发，描述发射方向、扩散范围和粒子离场方式。"
+      },
+      "en": {
+        "label": "Particle burst",
+        "meaning": "A group of small elements emits at once and disperses.",
+        "action": "Describe the particle burst, its direction, spread and how the particles disappear."
+      },
+      "match": [
+        [
+          "火星四溅"
+        ],
+        [
+          "火花",
+          "溅"
+        ],
+        [
+          "溅出",
+          "火星"
+        ],
+        [
+          "碎屑",
+          "飞"
+        ],
+        [
+          "碎片",
+          "飞"
+        ],
+        [
+          "炸开",
+          "粒子"
+        ],
+        [
+          "爆出",
+          "光点"
+        ],
+        [
+          "散成",
+          "光点"
+        ],
+        [
+          "炸开",
+          "火花"
+        ],
+        [
+          "爆炸",
+          "粒子"
+        ],
+        [
+          "粒子爆发"
+        ],
+        [
+          "粒子",
+          "四散"
+        ],
+        [
+          "火花",
+          "迸"
+        ],
+        [
+          "喷出",
+          "粒子"
+        ],
+        [
+          "星星",
+          "散开"
+        ],
+        [
+          "火花",
+          "喷"
+        ],
+        [
+          "burst of sparks"
+        ],
+        [
+          "particle burst"
+        ],
+        [
+          "sparks fly"
+        ],
+        [
+          "sparks",
+          "scatter"
+        ],
+        [
+          "explosion",
+          "particles"
+        ],
+        [
+          "debris",
+          "burst"
+        ],
+        [
+          "shatters",
+          "particles"
+        ]
+      ],
+      "sources": [
+        "vfx"
+      ]
+    },
+    {
+      "id": "game.dissolve",
+      "domain": "game",
+      "zh": {
+        "label": "噪声溶解 · Dissolve",
+        "meaning": "用变化的遮罩阈值让表面不均匀地逐片消失。",
+        "action": "把逐片消失写成溶解效果，描述噪声遮罩的推进顺序和消失边界的变化。"
+      },
+      "en": {
+        "label": "Noise dissolve",
+        "meaning": "A moving threshold on a noise mask breaks up a surface as it vanishes.",
+        "action": "Describe the dissolve progression through a noise mask and the appearance of the receding edge."
+      },
+      "match": [
+        [
+          "溶解"
+        ],
+        [
+          "消融"
+        ],
+        [
+          "像灰",
+          "消失"
+        ],
+        [
+          "烧成灰"
+        ],
+        [
+          "烧掉",
+          "消失"
+        ],
+        [
+          "碎裂",
+          "消失"
+        ],
+        [
+          "随风",
+          "消失"
+        ],
+        [
+          "化成",
+          "消失"
+        ],
+        [
+          "化成灰"
+        ],
+        [
+          "一片片",
+          "消失"
+        ],
+        [
+          "一点点",
+          "烧掉"
+        ],
+        [
+          "慢慢",
+          "碎掉"
+        ],
+        [
+          "碎成",
+          "消失"
+        ],
+        [
+          "消失",
+          "斑驳"
+        ],
+        [
+          "dissolve"
+        ],
+        [
+          "disintegrate"
+        ],
+        [
+          "dissolving"
+        ],
+        [
+          "turn to ash"
+        ],
+        [
+          "burn away"
+        ],
+        [
+          "fade",
+          "patches"
+        ],
+        [
+          "break apart",
+          "vanish"
+        ]
+      ],
+      "sources": [
+        "dissolve"
+      ]
+    },
+    {
+      "id": "game.bloom",
+      "domain": "game",
+      "zh": {
+        "label": "泛光 · Bloom",
+        "meaning": "高亮区域产生向外扩散的柔和光晕。",
+        "action": "用泛光描述亮部外溢的范围和强度，同时保留主体轮廓与暗部层次。"
+      },
+      "en": {
+        "label": "Bloom",
+        "meaning": "Light from bright areas spreads into a soft halo.",
+        "action": "Describe how far bloom spreads around highlights and how strongly, keeping silhouettes and shadow detail legible."
+      },
+      "match": [
+        [
+          "泛光"
+        ],
+        [
+          "光晕"
+        ],
+        [
+          "发光",
+          "散开"
+        ],
+        [
+          "发光",
+          "晕"
+        ],
+        [
+          "亮",
+          "向外扩"
+        ],
+        [
+          "光",
+          "溢出"
+        ],
+        [
+          "霓虹",
+          "柔和"
+        ],
+        [
+          "光",
+          "晕开"
+        ],
+        [
+          "亮部",
+          "发光"
+        ],
+        [
+          "发光",
+          "周围"
+        ],
+        [
+          "发光",
+          "一圈"
+        ],
+        [
+          "亮光",
+          "散开"
+        ],
+        [
+          "bloom"
+        ],
+        [
+          "glowing halo"
+        ],
+        [
+          "soft glow"
+        ],
+        [
+          "halo",
+          "bright"
+        ],
+        [
+          "light",
+          "bleed"
+        ],
+        [
+          "glow around"
+        ],
+        [
+          "glare",
+          "lights"
+        ]
+      ],
+      "sources": [
+        "shadow"
+      ]
+    },
+    {
+      "id": "game.rim",
+      "domain": "game",
+      "zh": {
+        "label": "边缘光 · Fresnel",
+        "meaning": "掠射角处的材质响应更明显，可用来突出物体边界。",
+        "action": "描述轮廓边缘随视角变化的明暗过渡，可用菲涅耳效果表达，保留正面材质细节。"
+      },
+      "en": {
+        "label": "Fresnel rim",
+        "meaning": "The grazing-angle response can emphasize the edge of a surface.",
+        "action": "Describe the view-dependent rim falloff, considering a Fresnel response while retaining the front surface detail."
+      },
+      "match": [
+        [
+          "菲涅耳"
+        ],
+        [
+          "轮廓光"
+        ],
+        [
+          "边缘光"
+        ],
+        [
+          "边缘",
+          "发光"
+        ],
+        [
+          "外轮廓",
+          "亮"
+        ],
+        [
+          "轮廓",
+          "发亮"
+        ],
+        [
+          "边缘",
+          "视角"
+        ],
+        [
+          "护盾",
+          "边缘"
+        ],
+        [
+          "fresnel"
+        ],
+        [
+          "rim light"
+        ],
+        [
+          "edge glow"
+        ],
+        [
+          "edges",
+          "view angle"
+        ],
+        [
+          "glowing outline",
+          "angle"
+        ]
+      ],
+      "sources": [
+        "fresnel"
+      ]
+    },
+    {
+      "id": "game.fog",
+      "domain": "game",
+      "zh": {
+        "label": "体积雾与光束",
+        "meaning": "光在雾气中散射，光路会在空间中显现。",
+        "action": "用体积雾中的光束描述光线穿过遮挡物后的明暗层次，并说明主体需要保持的可见度。"
+      },
+      "en": {
+        "label": "Volumetric light shafts",
+        "meaning": "Light scattering through fog makes its path visible in space.",
+        "action": "Describe light shafts in volumetric fog, how occlusion shapes them and how visible the subject should remain."
+      },
+      "match": [
+        [
+          "体积雾"
+        ],
+        [
+          "体积光"
+        ],
+        [
+          "丁达尔"
+        ],
+        [
+          "耶稣光"
+        ],
+        [
+          "光柱",
+          "雾"
+        ],
+        [
+          "一道道",
+          "光束"
+        ],
+        [
+          "树林",
+          "阳光",
+          "穿"
+        ],
+        [
+          "树叶",
+          "光束"
+        ],
+        [
+          "光",
+          "透过",
+          "雾"
+        ],
+        [
+          "窗",
+          "光束"
+        ],
+        [
+          "光",
+          "灰尘",
+          "穿"
+        ],
+        [
+          "volumetric fog"
+        ],
+        [
+          "volumetric lighting"
+        ],
+        [
+          "light shafts"
+        ],
+        [
+          "god rays"
+        ],
+        [
+          "beams",
+          "mist"
+        ],
+        [
+          "sunbeams",
+          "trees"
+        ],
+        [
+          "light",
+          "through fog"
+        ]
+      ],
+      "sources": [
+        "volume"
+      ]
+    },
+    {
+      "id": "game.focus",
+      "domain": "game",
+      "zh": {
+        "label": "景深 · DoF",
+        "meaning": "选定距离附近清晰，前景或背景逐渐虚化。",
+        "action": "指定景深的对焦主体、清晰范围，以及焦点前后如何过渡到虚化。"
+      },
+      "en": {
+        "label": "Depth of field",
+        "meaning": "A focus range stays sharp while other depths soften.",
+        "action": "Specify the depth-of-field subject, the in-focus range and the transition into blur on either side."
+      },
+      "match": [
+        [
+          "景深"
+        ],
+        [
+          "背景",
+          "模糊"
+        ],
+        [
+          "背景",
+          "虚化"
+        ],
+        [
+          "远处",
+          "虚化"
+        ],
+        [
+          "近处",
+          "虚化"
+        ],
+        [
+          "焦点",
+          "前景"
+        ],
+        [
+          "突出人物",
+          "背景"
+        ],
+        [
+          "对焦",
+          "模糊"
+        ],
+        [
+          "depth of field"
+        ],
+        [
+          "blur the background"
+        ],
+        [
+          "blurry background"
+        ],
+        [
+          "bokeh"
+        ],
+        [
+          "background",
+          "out of focus"
+        ]
+      ],
+      "sources": [
+        "shadow"
+      ]
+    },
+    {
+      "id": "game.blur",
+      "domain": "game",
+      "zh": {
+        "label": "运动模糊",
+        "meaning": "快速运动的物体或镜头在画面上产生方向性模糊。",
+        "action": "描述运动模糊应跟随物体还是镜头，说明快速移动时仍需看清的细节。"
+      },
+      "en": {
+        "label": "Motion blur",
+        "meaning": "Fast movement creates directional image blur.",
+        "action": "Specify whether motion blur follows the object or camera and which details must remain readable at speed."
+      },
+      "match": [
+        [
+          "运动模糊"
+        ],
+        [
+          "动态模糊"
+        ],
+        [
+          "高速",
+          "模糊"
+        ],
+        [
+          "移动时",
+          "模糊"
+        ],
+        [
+          "冲刺",
+          "模糊"
+        ],
+        [
+          "motion blur"
+        ],
+        [
+          "blur",
+          "fast motion"
+        ],
+        [
+          "blurry",
+          "moving fast"
+        ]
+      ],
+      "sources": [
+        "shadow"
+      ]
+    },
+    {
+      "id": "game.aberration",
+      "domain": "game",
+      "zh": {
+        "label": "色差 · Chromatic aberration",
+        "meaning": "不同颜色通道在高反差边缘发生轻微错位。",
+        "action": "用色差描述颜色通道在边缘的偏移，明确触发条件和恢复时机。"
+      },
+      "en": {
+        "label": "Chromatic aberration",
+        "meaning": "Color channels separate slightly along high-contrast edges.",
+        "action": "Describe the chromatic aberration at edges, what triggers it and when the channels realign."
+      },
+      "match": [
+        [
+          "色差",
+          "镜头"
+        ],
+        [
+          "色散",
+          "边缘"
+        ],
+        [
+          "红蓝",
+          "错开"
+        ],
+        [
+          "红蓝",
+          "重影"
+        ],
+        [
+          "边缘",
+          "彩边"
+        ],
+        [
+          "颜色通道",
+          "错位"
+        ],
+        [
+          "chromatic aberration"
+        ],
+        [
+          "rgb split"
+        ],
+        [
+          "color fringing"
+        ],
+        [
+          "red and blue",
+          "offset"
+        ]
+      ],
+      "sources": [
+        "shadow"
+      ]
+    },
+    {
+      "id": "game.decal",
+      "domain": "game",
+      "zh": {
+        "label": "表面贴花 · Decal",
+        "meaning": "把局部痕迹投射或贴附到已有表面。",
+        "action": "把留下的痕迹写成表面贴花，说明贴合方向、覆盖范围和保留时长。"
+      },
+      "en": {
+        "label": "Surface decal",
+        "meaning": "A local mark appears on an existing surface.",
+        "action": "Describe the surface decal, its projection direction, coverage and how long it remains."
+      },
+      "match": [
+        [
+          "贴花"
+        ],
+        [
+          "弹孔"
+        ],
+        [
+          "墙",
+          "痕迹"
+        ],
+        [
+          "地面",
+          "印记"
+        ],
+        [
+          "地上",
+          "脚印"
+        ],
+        [
+          "地面",
+          "脚印"
+        ],
+        [
+          "地面",
+          "灼痕"
+        ],
+        [
+          "墙上",
+          "破损"
+        ],
+        [
+          "decal"
+        ],
+        [
+          "bullet holes"
+        ],
+        [
+          "footprints",
+          "ground"
+        ],
+        [
+          "scorch mark"
+        ],
+        [
+          "marks on walls"
+        ]
+      ],
+      "sources": [
+        "decal"
+      ]
+    },
+    {
+      "id": "game.parallax",
+      "domain": "game",
+      "zh": {
+        "label": "视差滚动 · Parallax",
+        "meaning": "远近层随镜头以不同幅度移动，平面场景也能显示纵深。",
+        "action": "按远近分层描述视差滚动，交代镜头移动时各层的相对速度和接缝处理。"
+      },
+      "en": {
+        "label": "Parallax scrolling",
+        "meaning": "Layers move by different amounts as the camera moves, creating depth.",
+        "action": "Describe the relative scrolling speeds of foreground and background layers and how seams are handled."
+      },
+      "match": [
+        [
+          "视差滚动"
+        ],
+        [
+          "背景",
+          "动得慢"
+        ],
+        [
+          "背景",
+          "移动",
+          "慢"
+        ],
+        [
+          "远景",
+          "近景",
+          "动"
+        ],
+        [
+          "远处",
+          "近处",
+          "快"
+        ],
+        [
+          "背景",
+          "分层",
+          "移动"
+        ],
+        [
+          "横版",
+          "纵深"
+        ],
+        [
+          "远处",
+          "移动",
+          "慢"
+        ],
+        [
+          "parallax"
+        ],
+        [
+          "background",
+          "moves slower"
+        ],
+        [
+          "far",
+          "near",
+          "scroll"
+        ],
+        [
+          "foreground",
+          "background",
+          "speed"
+        ]
+      ],
+      "sources": [
+        "parallax"
+      ]
+    },
+    {
+      "id": "game.flipbook",
+      "domain": "game",
+      "zh": {
+        "label": "序列帧 · Flipbook",
+        "meaning": "依次播放图集中的画面来表现一段动态效果。",
+        "action": "用序列帧描述图集中的播放顺序、节奏和循环方式。"
+      },
+      "en": {
+        "label": "Flipbook animation",
+        "meaning": "Successive tiles in a texture sheet animate a visual effect.",
+        "action": "Describe the flipbook frame order, playback timing and loop behavior for the texture sheet."
+      },
+      "match": [
+        [
+          "序列帧"
+        ],
+        [
+          "图集",
+          "播放"
+        ],
+        [
+          "精灵表",
+          "动画"
+        ],
+        [
+          "一张图",
+          "多帧"
+        ],
+        [
+          "贴图",
+          "逐帧"
+        ],
+        [
+          "sprite sheet",
+          "animate"
+        ],
+        [
+          "flipbook"
+        ],
+        [
+          "texture sheet",
+          "animation"
+        ],
+        [
+          "sprite sheet",
+          "frames"
+        ]
+      ],
+      "sources": [
+        "frame"
+      ]
+    },
+    {
+      "id": "software.idempotency",
+      "domain": "software",
+      "zh": {
+        "label": "幂等性 · Idempotency",
+        "meaning": "重复提交应保持同一可观察结果，而不是产生第二次副作用。",
+        "action": "用幂等性描述重复提交的可观察结果，保留请求键、重试和副作用边界。"
+      },
+      "en": {
+        "label": "Idempotency",
+        "meaning": "Repeated submissions keep the same observable result instead of a second side effect.",
+        "action": "Use idempotency to define repeated submission behavior, request keys, retries and side-effect boundaries."
+      },
+      "match": [
+        [
+          "幂等"
+        ],
+        [
+          "重复",
+          "请求"
+        ],
+        [
+          "同一",
+          "请求",
+          "两次"
+        ],
+        [
+          "same",
+          "request",
+          "twice"
+        ],
+        [
+          "idempotency"
+        ],
+        [
+          "repeat",
+          "submission"
+        ]
+      ],
+      "sources": [
+        "sw.idempotency"
+      ]
+    },
+    {
+      "id": "software.retry",
+      "domain": "software",
+      "zh": {
+        "label": "退避重试 · Exponential backoff",
+        "meaning": "暂时失败时逐步拉长重试间隔，避免持续施压。",
+        "action": "用指数退避说明暂时失败的重试间隔、次数上限和最终错误。"
+      },
+      "en": {
+        "label": "Exponential backoff",
+        "meaning": "Temporary failures retry with increasing delays to avoid sustained pressure.",
+        "action": "Specify exponential-backoff delays, retry limits and the final error."
+      },
+      "match": [
+        [
+          "重试",
+          "间隔"
+        ],
+        [
+          "失败",
+          "重试"
+        ],
+        [
+          "重试",
+          "越来越慢"
+        ],
+        [
+          "exponential backoff"
+        ],
+        [
+          "retry",
+          "delay"
+        ],
+        [
+          "retry",
+          "temporary"
+        ]
+      ],
+      "sources": [
+        "sw.retry"
+      ]
+    },
+    {
+      "id": "software.circuit",
+      "domain": "software",
+      "zh": {
+        "label": "熔断器 · Circuit breaker",
+        "meaning": "连续失败时暂时停止调用，待探测恢复后再放行。",
+        "action": "用熔断器说明失败阈值、打开状态、半开探测和恢复条件。"
+      },
+      "en": {
+        "label": "Circuit breaker",
+        "meaning": "Repeated failures temporarily stop calls until a probe allows recovery.",
+        "action": "Specify the failure threshold, open state, half-open probe and recovery condition."
+      },
+      "match": [
+        [
+          "熔断"
+        ],
+        [
+          "连续",
+          "失败",
+          "停止"
+        ],
+        [
+          "暂时",
+          "不再调用"
+        ],
+        [
+          "circuit breaker"
+        ],
+        [
+          "open state"
+        ],
+        [
+          "half open"
+        ]
+      ],
+      "sources": [
+        "sw.circuit"
+      ]
+    },
+    {
+      "id": "software.debounce",
+      "domain": "software",
+      "zh": {
+        "label": "防抖 · Debounce",
+        "meaning": "只在一连串输入停止后执行一次。",
+        "action": "用防抖描述等待窗口、触发时机和取消未完成调用的规则。"
+      },
+      "en": {
+        "label": "Debounce",
+        "meaning": "A burst of input triggers one action after the input settles.",
+        "action": "Specify the quiet window, trigger point and cancellation of unfinished work."
+      },
+      "match": [
+        [
+          "防抖"
+        ],
+        [
+          "停下来",
+          "再执行"
+        ],
+        [
+          "输入",
+          "频繁",
+          "只执行一次"
+        ],
+        [
+          "debounce"
+        ],
+        [
+          "quiet window"
+        ],
+        [
+          "input",
+          "settles"
+        ]
+      ],
+      "sources": [
+        "sw.debounce"
+      ]
+    },
+    {
+      "id": "software.throttle",
+      "domain": "software",
+      "zh": {
+        "label": "节流 · Throttle",
+        "meaning": "限制一段时间内最多执行次数。",
+        "action": "用节流描述时间窗口、允许的调用频率和超出时如何处理。"
+      },
+      "en": {
+        "label": "Throttle",
+        "meaning": "Execution is limited to a maximum rate over a time window.",
+        "action": "Specify the window, allowed call rate and handling when the limit is exceeded."
+      },
+      "match": [
+        [
+          "节流"
+        ],
+        [
+          "限制",
+          "频率"
+        ],
+        [
+          "每秒",
+          "最多"
+        ],
+        [
+          "throttle"
+        ],
+        [
+          "rate limit"
+        ],
+        [
+          "maximum rate"
+        ]
+      ],
+      "sources": [
+        "sw.throttle"
+      ]
+    },
+    {
+      "id": "software.pagination",
+      "domain": "software",
+      "zh": {
+        "label": "键集分页 · Keyset pagination",
+        "meaning": "用稳定排序键分段读取，避免深页偏移带来的成本和重复。",
+        "action": "用键集分页说明稳定排序键、下一页游标和并发数据变化下的边界。"
+      },
+      "en": {
+        "label": "Keyset pagination",
+        "meaning": "Stable ordering keys page through data without deep-offset cost or duplicate rows.",
+        "action": "Specify the stable key, next cursor and boundaries when data changes concurrently."
+      },
+      "match": [
+        [
+          "分页"
+        ],
+        [
+          "下一页",
+          "游标"
+        ],
+        [
+          "列表",
+          "分页"
+        ],
+        [
+          "keyset pagination"
+        ],
+        [
+          "cursor",
+          "page"
+        ],
+        [
+          "stable ordering"
+        ]
+      ],
+      "sources": [
+        "sw.pagination"
+      ]
+    },
+    {
+      "id": "software.virtualize",
+      "domain": "software",
+      "zh": {
+        "label": "虚拟列表 · Virtualization",
+        "meaning": "只渲染可视范围附近的项目，减少长列表开销。",
+        "action": "用虚拟列表说明可见窗口、项目高度和滚动时的可访问性。"
+      },
+      "en": {
+        "label": "List virtualization",
+        "meaning": "Only nearby visible items render to reduce long-list cost.",
+        "action": "Specify the visible window, item sizing and accessibility during scrolling."
+      },
+      "match": [
+        [
+          "长列表",
+          "卡"
+        ],
+        [
+          "只显示",
+          "可见"
+        ],
+        [
+          "虚拟列表"
+        ],
+        [
+          "virtualize"
+        ],
+        [
+          "virtualization"
+        ],
+        [
+          "long list",
+          "visible"
+        ]
+      ],
+      "sources": [
+        "sw.virtualize"
+      ]
+    },
+    {
+      "id": "software.optimistic",
+      "domain": "software",
+      "zh": {
+        "label": "乐观更新 · Optimistic update",
+        "meaning": "先显示预期结果，失败时按快照回滚并说明原因。",
+        "action": "用乐观更新说明本地快照、成功确认、失败回滚和重复点击。"
+      },
+      "en": {
+        "label": "Optimistic update",
+        "meaning": "The expected result appears first and rolls back from a snapshot on failure.",
+        "action": "Specify the snapshot, success confirmation, failure rollback and repeated clicks."
+      },
+      "match": [
+        [
+          "先显示",
+          "成功"
+        ],
+        [
+          "失败",
+          "回滚"
+        ],
+        [
+          "乐观更新"
+        ],
+        [
+          "optimistic update"
+        ],
+        [
+          "rollback",
+          "snapshot"
+        ]
+      ],
+      "sources": [
+        "sw.optimistic"
+      ]
+    },
+    {
+      "id": "software.abort",
+      "domain": "software",
+      "zh": {
+        "label": "取消传播 · Abort signal",
+        "meaning": "取消操作应传递到未完成的请求和下游任务。",
+        "action": "用取消信号说明取消传播、释放资源和迟到结果的处理。"
+      },
+      "en": {
+        "label": "Abort signal",
+        "meaning": "Cancellation propagates to unfinished requests and downstream work.",
+        "action": "Specify cancellation propagation, resource release and late-result handling."
+      },
+      "match": [
+        [
+          "取消",
+          "请求"
+        ],
+        [
+          "停止",
+          "加载"
+        ],
+        [
+          "取消信号"
+        ],
+        [
+          "abort signal"
+        ],
+        [
+          "abort",
+          "request"
+        ]
+      ],
+      "sources": [
+        "sw.abort"
+      ]
+    },
+    {
+      "id": "software.trace",
+      "domain": "software",
+      "zh": {
+        "label": "分布式追踪 · Trace ID",
+        "meaning": "用 Trace ID 把一次请求跨服务的 span 串起来。",
+        "action": "用 Trace ID 和 span 描述跨服务排错需要保留的关联字段。"
+      },
+      "en": {
+        "label": "Trace ID and spans",
+        "meaning": "A Trace ID links spans across services for one request.",
+        "action": "Specify the correlation fields retained across services for diagnosis."
+      },
+      "match": [
+        [
+          "追踪",
+          "请求"
+        ],
+        [
+          "Trace ID"
+        ],
+        [
+          "跨服务",
+          "排错"
+        ],
+        [
+          "trace id"
+        ],
+        [
+          "spans"
+        ],
+        [
+          "correlation"
+        ]
+      ],
+      "sources": [
+        "sw.trace"
+      ]
+    },
+    {
+      "id": "software.etag",
+      "domain": "software",
+      "zh": {
+        "label": "条件缓存 · ETag",
+        "meaning": "用版本标记确认资源是否变化，再决定返回缓存或新内容。",
+        "action": "用 ETag 描述版本校验、条件请求和资源变化时的缓存失效。"
+      },
+      "en": {
+        "label": "ETag revalidation",
+        "meaning": "A version marker checks whether a resource changed before using cached content.",
+        "action": "Specify ETag validation, conditional requests and invalidation when the resource changes."
+      },
+      "match": [
+        [
+          "缓存",
+          "版本"
+        ],
+        [
+          "资源",
+          "没变"
+        ],
+        [
+          "ETag"
+        ],
+        [
+          "etag"
+        ],
+        [
+          "cache",
+          "revalidate"
+        ]
+      ],
+      "sources": [
+        "sw.etag"
+      ]
+    },
+    {
+      "id": "software.transactions",
+      "domain": "software",
+      "zh": {
+        "label": "事务边界 · Transaction",
+        "meaning": "一组写入要么全部提交，要么整体回滚。",
+        "action": "用事务边界说明原子提交、回滚条件和并发隔离要求。"
+      },
+      "en": {
+        "label": "Transaction boundary",
+        "meaning": "A group of writes commits together or rolls back as one.",
+        "action": "Specify atomic commit, rollback conditions and concurrency isolation."
+      },
+      "match": [
+        [
+          "全部",
+          "提交"
+        ],
+        [
+          "一起",
+          "回滚"
+        ],
+        [
+          "事务"
+        ],
+        [
+          "transaction"
+        ],
+        [
+          "atomic",
+          "rollback"
+        ]
+      ],
+      "sources": [
+        "sw.transactions"
+      ]
+    },
+    {
+      "id": "quant.slippage",
+      "domain": "quant",
+      "zh": {
+        "label": "滑点 · Slippage",
+        "meaning": "预期价与实际成交价之间的差异，需要结合成交条件核对。",
+        "action": "把预期价、成交价和滑点拆开说明，要求核对成交条件，不承诺收益。"
+      },
+      "en": {
+        "label": "Slippage",
+        "meaning": "The difference between expected and fill price needs to be checked against execution conditions.",
+        "action": "Separate expected price, fill price and slippage, and check execution conditions without promising returns."
+      },
+      "match": [
+        [
+          "滑点"
+        ],
+        [
+          "预期价",
+          "成交价"
+        ],
+        [
+          "成交",
+          "偏离"
+        ],
+        [
+          "slippage"
+        ],
+        [
+          "expected price",
+          "fill price"
+        ],
+        [
+          "fill price",
+          "expected"
+        ]
+      ],
+      "sources": [
+        "quant.slippage"
+      ]
+    },
+    {
+      "id": "quant.drawdown",
+      "domain": "quant",
+      "zh": {
+        "label": "回撤 · Drawdown",
+        "meaning": "从历史峰值到随后低点的下降幅度。",
+        "action": "用最大回撤描述峰值、低点、观察区间和恢复时间，保留数据来源。"
+      },
+      "en": {
+        "label": "Maximum drawdown",
+        "meaning": "The decline from a historical peak to a later low.",
+        "action": "Specify peak, low, observation window and recovery time for maximum drawdown, retaining the data source."
+      },
+      "match": [
+        [
+          "最大",
+          "回撤"
+        ],
+        [
+          "峰值",
+          "低点"
+        ],
+        [
+          "回撤"
+        ],
+        [
+          "drawdown"
+        ],
+        [
+          "peak",
+          "low"
+        ],
+        [
+          "portfolio",
+          "peak"
+        ]
+      ],
+      "sources": [
+        "quant.drawdown"
+      ]
+    },
+    {
+      "id": "quant.sharpe",
+      "domain": "quant",
+      "zh": {
+        "label": "夏普比率 · Sharpe ratio",
+        "meaning": "用风险调整后的收益与波动衡量比较结果，不等同于未来收益。",
+        "action": "把夏普比率写成回测指标，说明无风险利率、区间和样本，不把它当承诺。"
+      },
+      "en": {
+        "label": "Sharpe ratio",
+        "meaning": "A risk-adjusted return relative to volatility is a comparison metric, not future performance.",
+        "action": "Use Sharpe ratio as a backtest metric with risk-free rate, period and sample, never as a promise."
+      },
+      "match": [
+        [
+          "夏普"
+        ],
+        [
+          "风险调整",
+          "收益"
+        ],
+        [
+          "波动",
+          "收益"
+        ],
+        [
+          "sharpe ratio"
+        ],
+        [
+          "risk adjusted return"
+        ],
+        [
+          "volatility",
+          "return"
+        ]
+      ],
+      "sources": [
+        "quant.sharpe"
+      ]
+    },
+    {
+      "id": "quant.benchmark",
+      "domain": "quant",
+      "zh": {
+        "label": "基准比较 · Benchmark",
+        "meaning": "把策略结果和选定基准放在同一期间比较。",
+        "action": "用基准比较说明基准资产、时间区间、收益口径和费用处理。"
+      },
+      "en": {
+        "label": "Benchmark comparison",
+        "meaning": "Strategy results are compared with a selected benchmark over the same period.",
+        "action": "Specify benchmark asset, period, return convention and fee treatment."
+      },
+      "match": [
+        [
+          "基准",
+          "比较"
+        ],
+        [
+          "跑赢",
+          "基准"
+        ],
+        [
+          "对照",
+          "指数"
+        ],
+        [
+          "benchmark"
+        ],
+        [
+          "compare",
+          "benchmark"
+        ],
+        [
+          "strategy",
+          "benchmark"
+        ]
+      ],
+      "sources": [
+        "quant.benchmark"
+      ]
+    },
+    {
+      "id": "quant.lookahead",
+      "domain": "quant",
+      "zh": {
+        "label": "前视偏差 · Look-ahead bias",
+        "meaning": "回测使用了当时不可能获得的未来信息，会让结果失真。",
+        "action": "用前视偏差检查可用时间点、数据延迟和交易信号是否只使用当时已知信息。"
+      },
+      "en": {
+        "label": "Look-ahead bias",
+        "meaning": "A backtest uses information that would not have been available at that time.",
+        "action": "Check availability time, data delay and whether signals use only information known then."
+      },
+      "match": [
+        [
+          "前视"
+        ],
+        [
+          "未来",
+          "数据"
+        ],
+        [
+          "回测",
+          "未来"
+        ],
+        [
+          "look-ahead bias"
+        ],
+        [
+          "future data",
+          "backtest"
+        ],
+        [
+          "information",
+          "future"
+        ]
+      ],
+      "sources": [
+        "quant.lookahead"
+      ]
+    },
+    {
+      "id": "quant.survivorship",
+      "domain": "quant",
+      "zh": {
+        "label": "幸存者偏差 · Survivorship bias",
+        "meaning": "只保留存续标的会扭曲历史样本。",
+        "action": "用幸存者偏差检查资产集合、退市标的和样本构成，避免只看留下来的标的。"
+      },
+      "en": {
+        "label": "Survivorship bias",
+        "meaning": "Keeping only surviving assets distorts the historical sample.",
+        "action": "Check the asset universe, delisted assets and sample composition rather than only survivors."
+      },
+      "match": [
+        [
+          "幸存者"
+        ],
+        [
+          "退市",
+          "标的"
+        ],
+        [
+          "只看",
+          "存续"
+        ],
+        [
+          "survivorship bias"
+        ],
+        [
+          "delisted assets"
+        ],
+        [
+          "survivors",
+          "sample"
+        ]
+      ],
+      "sources": [
+        "quant.survivorship"
+      ]
+    },
+    {
+      "id": "quant.walkforward",
+      "domain": "quant",
+      "zh": {
+        "label": "滚动前向验证 · Walk-forward",
+        "meaning": "按时间滚动训练和验证，避免用同一段数据反复选择。",
+        "action": "用滚动前向验证说明训练窗、验证窗、滚动步长和最终留出集。"
+      },
+      "en": {
+        "label": "Walk-forward validation",
+        "meaning": "Training and validation roll forward in time to reduce repeated reuse of one sample.",
+        "action": "Specify training window, validation window, roll step and final holdout set."
+      },
+      "match": [
+        [
+          "滚动",
+          "验证"
+        ],
+        [
+          "训练",
+          "验证",
+          "时间"
+        ],
+        [
+          "走步",
+          "回测"
+        ],
+        [
+          "walk-forward"
+        ],
+        [
+          "walk forward validation"
+        ],
+        [
+          "train",
+          "validate"
+        ]
+      ],
+      "sources": [
+        "quant.walkforward"
+      ]
+    },
+    {
+      "id": "quant.overfit",
+      "domain": "quant",
+      "zh": {
+        "label": "过拟合检查 · Overfitting",
+        "meaning": "策略在历史样本很好不代表样本外仍然有效。",
+        "action": "用过拟合检查说明参数数量、样本外验证和稳健性对照，不把回测当预测。"
+      },
+      "en": {
+        "label": "Overfitting check",
+        "meaning": "Good historical fit does not imply out-of-sample performance.",
+        "action": "Specify parameter count, out-of-sample checks and robustness comparisons, never equate backtest with prediction."
+      },
+      "match": [
+        [
+          "过拟合"
+        ],
+        [
+          "样本外"
+        ],
+        [
+          "回测",
+          "稳健"
+        ],
+        [
+          "overfitting"
+        ],
+        [
+          "out-of-sample"
+        ],
+        [
+          "backtest",
+          "robust"
+        ]
+      ],
+      "sources": [
+        "quant.overfit"
+      ]
+    },
+    {
+      "id": "quant.fees",
+      "domain": "quant",
+      "zh": {
+        "label": "交易成本 · Transaction costs",
+        "meaning": "手续费、点差和滑点会影响策略的可实现结果。",
+        "action": "用交易成本说明手续费、点差、滑点和成交假设，保留未确认项。"
+      },
+      "en": {
+        "label": "Transaction costs",
+        "meaning": "Fees, spread and slippage affect realizable strategy results.",
+        "action": "Specify fees, spread, slippage and execution assumptions, leaving unknowns explicit."
+      },
+      "match": [
+        [
+          "交易成本"
+        ],
+        [
+          "手续费",
+          "点差"
+        ],
+        [
+          "成交",
+          "成本"
+        ],
+        [
+          "transaction costs"
+        ],
+        [
+          "fees",
+          "spread"
+        ],
+        [
+          "execution",
+          "cost"
+        ]
+      ],
+      "sources": [
+        "quant.fees"
+      ]
+    },
+    {
+      "id": "quant.liquidity",
+      "domain": "quant",
+      "zh": {
+        "label": "流动性与买卖价差 · Liquidity",
+        "meaning": "成交量和买卖报价会影响成交可得性和价格。",
+        "action": "用流动性说明成交量、买卖价差、市场冲击和可成交性，不假定能按中间价成交。"
+      },
+      "en": {
+        "label": "Liquidity and spread",
+        "meaning": "Volume and bid-ask quotes affect execution availability and price.",
+        "action": "Specify volume, bid-ask spread, market impact and fillability without assuming mid-price fills."
+      },
+      "match": [
+        [
+          "流动性"
+        ],
+        [
+          "买一",
+          "卖一"
+        ],
+        [
+          "买卖",
+          "价差"
+        ],
+        [
+          "liquidity"
+        ],
+        [
+          "bid ask"
+        ],
+        [
+          "bid",
+          "ask",
+          "spread"
+        ]
+      ],
+      "sources": [
+        "quant.liquidity"
+      ]
+    },
+    {
+      "id": "quant.rebalance",
+      "domain": "quant",
+      "zh": {
+        "label": "再平衡 · Rebalancing",
+        "meaning": "按目标权重调整持仓会产生交易和税费影响。",
+        "action": "用再平衡说明触发规则、目标权重、交易成本与税费待确认项。"
+      },
+      "en": {
+        "label": "Rebalancing",
+        "meaning": "Adjusting holdings toward target weights creates trading and tax effects.",
+        "action": "Specify trigger, target weights, costs and tax assumptions as open items."
+      },
+      "match": [
+        [
+          "再平衡"
+        ],
+        [
+          "目标",
+          "权重"
+        ],
+        [
+          "调整",
+          "持仓"
+        ],
+        [
+          "rebalancing"
+        ],
+        [
+          "target weights"
+        ],
+        [
+          "rebalance",
+          "holdings"
+        ]
+      ],
+      "sources": [
+        "quant.rebalance"
+      ]
+    },
+    {
+      "id": "quant.orders",
+      "domain": "quant",
+      "zh": {
+        "label": "订单类型 · Order types",
+        "meaning": "市价、限价、止损等订单类型有不同成交条件。",
+        "action": "用订单类型说明触发、限价、止损和未成交处理，不把订单描述成保证成交。"
+      },
+      "en": {
+        "label": "Order types",
+        "meaning": "Market, limit and stop orders have different execution conditions.",
+        "action": "Specify triggers, limits, stop logic and unfilled handling without promising execution."
+      },
+      "match": [
+        [
+          "市价"
+        ],
+        [
+          "限价"
+        ],
+        [
+          "止损"
+        ],
+        [
+          "订单",
+          "成交"
+        ],
+        [
+          "order types"
+        ],
+        [
+          "limit order"
+        ],
+        [
+          "stop order"
+        ]
+      ],
+      "sources": [
+        "quant.orders"
+      ]
+    },
+    {
+      "id": "industrial.normx",
+      "domain": "industrial",
+      "zh": {
+        "label": "工程量程换算 · NORM_X / SCALE_X",
+        "meaning": "把模拟原始值映射到工程量程，同时保留原始范围和单位。",
+        "action": "用 NORM_X / SCALE_X 描述原始范围、工程范围、单位和越界处理，不补猜测量程。"
+      },
+      "en": {
+        "label": "Engineering scaling · NORM_X / SCALE_X",
+        "meaning": "Map a raw analog value to engineering units while keeping both ranges and units.",
+        "action": "Specify raw range, engineering range, units and out-of-range handling without guessing the range."
+      },
+      "match": [
+        [
+          "工程量程"
+        ],
+        [
+          "模拟量",
+          "换算"
+        ],
+        [
+          "4-20mA",
+          "量程"
+        ],
+        [
+          "NORM_X"
+        ],
+        [
+          "SCALE_X"
+        ],
+        [
+          "engineering units"
+        ],
+        [
+          "analog",
+          "scale"
+        ]
+      ],
+      "sources": [
+        "industrial.normx"
+      ]
+    },
+    {
+      "id": "industrial.ton",
+      "domain": "industrial",
+      "zh": {
+        "label": "延时定时器 · TON",
+        "meaning": "输入保持有效达到 PT 后输出有效，输入中断则按规则复位。",
+        "action": "用 TON 说明 IN、PT、Q、ET 和复位条件，保留毫秒或秒单位。"
+      },
+      "en": {
+        "label": "On-delay timer · TON",
+        "meaning": "The output follows an input that remains valid for PT, subject to reset rules.",
+        "action": "Specify IN, PT, Q, ET and reset conditions while retaining time units."
+      },
+      "match": [
+        [
+          "延时",
+          "定时"
+        ],
+        [
+          "TON"
+        ],
+        [
+          "PT"
+        ],
+        [
+          "Q"
+        ],
+        [
+          "ET"
+        ],
+        [
+          "on delay"
+        ],
+        [
+          "timer",
+          "PT"
+        ]
+      ],
+      "sources": [
+        "industrial.ton"
+      ]
+    },
+    {
+      "id": "industrial.rtrig",
+      "domain": "industrial",
+      "zh": {
+        "label": "上升沿触发 · R_TRIG",
+        "meaning": "检测信号从 0 到 1 的变化，通常只产生一个扫描周期的脉冲。",
+        "action": "用 R_TRIG 说明上升沿、单周期脉冲和扫描周期边界，别把它写成持续电平。"
+      },
+      "en": {
+        "label": "Positive edge trigger · R_TRIG",
+        "meaning": "Detect a 0-to-1 transition that usually produces a one-scan pulse.",
+        "action": "Specify the rising edge, one-scan pulse and scan-cycle boundary rather than a sustained level."
+      },
+      "match": [
+        [
+          "上升沿"
+        ],
+        [
+          "跳变",
+          "触发"
+        ],
+        [
+          "一个",
+          "扫描周期"
+        ],
+        [
+          "R_TRIG"
+        ],
+        [
+          "positive edge"
+        ],
+        [
+          "rising edge",
+          "pulse"
+        ]
+      ],
+      "sources": [
+        "industrial.rtrig"
+      ]
+    },
+    {
+      "id": "industrial.pid",
+      "domain": "industrial",
+      "zh": {
+        "label": "PID 控制回路 · PID_Compact",
+        "meaning": "以设定值、过程值和控制输出构成闭环调节。",
+        "action": "用 PID_Compact 描述设定值、过程值、输出限幅、采样周期和调试状态，不替你选参数。"
+      },
+      "en": {
+        "label": "PID control loop · PID_Compact",
+        "meaning": "A closed loop relates setpoint, process value and controller output.",
+        "action": "Specify setpoint, process value, output limits, sample time and tuning state without choosing parameters."
+      },
+      "match": [
+        [
+          "PID"
+        ],
+        [
+          "闭环",
+          "控制"
+        ],
+        [
+          "设定值",
+          "过程值"
+        ],
+        [
+          "PID_Compact"
+        ],
+        [
+          "setpoint",
+          "process value"
+        ],
+        [
+          "closed loop",
+          "controller"
+        ]
+      ],
+      "sources": [
+        "industrial.pid"
+      ]
+    },
+    {
+      "id": "industrial.interlock",
+      "domain": "industrial",
+      "zh": {
+        "label": "联锁与许可 · Interlock / permissive",
+        "meaning": "许可条件未满足时禁止动作，联锁条件可使运行停止或去能。",
+        "action": "把 permissive 与 interlock 分开列出条件、旁路权限和触发后的状态，不假定安全回路。"
+      },
+      "en": {
+        "label": "Interlock and permissive",
+        "meaning": "Permissives allow an action while interlocks can stop or de-energize it.",
+        "action": "List permissive and interlock conditions, bypass authority and post-trip state without assuming a safety circuit."
+      },
+      "match": [
+        [
+          "联锁"
+        ],
+        [
+          "许可"
+        ],
+        [
+          "不满足",
+          "禁止"
+        ],
+        [
+          "permissive"
+        ],
+        [
+          "interlock"
+        ],
+        [
+          "条件",
+          "停机"
+        ]
+      ],
+      "sources": [
+        "industrial.interlock"
+      ]
+    },
+    {
+      "id": "industrial.analog_alarm",
+      "domain": "industrial",
+      "zh": {
+        "label": "模拟量报警死区 · Analog alarm deadband",
+        "meaning": "用上限、下限和死区避免报警在阈值附近反复抖动。",
+        "action": "用模拟量报警和死区描述阈值、迟滞、确认与恢复条件，保留单位。"
+      },
+      "en": {
+        "label": "Analog alarm deadband",
+        "meaning": "Limits and deadband reduce alarm chatter around a threshold.",
+        "action": "Specify threshold, hysteresis, acknowledgement and return conditions while retaining units."
+      },
+      "match": [
+        [
+          "模拟量",
+          "报警"
+        ],
+        [
+          "死区"
+        ],
+        [
+          "迟滞",
+          "报警"
+        ],
+        [
+          "analog alarm"
+        ],
+        [
+          "deadband"
+        ],
+        [
+          "hysteresis",
+          "alarm"
+        ]
+      ],
+      "sources": [
+        "industrial.analog_alarm"
+      ]
+    },
+    {
+      "id": "industrial.mbclient",
+      "domain": "industrial",
+      "zh": {
+        "label": "Modbus TCP 客户端 · MB_CLIENT",
+        "meaning": "按连接和请求状态与 Modbus TCP 设备通信。",
+        "action": "用 MB_CLIENT 说明连接参数、请求触发、DONE、ERROR、STATUS 和超时处理，不假定设备地址。"
+      },
+      "en": {
+        "label": "Modbus TCP client · MB_CLIENT",
+        "meaning": "Communicate with a Modbus TCP device through connection and request state.",
+        "action": "Specify connection data, request trigger, DONE, ERROR, STATUS and timeout without assuming the device address."
+      },
+      "match": [
+        [
+          "MB_CLIENT"
+        ],
+        [
+          "Modbus TCP"
+        ],
+        [
+          "通信",
+          "超时"
+        ],
+        [
+          "DONE"
+        ],
+        [
+          "ERROR"
+        ],
+        [
+          "STATUS"
+        ]
+      ],
+      "sources": [
+        "industrial.mbclient"
+      ]
+    },
+    {
+      "id": "industrial.plcsim",
+      "domain": "industrial",
+      "zh": {
+        "label": "离线仿真 · PLCSIM",
+        "meaning": "在受支持的仿真环境中验证逻辑，不等同于现场设备或接线验证。",
+        "action": "用 PLCSIM 区分仿真输入、逻辑结果和未验证的硬件、接线与现场行为。"
+      },
+      "en": {
+        "label": "Offline simulation · PLCSIM",
+        "meaning": "A supported simulator checks logic but does not validate field hardware or wiring.",
+        "action": "Use PLCSIM to separate simulated inputs and logic results from unverified hardware, wiring and field behavior."
+      },
+      "match": [
+        [
+          "PLCSIM"
+        ],
+        [
+          "仿真"
+        ],
+        [
+          "模拟",
+          "输入"
+        ],
+        [
+          "离线",
+          "仿真"
+        ],
+        [
+          "simulation"
+        ],
+        [
+          "simulated",
+          "input"
+        ]
+      ],
+      "sources": [
+        "industrial.plcsim"
+      ]
+    },
+    {
+      "id": "industrial.trace",
+      "domain": "industrial",
+      "zh": {
+        "label": "信号追踪 · Trace",
+        "meaning": "记录选定信号随时间的变化，用于定位时序或波动。",
+        "action": "用 Trace 说明信号、触发条件、采样窗口和导出记录，不声称已连接设备。"
+      },
+      "en": {
+        "label": "Signal trace",
+        "meaning": "Record selected signals over time to inspect timing or fluctuation.",
+        "action": "Specify signal, trigger, sampling window and export record without claiming a connected device."
+      },
+      "match": [
+        [
+          "Trace"
+        ],
+        [
+          "信号",
+          "趋势"
+        ],
+        [
+          "采样",
+          "记录"
+        ],
+        [
+          "trace"
+        ],
+        [
+          "signal",
+          "trend"
+        ]
+      ],
+      "sources": [
+        "industrial.trace"
+      ]
+    },
+    {
+      "id": "industrial.scan",
+      "domain": "industrial",
+      "zh": {
+        "label": "扫描周期 · Scan cycle",
+        "meaning": "CPU按扫描周期读取输入、执行逻辑并更新输出。",
+        "action": "用扫描周期描述读入、逻辑执行和输出更新的先后，不假定实际周期数值。"
+      },
+      "en": {
+        "label": "Scan cycle",
+        "meaning": "A CPU scan reads inputs, runs logic and updates outputs.",
+        "action": "Describe input read, logic execution and output update order without assuming a cycle value."
+      },
+      "match": [
+        [
+          "扫描周期"
+        ],
+        [
+          "读输入",
+          "逻辑"
+        ],
+        [
+          "输出",
+          "更新"
+        ],
+        [
+          "scan cycle"
+        ],
+        [
+          "input",
+          "logic"
+        ],
+        [
+          "output",
+          "update"
+        ]
+      ],
+      "sources": [
+        "industrial.scan"
+      ]
+    },
+    {
+      "id": "industrial.hmi",
+      "domain": "industrial",
+      "zh": {
+        "label": "HMI 报警确认 · Alarm acknowledgement",
+        "meaning": "操作员确认报警与报警恢复是不同状态。",
+        "action": "用报警确认区分触发、确认、恢复和报警记录状态，不假定操作员权限。"
+      },
+      "en": {
+        "label": "HMI alarm acknowledgement",
+        "meaning": "Acknowledging an alarm is distinct from the alarm returning to normal.",
+        "action": "Distinguish trigger, acknowledgement, return and alarm log states without assuming operator permissions."
+      },
+      "match": [
+        [
+          "报警",
+          "确认"
+        ],
+        [
+          "HMI",
+          "报警"
+        ],
+        [
+          "确认",
+          "恢复"
+        ],
+        [
+          "alarm acknowledgement"
+        ],
+        [
+          "acknowledge",
+          "alarm"
+        ]
+      ],
+      "sources": [
+        "industrial.hmi"
+      ]
+    },
+    {
+      "id": "industrial.tags",
+      "domain": "industrial",
+      "zh": {
+        "label": "符号位号与地址 · PLC tags",
+        "meaning": "符号名称、绝对地址和数值归属需要保持一致。",
+        "action": "用 PLC tag 说明符号位号、绝对地址、数据类型和归属，保留原有标识符。"
+      },
+      "en": {
+        "label": "PLC tags and addresses",
+        "meaning": "Symbolic names, absolute addresses and values must stay bound together.",
+        "action": "Specify tag, absolute address, data type and ownership while retaining identifiers."
+      },
+      "match": [
+        [
+          "位号"
+        ],
+        [
+          "PLC",
+          "地址"
+        ],
+        [
+          "符号",
+          "地址"
+        ],
+        [
+          "PLC tags"
+        ],
+        [
+          "absolute address"
+        ],
+        [
+          "symbolic",
+          "address"
+        ]
+      ],
+      "sources": [
+        "industrial.tags"
+      ]
+    },
+    {
+      "id": "industrial.filter",
+      "domain": "industrial",
+      "zh": {
+        "label": "数字输入滤波 · Input filter",
+        "meaning": "输入滤波时间会影响短脉冲和抖动是否被识别。",
+        "action": "用输入滤波描述滤波时间、脉冲宽度和漏检风险，不假定硬件配置。"
+      },
+      "en": {
+        "label": "Digital input filter",
+        "meaning": "Input filter time affects whether short pulses and chatter are recognized.",
+        "action": "Specify filter time, pulse width and missed-signal risk without assuming hardware configuration."
+      },
+      "match": [
+        [
+          "输入",
+          "滤波"
+        ],
+        [
+          "短脉冲"
+        ],
+        [
+          "抖动",
+          "输入"
+        ],
+        [
+          "input filter"
+        ],
+        [
+          "digital filter"
+        ],
+        [
+          "chatter",
+          "pulses"
+        ]
+      ],
+      "sources": [
+        "industrial.filter"
+      ]
+    }
+  ]
+}

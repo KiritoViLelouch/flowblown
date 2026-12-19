@@ -721,7 +721,10 @@
           "enum": [
             "off",
             "assist",
-            "brief"
+            "brief",
+            "software",
+            "game",
+            "quant"
           ]
         },
         "manual": {
@@ -910,7 +913,10 @@
           "enum": [
             "off",
             "assist",
-            "brief"
+            "brief",
+            "software",
+            "game",
+            "quant"
           ]
         },
         "constraints": {
@@ -1950,7 +1956,10 @@
           "enum": [
             "off",
             "assist",
-            "brief"
+            "brief",
+            "software",
+            "game",
+            "quant"
           ]
         },
         "pack": {

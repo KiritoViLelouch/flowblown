@@ -172,7 +172,7 @@ class Result(TypedDict):
     live: NotRequired[bool]
     provider_label: NotRequired[str]
     issues_count: NotRequired[int]
-    engineering: NotRequired[Literal['off', 'assist', 'brief']]
+    engineering: NotRequired[Literal['off', 'assist', 'brief', 'software', 'game', 'quant']]
     manual: NotRequired[bool]
 
 
@@ -220,7 +220,7 @@ class Review(TypedDict):
     copy_failed: NotRequired[bool]
     available_models: NotRequired[IterationModels]
     batch_token: NotRequired[str]
-    engineering: NotRequired[Literal['off', 'assist', 'brief']]
+    engineering: NotRequired[Literal['off', 'assist', 'brief', 'software', 'game', 'quant']]
     constraints: NotRequired[list[str]]
     can_favorite: NotRequired[bool]
     findings: NotRequired[int]
@@ -507,7 +507,7 @@ class EngineeringReview(TypedDict):
 
 
 class PromptTools(TypedDict):
-    mode: Literal['off', 'assist', 'brief']
+    mode: Literal['off', 'assist', 'brief', 'software', 'game', 'quant']
     pack: str
     items: list[PromptTemplate]
     available: bool
@@ -954,7 +954,7 @@ class Args_profile_edit(TypedDict):
 
 
 class Args_engineering_mode(TypedDict):
-    mode: Literal['off', 'assist', 'brief']
+    mode: Literal['off', 'assist', 'brief', 'software', 'game', 'quant']
 
 
 class Args_template_open(TypedDict):
@@ -1115,7 +1115,7 @@ class ViewPatch(TypedDict):
     available_models: NotRequired[IterationModels]
     batch_token: NotRequired[str]
     candidate_voice: NotRequired[CandidateVoice | None]
-    engineering: NotRequired[Literal['off', 'assist', 'brief']]
+    engineering: NotRequired[Literal['off', 'assist', 'brief', 'software', 'game', 'quant']]
     constraints: NotRequired[list[str]]
     can_favorite: NotRequired[bool]
     findings: NotRequired[int]

@@ -29,11 +29,12 @@ from dot_trigger import trigger_mode
 from enhancement import (DEFAULT_SCENARIO, MIN_CHARS, PROMPT_VERSION, SCENARIOS,
                          ContinuationPerspectiveError, Session, Settings)
 from enhancement import continuation_messages, continuation_suffix, preserve_units, rewrite_input, scenario, split_depth
-from industrial import MODES as ENGINEERING_MODES, inventory as engineering_inventory
+from industrial import inventory as engineering_inventory
 from product import DISPLAY
 from model_client import (ADAPTERS, MODELS, Client, ModelError, Operation, admitted, configured_id,
                           model_failure_code, model_failure_log)
 from provider_credentials import Credentials, WindowsCredentials
+from professional import MODES as ENGINEERING_MODES, is_industrial
 from prompt_profiles import PreferenceError, ProfileStore
 from style_preferences import StylePreferences
 from ui_tokens import CAPSULE_SIZE, SPACE, palette
@@ -76,8 +77,9 @@ prompt_profiles = ProfileStore(PROFILE_PATH)
 # instructions, so a legacy client can still rewrite its own profiles safely.
 prompt_templates = ProfileStore(Path(CONFIG_PATH).absolute().with_name("prompt_templates.json"),
                                preserve_body=True, capacity=100)
-# Run-local by design. No inherited project or learned data in engineering mode.
+# Run-local by design. Professional modes do not inherit project or learned data.
 engineering_mode = "off"
+_engineering_epoch = 0
 aoi_store = Store(os.environ.get("PROMPT_OPT_AOI", str(Path(CONFIG_PATH).absolute().with_name("aoi.db"))))
 aoi_evidence = EvidenceService(aoi_store, lambda code: log(code))
 def _aoi_after_evidence():
@@ -3235,11 +3237,13 @@ def active_prompt_profile():
 
 
 def set_engineering_mode(mode):
-    global engineering_mode
+    global engineering_mode, _engineering_epoch
     if mode not in ENGINEERING_MODES:
         return False
     with _config_lock:
-        engineering_mode = mode
+        if engineering_mode != mode:
+            engineering_mode = mode
+            _engineering_epoch += 1
     return True
 
 
@@ -3341,7 +3345,8 @@ def run_continuation(prefix, settings, memory, cancelled):
 
 def new_enhancement_session(original_draft, *, single=False):
     """Freeze the effective slot settings and style before dispatching work."""
-    mode = engineering_mode
+    with _config_lock:
+        mode, epoch = engineering_mode, _engineering_epoch
     isolated = mode != "off"
     style = "" if isolated else load_style_profile()
     profile = None if isolated else active_prompt_profile()
@@ -3359,7 +3364,7 @@ def new_enhancement_session(original_draft, *, single=False):
             # A single answer uses the predictive angle without opening more slots.
             direction = VARIANT_ANGLES[index if count > 1 else 1][1] if not isolated else ""
             slots.append(Settings(model, selected_scenario, depth, direction, style, profile=profile,
-                                  target=selected_target, engineering=mode))
+                                  target=selected_target, engineering=mode, engineering_epoch=epoch))
     if not isolated and aoi_evidence.active:
         snapshot = compile_snapshot(aoi_store, original_draft, selected_scenario, profile.id if profile else None)
         if snapshot:
@@ -3414,12 +3419,22 @@ def run_enhancement(session, pending, operation, *, on_event=None):
     def emit(state, text=""):
         _notify_candidate(on_event, pending, state, text)
 
+    def mode_current():
+        with _config_lock:
+            return (settings.engineering == engineering_mode and settings.engineering_epoch == _engineering_epoch)
+
+    def finish(text):
+        with _config_lock:
+            if not mode_current():
+                raise ModelError("preferences_changed")
+            return session.finish(ids, text)
+
     aoi_memory.activity(1)
     try:
         if not session.claim(pending):
             return None
         emit("started")
-        if settings.engineering != engineering_mode:
+        if not mode_current():
             raise ModelError("preferences_changed")
         model_spec = admitted(settings.model, pending.task)
         if settings.profile is not None:
@@ -3448,15 +3463,16 @@ def run_enhancement(session, pending, operation, *, on_event=None):
                                         feedback=pending.feedback,
                                         approved_preferences=portrait.preferences if portrait else ())
         input_limit = model_spec.inputs[int(settings.depth == "deep" or pending.task in ("deep", "more_complete"))]
-        if (memory or portrait) and len(system.encode("utf-8"))+len(message.encode("utf-8"))+128 > input_limit:
+        if ((memory or portrait or settings.engineering != "off")
+                and len(system.encode("utf-8")) + len(message.encode("utf-8")) + 128 > input_limit):
             memory = None
             portrait = None
             settings = replace(settings, aoi=None)
             system, message = rewrite_input(draft, settings, pending.action, previous=pending.previous,
-                                            feedback=pending.feedback)
+                                            feedback=pending.feedback, professional_hints=False)
 
         def memory_valid():
-            return (settings.engineering == engineering_mode
+            return (mode_current()
                     and (memory is None or valid_snapshot(aoi_store, memory))
                     and (portrait is None or (_matching_portrait_project(project)[0] and valid_style(aoi_store, portrait))))
 
@@ -3473,9 +3489,8 @@ def run_enhancement(session, pending, operation, *, on_event=None):
             if cached:
                 if not memory_valid():
                     raise ModelError("preferences_changed")
-                if settings.engineering == "off":
-                    cached = preserve_units(draft, cached, pending.feedback)
-                if session.finish(ids, cached):
+                cached = preserve_units(draft, cached, pending.feedback)
+                if finish(cached):
                     emit("cached", cached)
                     return cached
                 return None
@@ -3484,7 +3499,10 @@ def run_enhancement(session, pending, operation, *, on_event=None):
 
         def delta(chunk):
             nonlocal last
-            partial = session.progress(ids, chunk)
+            with _config_lock:
+                if not mode_current():
+                    return
+                partial = session.progress(ids, chunk)
             now = time.monotonic()
             if partial is not None and now - last > 0.12:
                 last = now
@@ -3506,11 +3524,11 @@ def run_enhancement(session, pending, operation, *, on_event=None):
         text = result.text
         if not text:
             raise ModelError("empty_response")
-        if settings.engineering == "off":
+        if not is_industrial(settings.engineering):
             text = preserve_units(draft, text, pending.feedback)
         if not text.strip():
             raise ModelError("empty_response")
-        if session.finish(ids, text):
+        if finish(text):
             emit("success", text)
             try:
                 if key:

@@ -369,7 +369,7 @@ def review(original, revision):
     return tuple(issues.values())
 
 
-def instruction(draft, mode, *, glossary=True):
+def instruction(draft, mode, *, glossary=True, brief_form=True):
     if mode == "off":
         return ""
     if mode not in MODES:
@@ -385,7 +385,7 @@ def instruction(draft, mode, *, glossary=True):
         "Preserve stated acceptance criteria. Only surface an unresolved question when it changes the task. "
         "If already complete, keep the wording. Do not answer the task or add a questionnaire."
     ]
-    if mode == "brief":
+    if mode == "brief" and brief_form:
         guide.append("The user opted into a concise task brief. Group only supplied material by confirmed context, "
                      "requested work, constraints, open questions and verification where useful. Omit empty sections. "
                      "Preserve the requested format. Leave short explanations and quoted terms as such.")

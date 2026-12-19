@@ -9,12 +9,14 @@ from uuid import uuid4
 
 from aoi.adaptation import Snapshot
 import industrial
+import professional
 from intent_guard import lint_intent
 from model_client import ModelError, admitted
+from professional import NO_EXPAND
 from prompt_profiles import Profile
 
 
-PROMPT_VERSION = "2.1.4"
+PROMPT_VERSION = "2.1.5"
 MIN_CHARS = int(os.environ.get("PROMPT_OPT_MIN_CHARS", "12"))
 SCENARIOS = {
     "development": "Clarify the change, exact identifiers and technical boundaries. Keep routine changes concise.",
@@ -49,19 +51,6 @@ DRAFT_RULES = (
     "Anticipate obvious omissions in scope, output or success criteria, but only when they follow from the "
     "draft. Leave genuine unknowns open for confirmation. Use flowing prose without Markdown, headings or "
     "lists unless the author asks for a specific format."
-)
-# Restrict completion for express editing instructions, not incidental phrases
-# such as “不要加糖” / “don't add sugar” in the task being described.
-NO_EXPAND = re.compile(
-    r"(?:只(?:需|要)?|仅需?)(?:纠错|改错|(?:改|修改|修正|纠正|纠|校对)(?:一下)?"
-    r"(?:错别字|错字|笔误|拼写|文字错误|错误|病句|标点))"
-    r"|(?:不(?:要|用)?|别|勿|禁止|无需)(?:扩写|增补|多写|发挥|"
-    r"(?:扩展|加|添加|补充)(?:了)?(?=\s*(?:任何|新?内容|东西|细节|文字|句子|信息|多余|$|[，。！？；、：,.!?;:])))"
-    r"|\b(?:(?:only|just)\s+(?:(?:fix|correct|check)\s+)?(?:the\s+)?(?:typos?|spelling|errors?)"
-    r"|(?:typos?|spelling|proofread)\s+only|only\s+proofread|no\s+(?:new\s+)?(?:content|additions?)"
-    r"|(?:do not|don['’]?t|never)\s+(?:expand|elaborate|(?:add|include|introduce)\s+"
-    r"(?:(?:any|new|extra|more)\s+)?(?:anything|content|details?|material|words?|sentences?|text)))\b",
-    re.I,
 )
 EXPLICIT_DEEP = re.compile(
     r"\A\s*(?:(?:(?:请\s*)?(?:(?:对|把|将)\s*(?:这段|这条|下面的|以下|这个)\s*"
@@ -646,14 +635,15 @@ class Settings:
     # model doing the rewriting; None means the user did not name one.
     target: str | None = None
     engineering: str = "off"
+    engineering_epoch: int = 0
 
     def __post_init__(self):
         if self.scenario not in SCENARIOS or self.depth not in DEPTHS:
             raise ValueError("Invalid enhancement settings")
-        if self.engineering not in industrial.MODES:
+        if self.engineering not in professional.MODES:
             raise ValueError("Invalid engineering mode")
-        if self.engineering != "off" and (self.profile or self.aoi or self.style):
-            raise ValueError("Industrial requests cannot inherit project context")
+        if self.engineering != "off" and (self.profile or self.aoi or self.style or self.target):
+            raise ValueError("Professional requests cannot inherit project context")
 
 
 def _is_unfinished(text: str) -> bool:
@@ -675,31 +665,42 @@ def _draft_hint(text: str) -> str:
     return text
 
 
-def rewrite_input(draft, settings, action="initial", *, previous="", feedback="", approved_preferences=()):
+def rewrite_input(draft, settings, action="initial", *, previous="", feedback="", approved_preferences=(),
+                  professional_hints=True):
     original = draft
     _, draft = split_depth(draft, settings.depth)
-    industrial_mode = settings.engineering != "off"
+    isolated = settings.engineering != "off"
+    industrial_mode = professional.is_industrial(settings.engineering)
     revision = action in ("refine", "more_complete")
-    no_expand = not industrial_mode and bool(
+    no_expand = bool(
         NO_EXPAND.search(draft) or (action == "refine" and NO_EXPAND.search(feedback))
     )
-    instruction = [SHARED, SCENARIOS[settings.scenario]]
+    instruction = [SHARED]
+    if not isolated:
+        instruction.append(SCENARIOS[settings.scenario])
     if industrial_mode:
-        instruction.insert(1, industrial.instruction(draft, settings.engineering))
+        instruction.append(industrial.instruction(draft, settings.engineering, glossary=not no_expand,
+                                                 brief_form=not no_expand))
+    if no_expand:
+        instruction.append("Make only the requested corrections. Do not predict, expand or add content.")
+    elif industrial_mode:
         instruction.append("Keep the rewrite concise." if settings.depth == "quick" else
                            "Organize the supplied details thoroughly without filling in missing information.")
-    elif no_expand:
-        instruction.append("Make only the requested corrections. Do not predict, expand or add content.")
     else:
         instruction.append(DEPTHS[settings.depth])
-        if not revision:
+        if not revision and not isolated:
             instruction.append(DRAFT_RULES)
+    if isolated and not no_expand:
+        guidance = professional.guidance(draft, settings.engineering, previous=previous if revision else "",
+                                         feedback=feedback if action == "refine" else "", suggest=professional_hints)
+        if guidance:
+            instruction.append(guidance)
     if settings.profile:
         instruction.insert(1, "Project instructions chosen by the user. Explicit requirements in the current draft "
                            "and explicit revision feedback take priority. Apply the project instructions before "
                            "scenario, rewrite depth, and optional writing style where these conflict.\n"
                            + settings.profile.instructions)
-    if settings.direction and not industrial_mode and not no_expand:
+    if settings.direction and not isolated and not no_expand:
         instruction.append("Consider this preference where compatible with all explicit requirements: "
                            + settings.direction)
     if settings.style:
@@ -710,7 +711,7 @@ def rewrite_input(draft, settings, action="initial", *, previous="", feedback=""
             "preferences. Explicit current requirements and revision feedback, the selected depth, project "
             "instructions, and manual style settings take priority. Examples illustrate expression only. "
             "Never carry over their facts, identifiers, or tasks.\n" + settings.aoi.content)
-    if approved_preferences and not industrial_mode and not no_expand:
+    if approved_preferences and not isolated and not no_expand:
         instruction.append("Optional approved expression preferences. Current instructions and project settings "
                            "take precedence.\n" + "\n".join(approved_preferences))
     if revision:
@@ -720,13 +721,13 @@ def rewrite_input(draft, settings, action="initial", *, previous="", feedback=""
         user = json.dumps({"original_draft": original, "selected_version": previous, **(
             {"feedback": feedback} if action == "refine" else {})}, ensure_ascii=False)
     else:
-        user = draft if industrial_mode or no_expand else _draft_hint(draft)
+        user = draft if isolated or no_expand else _draft_hint(draft)
     return "\n\n".join(instruction), user
 
 
 def review_rewrite(draft, candidate, settings):
     general = lint_intent(draft, candidate)
-    if settings.engineering == "off":
+    if not professional.is_industrial(settings.engineering):
         return general
     _, draft = split_depth(draft, settings.depth)
     changes = industrial.review(draft, candidate)
@@ -921,7 +922,8 @@ class Session:
                switched=False):
         candidate = self._candidate(candidate_id)
         ids = RequestId(self.id, candidate_id, uuid4().hex, uuid4().hex)
-        pending = Pending(ids, settings, action, previous, feedback, base_id, switched, self._portrait_revision())
+        portrait_revision = self._portrait_revision() if settings.engineering == "off" else None
+        pending = Pending(ids, settings, action, previous, feedback, base_id, switched, portrait_revision)
         candidate.pending, candidate.preview, candidate.error = pending, "", None
         candidate.latest, candidate.failed_request = ids, None
         candidate.claimed = False

@@ -35,16 +35,16 @@ export function promptTools({ t }, tools) {
   if (!tools) return '';
   const option = (v, label) => `<option value="${v}"${tools.mode === v ? ' selected' : ''}>${label}</option>`;
   const engineering = `<section class="section po-data">
-    ${heading(t('Industrial assistance', '工业工程辅助'))}
+    ${heading(t('Professional prompt modes', '专业提示词模式'))}
     <div class="group"><div class="row"><div class="text">
       <div class="label">${esc(tools.pack)} · ${t('Until exit', '仅本次运行')}</div>
-      <div class="t-desc">${t('Review tags, units and scope. While on, rewrites skip profiles, style and memory. The replacement history setting still applies.',
-      '核对位号、单位和任务范围。开启后改写不使用项目指令、风格和记忆。替换历史仍遵循原设置。')}</div>
+      <div class="t-desc">${t('Industrial review, software terms, game effects and market terminology. While on, rewrites skip profiles, style and memory.',
+      '工业约束、软件术语、游戏效果和市场量化表达。开启后改写不使用项目指令、风格和记忆。')}</div>
       <div class="t-desc" id="fb-brief-note" ${tools.mode === 'brief' ? '' : 'hidden'}>${t(
         'Experimental. Check the language, quotes and unresolved assumptions before use.',
         '简报仍在试验中，使用前请核对语言、引文和未确认的假设。')}</div></div>
-      <div class="ctl"><select class="field" id="fb-mode" aria-label="${t('Industrial assistance','工业工程辅助')}">
-        ${option('off', t('Off', '关闭'))}${option('assist', t('Preserve intent','保留原意'))}${option('brief', t('Task brief','任务简报'))}
+      <div class="ctl"><select class="field" id="fb-mode" aria-label="${t('Professional prompt modes','专业提示词模式')}">
+        ${option('off', t('Off', '关闭'))}${option('assist', t('Industrial · Preserve intent','工业 · 保留原意'))}${option('brief', t('Industrial · Task brief','工业 · 任务简报'))}${option('software', t('Software development','软件开发'))}${option('game', t('Game development','游戏开发'))}${option('quant', t('Markets & quant','交易与量化'))}
       </select></div></div></div></section>`;
 
   const library = `<section class="section po-data">

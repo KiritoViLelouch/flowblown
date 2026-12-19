@@ -180,7 +180,7 @@ export interface Result {
   live?: boolean;
   provider_label?: string;
   issues_count?: number;
-  engineering?: "off" | "assist" | "brief";
+  engineering?: "off" | "assist" | "brief" | "software" | "game" | "quant";
   manual?: boolean;
 }
 
@@ -232,7 +232,7 @@ export interface Review {
   copy_failed?: boolean;
   available_models?: IterationModels;
   batch_token?: string;
-  engineering?: "off" | "assist" | "brief";
+  engineering?: "off" | "assist" | "brief" | "software" | "game" | "quant";
   constraints?: Array<string>;
   can_favorite?: boolean;
   findings?: number;
@@ -549,7 +549,7 @@ export interface EngineeringReview {
 
 
 export interface PromptTools {
-  mode: "off" | "assist" | "brief";
+  mode: "off" | "assist" | "brief" | "software" | "game" | "quant";
   pack: string;
   items: Array<PromptTemplate>;
   available: boolean;
@@ -1053,7 +1053,7 @@ export interface Args_profile_edit {
 
 
 export interface Args_engineering_mode {
-  mode: "off" | "assist" | "brief";
+  mode: "off" | "assist" | "brief" | "software" | "game" | "quant";
 }
 
 
@@ -1226,7 +1226,7 @@ export interface ViewPatch {
   available_models?: IterationModels;
   batch_token?: string;
   candidate_voice?: CandidateVoice | null;
-  engineering?: "off" | "assist" | "brief";
+  engineering?: "off" | "assist" | "brief" | "software" | "game" | "quant";
   constraints?: Array<string>;
   can_favorite?: boolean;
   findings?: number;

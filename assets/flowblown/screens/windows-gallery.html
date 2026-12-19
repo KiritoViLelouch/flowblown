@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-Hans">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>FlowBlown 1.0 · B10 Windows 实测</title>
+<style>
+:root{font-family:"Segoe UI","Microsoft YaHei UI",sans-serif;color:#13224d;background:#f5f7fc;font-size:16px;line-height:1.65;--accent:#4934c6;--gray:#526184;--line:#d8deef;--good:#066353}
+*{box-sizing:border-box}body{margin:0}main{width:min(1160px,93%);margin:0 auto;padding:22px 0 46px}header,.tools,.status{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px}
+header{border-bottom:1px solid var(--line);padding:0 0 17px}a{color:var(--accent);text-underline-offset:4px}a:hover{color:#0b1b72}button,a{touch-action:manipulation}a:focus-visible,button:focus-visible{outline:3px solid #2a80ec;outline-offset:3px}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.55px}.mark{color:white;background:radial-gradient(circle at 30% 30%,#ae9bff,#5445dc 75%);border:2px solid #2881ed;border-radius:99px;display:inline-grid;place-items:center;width:32px;height:32px;margin-right:10px;vertical-align:middle;font-size:18px}
+h1{font-size:clamp(25px,3vw,38px);margin:22px 0 4px;line-height:1.35;letter-spacing:-.9px}h2{margin:0 0 8px;font-size:22px;line-height:1.45}
+small,figcaption,p{color:var(--gray)}p{margin:0 0 14px}small{font-weight:500;font-size:14px}strong{font-weight:650}
+nav{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px}
+.stage{background:#fff;border:1px solid var(--line);padding:18px;border-radius:20px;box-shadow:0 8px 20px #283f7208}.tools{gap:14px;justify-content:space-between;margin-bottom:12px}
+[role=group]{display:flex;gap:5px;flex-wrap:wrap}button{color:var(--accent);background:#f1f2ff;border:1px solid transparent;border-radius:9px;padding:8px 15px;font:inherit;font-size:15px;font-weight:600;cursor:pointer}button[aria-pressed=true]{color:white;background:var(--accent)}button:hover{border-color:var(--accent)}button:active{transform:translateY(1px)}
+#note{font-weight:600;color:var(--good)}.scene{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(215px,1fr);gap:16px;align-items:start}.capture{display:block;max-width:100%;margin:auto;border-radius:10px}.side{padding:15px;background:#f4f6fe;border-radius:14px;display:flex;flex-direction:column;gap:12px}.side p{font-size:14px;margin:0}
+img{display:block;max-width:100%;height:auto}figure{margin:0}figure img{border-radius:10px;margin:0 auto}figcaption{font-size:14px;margin-top:9px;line-height:1.5}
+.status{padding:8px 0 0;font-size:13px;color:var(--gray)}.scope{font-size:14px;color:#584809;background:#fff9e8;border-left:3px solid #d6ab25;padding:11px 15px;margin:18px 0;line-height:1.6}
+section{margin-top:26px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;white-space:nowrap;font-size:15px;background:white}td,th{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);font-weight:450}thead th{background:#eaeefb;color:#304275}th{font-weight:650}tbody tr:hover{background:#f5f8ff}.cards{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}footer{border-top:1px solid var(--line);margin-top:26px;padding-top:18px;font-size:14px;color:var(--gray);overflow-wrap:anywhere}code{font-family:Consolas,monospace;overflow-wrap:anywhere}
+@media(max-width:790px){.scene,.cards{grid-template-columns:1fr}main{padding-top:14px}.stage{padding:12px}h2{font-size:20px}.side img{max-height:270px}.side{padding:12px}button{font-size:14px;padding:7px 12px}td,th{padding:8px 12px}}
+</style>
+<main>
+<header><div class="brand"><span class="mark" aria-hidden="true">✦</span>FlowBlown 1.0　<small>B10 · Windows 候选</small></div>
+<nav><a href="#fields">六种输入框</a><a href="#recovery">安全恢复</a><a href="#continuation">续写</a><a href="Edge-check.html">打开对照页</a></nav></header>
+<h1>只替换 A 的中间段，B 保持原样</h1>
+<p>同一份合成文字放在两个 Edge 输入框。双击第二条候选，核对正文、前后段和输入事件，再撤销。</p>
+<div class="stage">
+<div class="tools"><div role="group" aria-label="查看实测步骤"><button data-step="0" aria-pressed="false">1　选中原文</button><button data-step="1" aria-pressed="true">2　替换后</button><button data-step="2" aria-pressed="false">3　撤销后</button></div><div id="note" aria-live="polite">A 写入一次 · B 未变</div></div>
+<div class="scene">
+<a id="viewport" href="evidence/screens/edge-b10-system/edge-multi-after.png"><img class="capture" id="screen" src="evidence/screens/edge-b10-system/edge-multi-after.png" alt="真实 Edge 多段落框替换后"></a>
+<div class="side"><strong id="heading">已核对替换结果</strong><a id="full" href="evidence/screens/edge-b10-system/multi-after.png"><img id="shell" class="capture" src="evidence/screens/edge-b10-system/multi-after.png" alt="FlowBlown 已验证提示"></a><p id="detail">两次按下相隔 173 毫秒。全框只有中间段改变，仍保留三个段落。</p>
+<small>左侧来自 Edge 本地对照页，应用截图来自 WebView2。点击图片查看原图。</small></div>
+</div><div class="status"><span>Windows 11 · Edge / WebView2 159.0.4402.55</span><span>系统 150% · 应用测试视图 175% · 512396c34e</span></div>
+</div>
+<aside class="scope">本页展示开发机在隔离环境中的真实截图。为核对 A、B 全文，测试页加了观察代码并压缩页边距。模型结果使用固定合成样例，界面的模型名和 Fixture 标记用于测试。未向模型发送草稿。截图只证明操作与写回结果。</aside>
+<section id="fields"><h2>六种框型都能替换和撤销</h2>
+<p>两列计数是 A / B 从本轮开始收到的输入事件总数。撤销是第二次输入。每一步另行比对了两栏全文。</p>
+<div class="scroll"><table><thead><tr><th>输入框</th><th>确认方式</th><th>按下间隔</th><th>替换后</th><th>撤销后</th><th>查看实拍</th></tr></thead><tbody>
+<tr><th>普通多行</th><td>双击单候选</td><td>173 ms</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/ordinary-final/edge-area-after.png">编辑框</a> · <a href="evidence/screens/ordinary-final/area-undo.png">撤销</a></td></tr>
+<tr><th>普通单行</th><td>双击第二条</td><td>186 ms</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/ordinary-final/edge-input-after.png">编辑框</a> · <a href="evidence/screens/ordinary-final/input-undo.png">撤销</a></td></tr>
+<tr><th>富文本框</th><td>点替换</td><td>—</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/edge-b10-system/edge-box-after.png">编辑框</a> · <a href="evidence/screens/edge-b10-system/box-undo.png">撤销</a></td></tr>
+<tr><th>无显式角色</th><td>双击第二条</td><td>168 ms</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/edge-b10-system/edge-bare-after.png">编辑框</a> · <a href="evidence/screens/edge-b10-system/bare-undo.png">撤销</a></td></tr>
+<tr><th>单段落</th><td>点替换</td><td>—</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/edge-b10-system/edge-para-after.png">编辑框</a> · <a href="evidence/screens/edge-b10-system/para-undo.png">撤销</a></td></tr>
+<tr><th>多段落</th><td>双击第二条</td><td>173 ms</td><td>1 / 0</td><td>2 / 0</td><td><a href="evidence/screens/edge-b10-system/edge-multi-after.png">编辑框</a> · <a href="evidence/screens/edge-b10-system/multi-undo.png">撤销</a></td></tr>
+</tbody></table></div>
+<p style="margin-top:12px">两种普通输入框走直接写入。四种富文本框共执行 4 次替换与 4 次撤销。每次都逐一核对 8 种剪贴板格式的字节和顺序。原剪贴板已还原。</p></section>
+<section id="recovery"><h2>遇到阻碍时，候选仍可用</h2>
+<div class="cards stage">
+<figure><a href="evidence/screens/new-retry/persistent.png"><img loading="lazy" src="evidence/screens/new-retry/persistent.png" alt="模拟无法安全保留剪贴板。先保留现有内容，同一候选可以重新核对原选区后重试。来自同版前端 fc3cabdbc2。"></a><figcaption>模拟无法安全保留剪贴板。先保留现有内容，同一候选可以重新核对原选区后重试。来自同版前端 fc3cabdbc2。</figcaption></figure>
+<div><figure><a href="evidence/screens/ordinary-final/refused.png"><img loading="lazy" src="evidence/screens/ordinary-final/refused.png" alt="终版实测。切到内容完全相同的 B 后拒绝写回，两栏都未变化。"></a><figcaption>终版实测。切到内容完全相同的 B 后拒绝写回，两栏都未变化。</figcaption></figure><p style="margin-top:19px">若提示剪贴板忙，等占用结束再决定是否重试。若提示无法确认送达，先检查原框，避免重复插入。</p><a href="evidence/screens/controlled-edge-copy/box-blocked.png">查看预检中真实占用时的保留结果</a></div>
+</div></section>
+<section id="continuation"><h2>光标在中间，续写仍追加到全文末尾</h2><p>原稿 43 个 UTF-16 单元，点击生成后预览新增文字。确认追加后为 59，撤销后回到 43，B 始终未变。</p>
+<div class="cards stage">
+<figure><a href="evidence/screens/continue-b09/preview.png"><img loading="lazy" src="evidence/screens/continue-b09/preview.png" alt="B09 的离线样例未按续写格式返回。原稿保留。"></a><figcaption>B09 的离线样例未按续写格式返回。原稿保留。</figcaption></figure>
+<figure><a href="evidence/screens/append-final/preview.png"><img loading="lazy" src="evidence/screens/append-final/preview.png" alt="B10 的离线样例可预览、确认追加及撤销。仅验证交互，仍需本人评估实际模型效果。"></a><figcaption>B10 的离线样例可预览、确认追加及撤销。仅验证交互，仍需本人评估实际模型效果。</figcaption></figure>
+</div>
+</section>
+<footer><p>待独立验收　实际使用的网站、真实模型、真麦识别和另一台电脑的原生缩放。</p>
+<p>应用提交 <code>512396c34e5c9849ddf3ed5f309b2f61a6bcaeb5</code><br>主包 SHA-256 <code>e3716137da8516f7b2bab9e1fde3e0bcd787e1f954b35fc933b4ffadcbb4df92</code></p>
+<nav><a href="TO-TEST-PC.md">测试机交接</a><a href="VERIFICATION.md">验证记录</a><a href="evidence/cases/edge-b10-system.json">富文本记录</a><a href="evidence/cases/ordinary-final.json">普通框记录</a></nav>
+</footer>
+</main>
+<script>
+const steps=[
+  ['a-rich-browser-copy','multi-before','A 与 B 全文相同','仅选中 A 的中间段','勾选复现选项并按 Ctrl+C 后，Edge 提供了三种 Chromium 格式。此时两框的输入计数仍为零。候选由固定样例生成。'],
+  ['edge-multi-after','multi-after','A 写入一次 · B 未变','已核对替换结果','两次按下相隔 173 毫秒。全框只有中间段改变，仍保留三个段落。'],
+  ['edge-multi-undo','multi-undo','A 已恢复 · B 未变','撤销通过','A 的输入事件从 1 变为 2，原文及三个段落恢复。B 保持原样，输入计数为 0。']
+];
+const byId=id=>document.getElementById(id);
+const buttons=Array.from(document.querySelectorAll('[data-step]'));
+function render(item){
+  const [a,b,n,h,d]=steps[Number(item.dataset.step)];
+  for(const button of buttons)button.setAttribute('aria-pressed',String(button===item));
+  for(const [which,file,link,label] of [['screen',a,'viewport',n],['shell',b,'full',h]]){
+    const dest='evidence/screens/edge-b10-system/'+file+'.png';
+    byId(which).src=dest;
+    byId(which).alt=label;
+    byId(link).href=dest;
+  }
+  byId('note').textContent=n;
+  byId('heading').textContent=h;
+  byId('detail').textContent=d;
+}
+for (const btn of buttons)btn.addEventListener('click',()=>render(btn));
+</script>
+</html>
