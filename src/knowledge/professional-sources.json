@@ -22,7 +22,7 @@
       "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/ContinuousCollisionDetection.html"
     },
     "ribbon": {
-      "title": "Epic · Niagara ribbon effects",
+      "title": "Epic · Niagara ribbon",
       "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/how-to-create-a-ribbon-effect-in-niagara-for-unreal-engine"
     },
     "hitstop": {
@@ -50,8 +50,8 @@
       "url": "https://docs.blender.org/manual/en/5.2/render/shader_nodes/displacement/normal_map.html"
     },
     "topology": {
-      "title": "Blender · Retopology & remeshing",
-      "url": "https://docs.blender.org/manual/en/4.5/modeling/meshes/retopology.html"
+      "title": "Blender · Retopology",
+      "url": "https://docs.blender.org/manual/en/dev/modeling/meshes/retopology.html"
     },
     "parallax": {
       "title": "Godot · 2D parallax",
@@ -75,7 +75,7 @@
     },
     "lod": {
       "title": "Epic · Mesh LODs",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/creating-and-using-lods-in-unreal-engine"
+      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/creating-and-using-lods-in-unreal-engine"
     },
     "decal": {
       "title": "Epic · Decal materials",
@@ -92,251 +92,66 @@
     "toon": {
       "title": "Blender · Toon BSDF",
       "url": "https://docs.blender.org/manual/en/latest/render/shader_nodes/shader/toon.html"
-    }
-  }
-}
-{
-  "version": "1.0",
-  "sources": {
-    "trail": {
-      "title": "Unity · Trail Renderer",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/class-TrailRenderer.html"
     },
-    "vfx": {
-      "title": "Unity · Particle emission",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/PartSysEmissionModule.html"
-    },
-    "ik": {
-      "title": "Unity · Inverse kinematics",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/InverseKinematics.html"
-    },
-    "blend": {
-      "title": "Unity · Blend trees",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/class-BlendTree.html"
-    },
-    "ccd": {
-      "title": "Unity · Continuous collision detection",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/ContinuousCollisionDetection.html"
-    },
-    "ribbon": {
-      "title": "Epic · Niagara ribbon effects",
-      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/how-to-create-a-ribbon-effect-in-niagara-for-unreal-engine"
-    },
-    "hitstop": {
-      "title": "Game Developer · Impact and hit pause",
+    "afterimage": {
+      "title": "Game Developer · Afterimage",
       "url": "https://www.gamedeveloper.com/design/developing-the-stylish-indie-hit-fighting-game-i-lethal-league-blaze-i-"
     },
-    "shake": {
-      "title": "Epic · Camera shakes",
-      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/camera-shakes-in-unreal-engine"
+    "sw_api_contract": {
+      "title": "MDN · HTTP API",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP"
     },
-    "animation": {
-      "title": "Animation Mentor · Principles of animation",
-      "url": "https://www.animationmentor.com/blog/tutorial-12-principles-of-animation/"
+    "sw_rbac": {
+      "title": "Microsoft · RBAC",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/custom-overview"
     },
-    "jump": {
-      "title": "Maddy Thorson · Celeste & Forgiveness",
-      "url": "https://www.mattmakesgames.com/articles/celeste_and_forgiveness/index.html"
+    "sw_observability": {
+      "title": "OpenTelemetry · Trace model",
+      "url": "https://opentelemetry.io/docs/specs/otel/trace/data-model/"
     },
-    "material": {
-      "title": "Blender · Principled BSDF",
-      "url": "https://docs.blender.org/manual/en/latest/render/shader_nodes/shader/principled.html"
+    "sw_tests": {
+      "title": "Cucumber · Gherkin",
+      "url": "https://cucumber.io/docs/gherkin/reference/"
     },
-    "detail": {
-      "title": "Blender · Normal map",
-      "url": "https://docs.blender.org/manual/en/5.2/render/shader_nodes/displacement/normal_map.html"
-    },
-    "topology": {
-      "title": "Blender · Retopology & remeshing",
-      "url": "https://docs.blender.org/manual/en/4.5/modeling/meshes/retopology.html"
-    },
-    "parallax": {
-      "title": "Godot · 2D parallax",
-      "url": "https://docs.godotengine.org/en/stable/tutorials/2d/2d_parallax.html"
-    },
-    "fresnel": {
-      "title": "Epic · Fresnel in materials",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/using-fresnel-in-your-unreal-engine-materials?lang=en-US"
-    },
-    "dissolve": {
-      "title": "Epic community · Dissolve using noise and thresholds",
-      "url": "https://dev.epicgames.com/community/learning/tutorials/3DpR/unreal-engine-dissolve-material-from-noise-node-to-smoothstep"
-    },
-    "volume": {
-      "title": "Epic · Volumetric fog",
-      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/volumetric-fog-in-unreal-engine?lang=en-US"
-    },
-    "shadow": {
-      "title": "Epic · Post process effects",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/post-process-effects-in-unreal-engine?lang=en-US"
-    },
-    "lod": {
-      "title": "Epic · Mesh LODs",
-      "url": "https://dev.epicgames.com/documentation/unreal-engine/creating-and-using-lods-in-unreal-engine"
-    },
-    "decal": {
-      "title": "Epic · Decal materials",
-      "url": "https://dev.epicgames.com/documentation/en-us/unreal-engine/decal-materials-in-unreal-engine"
-    },
-    "frame": {
-      "title": "Unity · Texture sheet animation",
-      "url": "https://docs.unity3d.com/2022.3/Documentation/Manual/PartSysTexSheetAnimModule.html"
-    },
-    "combat": {
-      "title": "Godot · Animation trees",
-      "url": "https://docs.godotengine.org/en/stable/tutorials/animation/animation_tree.html"
-    },
-    "toon": {
-      "title": "Blender · Toon BSDF",
-      "url": "https://docs.blender.org/manual/en/latest/render/shader_nodes/shader/toon.html"
-    },
-    "sw.idempotency": {
-      "title": "sw.idempotency",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.retry": {
-      "title": "sw.retry",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.circuit": {
-      "title": "sw.circuit",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.debounce": {
-      "title": "sw.debounce",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.throttle": {
-      "title": "sw.throttle",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.pagination": {
-      "title": "sw.pagination",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.virtualize": {
-      "title": "sw.virtualize",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.optimistic": {
-      "title": "sw.optimistic",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.abort": {
-      "title": "sw.abort",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.trace": {
-      "title": "sw.trace",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.etag": {
-      "title": "sw.etag",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "sw.transactions": {
-      "title": "sw.transactions",
-      "url": "https://developer.mozilla.org/en-US/docs/Web/API/AbortController/abort"
-    },
-    "quant.slippage": {
-      "title": "quant.slippage",
+    "quant_risk": {
+      "title": "QuantConnect · Glossary",
       "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
     },
-    "quant.drawdown": {
-      "title": "quant.drawdown",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "quant_liquidity": {
+      "title": "Investor.gov · Ask price",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/ask-price"
     },
-    "quant.sharpe": {
-      "title": "quant.sharpe",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "quant_prices": {
+      "title": "QuantConnect · Data normalization",
+      "url": "https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions"
     },
-    "quant.benchmark": {
-      "title": "quant.benchmark",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "sw.api_contract": {
+      "title": "MDN · HTTP API",
+      "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP"
     },
-    "quant.lookahead": {
-      "title": "quant.lookahead",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "sw.rbac": {
+      "title": "Microsoft · RBAC",
+      "url": "https://learn.microsoft.com/en-us/entra/identity/role-based-access-control/custom-overview"
     },
-    "quant.survivorship": {
-      "title": "quant.survivorship",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "sw.observability": {
+      "title": "OpenTelemetry · Trace model",
+      "url": "https://opentelemetry.io/docs/specs/otel/trace/data-model/"
     },
-    "quant.walkforward": {
-      "title": "quant.walkforward",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+    "sw.tests": {
+      "title": "Cucumber · Gherkin",
+      "url": "https://cucumber.io/docs/gherkin/reference/"
     },
-    "quant.overfit": {
-      "title": "quant.overfit",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
-    },
-    "quant.fees": {
-      "title": "quant.fees",
+    "quant.risk": {
+      "title": "QuantConnect · Glossary",
       "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
     },
     "quant.liquidity": {
-      "title": "quant.liquidity",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
+      "title": "Investor.gov · Ask price",
+      "url": "https://www.investor.gov/introduction-investing/investing-basics/glossary/ask-price"
     },
-    "quant.rebalance": {
-      "title": "quant.rebalance",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
-    },
-    "quant.orders": {
-      "title": "quant.orders",
-      "url": "https://www.quantconnect.com/docs/v2/writing-algorithms/key-concepts/glossary"
-    },
-    "industrial.normx": {
-      "title": "industrial.normx",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.ton": {
-      "title": "industrial.ton",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.rtrig": {
-      "title": "industrial.rtrig",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.pid": {
-      "title": "industrial.pid",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.interlock": {
-      "title": "industrial.interlock",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.analog_alarm": {
-      "title": "industrial.analog_alarm",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.mbclient": {
-      "title": "industrial.mbclient",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.plcsim": {
-      "title": "industrial.plcsim",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.trace": {
-      "title": "industrial.trace",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.scan": {
-      "title": "industrial.scan",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.hmi": {
-      "title": "industrial.hmi",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.tags": {
-      "title": "industrial.tags",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
-    },
-    "industrial.filter": {
-      "title": "industrial.filter",
-      "url": "https://docs.tia.siemens.cloud/r/simatic_s7_1200_manual_collection_enus_20"
+    "quant.prices": {
+      "title": "QuantConnect · Data normalization",
+      "url": "https://www.quantconnect.com/docs/v2/cloud-platform/datasets/misconceptions"
     }
   }
 }

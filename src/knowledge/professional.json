@@ -1165,12 +1165,12 @@
       "zh": {
         "label": "退避重试 · Exponential backoff",
         "meaning": "暂时失败时逐步拉长重试间隔，避免持续施压。",
-        "action": "用指数退避说明暂时失败的重试间隔、次数上限和最终错误。"
+        "action": "用指数退避和抖动说明暂时失败的重试间隔、次数上限和最终错误。"
       },
       "en": {
         "label": "Exponential backoff",
         "meaning": "Temporary failures retry with increasing delays to avoid sustained pressure.",
-        "action": "Specify exponential-backoff delays, retry limits and the final error."
+        "action": "Specify exponential-backoff delays with jitter, retry limits and the final error."
       },
       "match": [
         [
@@ -1195,6 +1195,10 @@
         [
           "retry",
           "temporary"
+        ],
+        [
+          "jitter",
+          "retry"
         ]
       ],
       "sources": [
@@ -1633,7 +1637,7 @@
       "id": "quant.drawdown",
       "domain": "quant",
       "zh": {
-        "label": "回撤 · Drawdown",
+        "label": "最大回撤 · Maximum drawdown",
         "meaning": "从历史峰值到随后低点的下降幅度。",
         "action": "用最大回撤描述峰值、低点、观察区间和恢复时间，保留数据来源。"
       },
@@ -2594,6 +2598,512 @@
       ],
       "sources": [
         "industrial.filter"
+      ]
+    },
+    {
+      "id": "game.afterimage",
+      "domain": "game",
+      "zh": {
+        "label": "残影",
+        "meaning": "动作结束后短暂保留轮廓。",
+        "action": "用残影描述保留时长、叠加数量、透明度衰减和触发动作。"
+      },
+      "en": {
+        "label": "Afterimage",
+        "meaning": "A silhouette remains briefly after motion.",
+        "action": "Specify afterimage duration, copies, opacity falloff and triggering motion."
+      },
+      "match": [
+        [
+          "残影"
+        ],
+        [
+          "afterimage"
+        ],
+        [
+          "Afterimage"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.ribbon",
+      "domain": "game",
+      "zh": {
+        "label": "Niagara Ribbon",
+        "meaning": "沿粒子轨迹连接成带状效果。",
+        "action": "用 Niagara Ribbon 描述粒子排序、带宽、材质和轨迹断开条件。"
+      },
+      "en": {
+        "label": "Niagara Ribbon",
+        "meaning": "Connects particles along a path into a ribbon.",
+        "action": "Specify particle ordering, ribbon width, material and break conditions."
+      },
+      "match": [
+        [
+          "Niagara Ribbon"
+        ],
+        [
+          "ribbon"
+        ],
+        [
+          "Niagara"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.ik",
+      "domain": "game",
+      "zh": {
+        "label": "逆向运动学 · IK",
+        "meaning": "根据目标位置反推骨骼链姿态。",
+        "action": "用 IK 描述目标、骨骼链、权重和脚底或手部约束。"
+      },
+      "en": {
+        "label": "Inverse kinematics",
+        "meaning": "Solves a bone chain toward a target.",
+        "action": "Specify target, bone chain, weight and foot or hand constraints using IK."
+      },
+      "match": [
+        [
+          "逆向运动学"
+        ],
+        [
+          "ik"
+        ],
+        [
+          "Inverse"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.blend_tree",
+      "domain": "game",
+      "zh": {
+        "label": "动画混合树 · Blend Tree",
+        "meaning": "按参数连续混合多个动作。",
+        "action": "用 Blend Tree 说明参数、动作阈值、过渡和混合方向。"
+      },
+      "en": {
+        "label": "Blend Tree",
+        "meaning": "Blends animations continuously from parameters.",
+        "action": "Specify parameters, thresholds, transitions and blend direction."
+      },
+      "match": [
+        [
+          "动画混合树"
+        ],
+        [
+          "blend tree"
+        ],
+        [
+          "Blend"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.ccd",
+      "domain": "game",
+      "zh": {
+        "label": "连续碰撞检测 · CCD",
+        "meaning": "高速运动时减少穿透。",
+        "action": "用 CCD 描述高速对象、碰撞体、性能代价和验证边界。"
+      },
+      "en": {
+        "label": "Continuous collision detection",
+        "meaning": "Reduces tunneling for fast objects.",
+        "action": "Specify fast objects, colliders, performance cost and edge cases using CCD."
+      },
+      "match": [
+        [
+          "连续碰撞检测"
+        ],
+        [
+          "ccd"
+        ],
+        [
+          "Continuous"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.lod",
+      "domain": "game",
+      "zh": {
+        "label": "细节层级 · LOD",
+        "meaning": "距离变化时使用不同复杂度。",
+        "action": "用 LOD 说明切换距离、层级、视觉差异和性能目标。"
+      },
+      "en": {
+        "label": "Level of detail",
+        "meaning": "Uses different complexity at different distances.",
+        "action": "Specify LOD distances, levels, visual differences and performance targets."
+      },
+      "match": [
+        [
+          "细节层级"
+        ],
+        [
+          "lod"
+        ],
+        [
+          "Level"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.normal_map",
+      "domain": "game",
+      "zh": {
+        "label": "法线贴图 · Normal map",
+        "meaning": "用纹理改变光照法线。",
+        "action": "用法线贴图说明切线空间、强度和保留的高光细节。"
+      },
+      "en": {
+        "label": "Normal map",
+        "meaning": "Changes lighting normals from a texture.",
+        "action": "Specify tangent space, strength and highlights that remain readable."
+      },
+      "match": [
+        [
+          "法线贴图"
+        ],
+        [
+          "normal map"
+        ],
+        [
+          "Normal"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "game.retopology",
+      "domain": "game",
+      "zh": {
+        "label": "重拓扑 · Retopology",
+        "meaning": "重建网格拓扑以适应变形和性能。",
+        "action": "用重拓扑说明变形区域、四边面、边流和目标面数。"
+      },
+      "en": {
+        "label": "Retopology",
+        "meaning": "Rebuilds mesh topology for deformation and performance.",
+        "action": "Specify deformation areas, quad flow, edge flow and target polygon count."
+      },
+      "match": [
+        [
+          "重拓扑"
+        ],
+        [
+          "retopology"
+        ],
+        [
+          "Retopology"
+        ]
+      ],
+      "sources": [
+        "game"
+      ]
+    },
+    {
+      "id": "software.api_contract",
+      "domain": "software",
+      "zh": {
+        "label": "API 契约 · API contract",
+        "meaning": "明确请求、响应、错误和兼容边界。",
+        "action": "用 API 契约说明请求、响应、错误模型、版本兼容和验收字段。"
+      },
+      "en": {
+        "label": "API contract",
+        "meaning": "Defines request, response, error and compatibility boundaries.",
+        "action": "Specify the API contract, error model, compatibility and acceptance fields."
+      },
+      "match": [
+        [
+          "API 契约"
+        ],
+        [
+          "接口",
+          "请求"
+        ],
+        [
+          "响应",
+          "错误"
+        ],
+        [
+          "api contract"
+        ],
+        [
+          "request",
+          "response"
+        ]
+      ],
+      "sources": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.rbac",
+      "domain": "software",
+      "zh": {
+        "label": "最小权限 · RBAC",
+        "meaning": "按角色和范围授予所需权限。",
+        "action": "用 RBAC 和最小权限描述角色、资源范围、默认拒绝和审计。"
+      },
+      "en": {
+        "label": "RBAC and least privilege",
+        "meaning": "Scopes access by role and resource.",
+        "action": "Specify roles, resource scope, default deny and audit using RBAC."
+      },
+      "match": [
+        [
+          "最小权限"
+        ],
+        [
+          "角色",
+          "权限"
+        ],
+        [
+          "RBAC"
+        ],
+        [
+          "least privilege"
+        ]
+      ],
+      "sources": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.observability",
+      "domain": "software",
+      "zh": {
+        "label": "可观测性 · Observability",
+        "meaning": "用日志、指标和追踪关联系统行为。",
+        "action": "用可观测性描述日志字段、指标、Trace ID、告警和排错路径。"
+      },
+      "en": {
+        "label": "Observability",
+        "meaning": "Connects logs, metrics and traces.",
+        "action": "Specify log fields, metrics, Trace ID, alerts and diagnosis."
+      },
+      "match": [
+        [
+          "可观测性"
+        ],
+        [
+          "日志",
+          "指标",
+          "追踪"
+        ],
+        [
+          "Trace ID"
+        ],
+        [
+          "observability"
+        ]
+      ],
+      "sources": [
+        "software"
+      ]
+    },
+    {
+      "id": "software.tests",
+      "domain": "software",
+      "zh": {
+        "label": "验收测试 · Acceptance tests",
+        "meaning": "用可观察条件验证行为。",
+        "action": "把需求写成 Given/When/Then 的验收测试，覆盖成功、失败和边界条件。"
+      },
+      "en": {
+        "label": "Acceptance tests",
+        "meaning": "Verify observable behavior with concrete conditions.",
+        "action": "Write Given/When/Then tests covering success, failure and boundaries."
+      },
+      "match": [
+        [
+          "验收测试"
+        ],
+        [
+          "Given",
+          "When",
+          "Then"
+        ],
+        [
+          "acceptance test"
+        ]
+      ],
+      "sources": [
+        "software"
+      ]
+    },
+    {
+      "id": "quant.volatility",
+      "domain": "quant",
+      "zh": {
+        "label": "波动率 · Volatility",
+        "meaning": "描述收益或价格的波动变化。",
+        "action": "用波动率说明计算窗口、收益频率和风险比较口径。"
+      },
+      "en": {
+        "label": "Volatility",
+        "meaning": "Describes variation in returns or prices.",
+        "action": "Specify volatility window, return frequency and comparison convention."
+      },
+      "match": [
+        [
+          "波动率"
+        ],
+        [
+          "价格",
+          "波动"
+        ],
+        [
+          "volatility"
+        ]
+      ],
+      "sources": [
+        "quant"
+      ]
+    },
+    {
+      "id": "quant.alphabeta",
+      "domain": "quant",
+      "zh": {
+        "label": "Alpha / Beta",
+        "meaning": "区分相对基准的超额表现和市场敏感度。",
+        "action": "区分 alpha、beta、基准和样本区间，不把历史指标写成保证。"
+      },
+      "en": {
+        "label": "Alpha and beta",
+        "meaning": "Separate excess performance from market sensitivity.",
+        "action": "Distinguish alpha, beta, benchmark and sample period."
+      },
+      "match": [
+        [
+          "alpha"
+        ],
+        [
+          "beta"
+        ],
+        [
+          "超额",
+          "基准"
+        ],
+        [
+          "alpha",
+          "beta"
+        ]
+      ],
+      "sources": [
+        "quant"
+      ]
+    },
+    {
+      "id": "quant.sortino",
+      "domain": "quant",
+      "zh": {
+        "label": "Sortino 比率 · Sortino ratio",
+        "meaning": "强调下行波动的风险调整比较。",
+        "action": "用 Sortino 比率说明下行目标、区间和样本。"
+      },
+      "en": {
+        "label": "Sortino ratio",
+        "meaning": "Emphasizes downside variation in risk-adjusted comparison.",
+        "action": "Specify downside target, period and sample."
+      },
+      "match": [
+        [
+          "Sortino"
+        ],
+        [
+          "下行",
+          "波动"
+        ],
+        [
+          "sortino ratio"
+        ]
+      ],
+      "sources": [
+        "quant"
+      ]
+    },
+    {
+      "id": "quant.market_impact",
+      "domain": "quant",
+      "zh": {
+        "label": "市场冲击 · Market impact",
+        "meaning": "大额或低流动性成交可能改变价格。",
+        "action": "用市场冲击说明成交量、流动性、订单规模和成交假设。"
+      },
+      "en": {
+        "label": "Market impact",
+        "meaning": "Large or illiquid orders may change execution price.",
+        "action": "Specify volume, liquidity, order size and execution assumptions."
+      },
+      "match": [
+        [
+          "市场冲击"
+        ],
+        [
+          "大额",
+          "成交"
+        ],
+        [
+          "market impact"
+        ]
+      ],
+      "sources": [
+        "quant"
+      ]
+    },
+    {
+      "id": "quant.normalization",
+      "domain": "quant",
+      "zh": {
+        "label": "数据归一化 · Price normalization",
+        "meaning": "拆分或股息处理会改变历史价格口径。",
+        "action": "用数据归一化说明拆分、股息、连续合约和信号时间。"
+      },
+      "en": {
+        "label": "Price normalization",
+        "meaning": "Splits or dividends can change historical price conventions.",
+        "action": "Specify normalization for splits, dividends and rollovers with signal time."
+      },
+      "match": [
+        [
+          "价格",
+          "归一化"
+        ],
+        [
+          "拆分",
+          "股息"
+        ],
+        [
+          "price normalization"
+        ]
+      ],
+      "sources": [
+        "quant"
       ]
     }
   ]
