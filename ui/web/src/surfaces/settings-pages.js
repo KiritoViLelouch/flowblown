@@ -11,7 +11,7 @@ import { profiles as liveProfiles, privacy, memory as liveMemory } from '../addi
 import { draftPage } from '../additions/manual-draft.js';
 import { failureText } from '../additions/result-data.js';
 
-const SCENARIO_IDS = { development: 'dev', everyday: 'everyday', learning: 'learn', writing: 'write', work: 'work' };
+const SCENARIO_IDS = { development: 'dev', everyday: 'everyday', learning: 'learn', writing: 'write', work: 'work', professional: 'professional' };
 const TRIGGER_INDEX = { inline: 0, docked: 1, hybrid: 2, shortcut: 3 };
 const THEME_IDS = ['dark', 'light', 'glass'];
 const OUTCOMES = ['all', 'verified', 'not_replaced', 'unconfirmed'];

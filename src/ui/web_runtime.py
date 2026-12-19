@@ -1888,6 +1888,14 @@ class WebRuntime(SettingsActions):
         elif name == "scenario" and value in SCENARIOS:
             if not core.set_scenario(value):
                 self.notice(core.tr("save_error"), "warn")
+            elif value == "professional" and core.engineering_mode == "off":
+                core.set_engineering_mode("assist")
+            elif value != "professional" and core.engineering_mode != "off":
+                core.set_engineering_mode("off")
+        elif name == "professional_mode" and value in ENGINEERING_MODES - {"off"}:
+            if core.set_engineering_mode(value):
+                if core.get_scenario() != "professional":
+                    core.set_scenario("professional")
         elif name == "overlay_mode" and value in {"compact", "expanded"}:
             core.set_overlay_mode("adjust" if value == "expanded" else "compact")
         elif name == "candidate_count" and type(value) is int and 1 <= value <= core.SLOT_COUNT:

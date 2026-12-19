@@ -5,7 +5,7 @@ import { entry } from '../additions/entry.js';
 import { wireDraft } from '../additions/manual-draft.js';
 
 const THEMES = ['dark', 'light', 'glass'];
-const SCENARIOS = ['development', 'everyday', 'learning', 'writing', 'work'];
+const SCENARIOS = ['development', 'everyday', 'learning', 'writing', 'work', 'professional'];
 const TRIGGERS = ['inline', 'docked', 'hybrid', 'shortcut'];
 const OUTCOMES = ['all', 'verified', 'not_replaced', 'unconfirmed'];
 function pageData(page, model) {
@@ -77,6 +77,9 @@ function wire(kit, root, page, model) {
     setAction(sameModel, 'set_preference', { name: 'same_model', value: !values.same_model });
     each(root, '.scenarios .scn', (card, index) => {
       setAction(card, 'set_preference', { name: 'scenario', value: SCENARIOS[index] });
+    });
+    each(root, '[data-professional-mode]', (button) => {
+      setAction(button, 'professional_mode', { mode: button.dataset.professionalMode });
     });
     each(root, '.theme-quick-row .theme-quick', (card, index) => {
       setAction(card, 'set_preference', { name: 'theme', value: THEMES[index] });

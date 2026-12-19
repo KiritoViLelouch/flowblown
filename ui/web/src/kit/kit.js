@@ -35,6 +35,7 @@ export function createBase(theme, lang) {
     { id: 'learn', icon: 'book', en: 'Learning', zh: '学习与知识', d: 'Concepts, study and understanding', dz: '学习概念与理解原理' },
     { id: 'write', icon: 'pen', en: 'Writing', zh: '表达润色', d: 'Emails, copy and natural expression', dz: '邮件、文案与自然表达' },
     { id: 'work', icon: 'briefcase', en: 'Work & Planning', zh: '工作与规划', d: 'Plans, reports and decisions', dz: '方案、计划、报告与决策' },
+    { id: 'professional', icon: 'sparkle-solo', en: 'Professional mode', zh: '专业模式', d: 'Industrial, software, game and markets vocabulary', dz: '工业、软件、游戏与金融术语' },
   ];
 
   const t = (en, zh) => (lang === 'zh' ? zh : en);
@@ -74,7 +75,11 @@ export function createBase(theme, lang) {
         <div class="scn ${s.id === selected ? 'on' : ''}" role="radio" aria-checked="${s.id === selected}">
           <div class="glyph">${I(s.icon)}</div>
           <div><div class="name">${t(s.en, s.zh)}</div>
-          <div class="t-desc" style="margin-top:4px">${t(s.d, s.dz)}</div></div>
+          <div class="t-desc" style="margin-top:4px">${t(s.d, s.dz)}</div>
+          ${s.id === 'professional' ? `<div class="professional-submodes" role="group" aria-label="${t('Professional domain','专业领域')}">
+            ${[['assist','Industrial','工业'],['software','Software','软件开发'],['game','Game','游戏开发'],['quant','Markets & quant','交易与量化']].map(([id,en,zh]) =>
+              `<button type="button" class="btn ghost sm" data-professional-mode="${id}">${t(en,zh)}</button>`).join('')}
+          </div>` : ''}</div>
           ${s.id === selected ? `<span class="sel check on">${I('check')}</span>` : ''}
         </div>`).join('')}</div>`;
     },

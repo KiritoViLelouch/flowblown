@@ -24,6 +24,7 @@ SCENARIOS = {
     "learning": "Clarify the learning goal, concepts and questions while preserving the user's stated level.",
     "writing": "Preserve meaning, tone, audience and expression. Do not introduce promotional language.",
     "work": "Clarify goals, scope and deliverables. Arrange requested planning or acceptance details as needed.",
+    "professional": "Apply the selected professional domain vocabulary only where it matches the user's observable goal. Keep unknown tools, versions and parameters open.",
 }
 DEFAULT_SCENARIO = "development"
 DEPTHS = {
