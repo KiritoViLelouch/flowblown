@@ -125,6 +125,8 @@ The **Industrial** modes extend the existing intent and unit safeguards for PLC 
 
 They do not choose hardware, addresses, safety circuits or tuning parameters. Simulation is never described as field validation. Tags, addresses, units, negations and unknowns remain in scope.
 
+![Actual Windows professional industrial mode](assets/flowblown/screens/professional-assist.png)
+
 ![Actual Windows result after a rich Edge write-back](assets/flowblown/screens/rewrite-edge.png)
 
 ### Software development
@@ -132,6 +134,8 @@ They do not choose hardware, addresses, safety circuits or tuning parameters. Si
 **Software development** mode helps turn “repeated clicks must not create two records” or “a long list should stay smooth while scrolling” into terms such as idempotency, exponential backoff, circuit breaker, debounce, throttle, keyset pagination, virtualization, optimistic update, abort signal, Trace ID, ETag and transaction boundary.
 
 It does not assume React, .NET, PostgreSQL or a cloud vendor. A term appears only when the draft expresses the matching observable behavior.
+
+![Actual Windows software mode](assets/flowblown/screens/professional-software.png)
 
 ![Actual Windows result in a normal multiline input](assets/flowblown/screens/rewrite-ordinary.png)
 
@@ -141,6 +145,8 @@ It does not assume React, .NET, PostgreSQL or a cloud vendor. A term appears onl
 
 These terms help you communicate with a programmer, artist or technical artist. The mode does not choose Unreal, Unity, Godot, Blender, a material, a numeric value, a particle count or an art style. If the draft says “no bloom”, bloom is not treated as a new requirement.
 
+![Actual Windows game-development mode](assets/flowblown/screens/professional-game.png)
+
 ![Actual Windows continuation preview](assets/flowblown/screens/continue.png)
 
 ### Markets, trading and quantitative research
@@ -148,6 +154,8 @@ These terms help you communicate with a programmer, artist or technical artist. 
 **Markets & quant** mode helps turn “do not only test the stocks that survived”, “compare expected and fill prices”, or “rebalance toward target weights” into research language such as slippage, maximum drawdown, Sharpe ratio, benchmark comparison, look-ahead bias, survivorship bias, walk-forward validation, overfitting, transaction costs, liquidity, rebalancing and order types.
 
 It does not give buy or sell advice, predict returns or guarantee execution. Prices, fees, taxes, risk tolerance, data timestamps and strategy results still need to be supplied or checked. Use this mode for research, backtesting and risk-review prompts.
+
+![Actual Windows markets and quant mode](assets/flowblown/screens/professional-quant.png)
 
 ![Actual Windows retained-result recovery](assets/flowblown/screens/refusal.png)
 

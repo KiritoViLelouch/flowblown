@@ -125,6 +125,8 @@
 
 它不会替你选择硬件、地址、现场安全回路或参数，也不会把仿真说成现场验证。原文里的位号、地址、单位、否定和未知项会保留。
 
+![工业专业模式设置页](assets/flowblown/screens/professional-assist.png)
+
 ![工业与工程写回后的实际 Windows 界面](assets/flowblown/screens/rewrite-edge.png)
 
 ### 软件开发
@@ -132,6 +134,8 @@
 **软件开发**模式适合把“重复点几次不要产生两条数据”“列表很长时滚动要顺滑”“请求失败要能恢复”等描述转成可讨论的术语。可能使用幂等性、指数退避、熔断器、防抖、节流、键集分页、虚拟列表、乐观更新、取消信号、Trace ID、ETag 和事务边界。
 
 它不会假定你使用 React、.NET、PostgreSQL 或某个云服务。只有草稿明确表达了对应的可观察行为，术语提示才会出现。
+
+![软件开发专业模式设置页](assets/flowblown/screens/professional-software.png)
 
 ![普通多行输入框替换后的实际 Windows 界面](assets/flowblown/screens/rewrite-ordinary.png)
 
@@ -141,6 +145,8 @@
 
 这些词只是帮助你和程序员、美术或技术美术沟通。模式不会擅自决定 Unreal、Unity、Godot、Blender、材质、数值、粒子数量或资产风格。你说“不加泛光”时，泛光不会被当成新增要求。
 
+![游戏开发专业模式设置页](assets/flowblown/screens/professional-game.png)
+
 ![续写确认前的实际 Windows 界面](assets/flowblown/screens/continue.png)
 
 ### 交易、投资与量化
@@ -148,6 +154,8 @@
 **交易与量化**模式可以把“回测别只看最好的股票”“把预期价和成交价比较”“按目标权重定期调整”等描述整理成专业讨论的提示词。它会在相关场景下提示滑点、最大回撤、夏普比率、基准比较、前视偏差、幸存者偏差、滚动前向验证、过拟合、交易成本、流动性、再平衡和订单类型。
 
 它不会给出买卖建议、预测收益或保证成交。价格、费用、税务、风险承受能力、数据时间点和策略结果都仍需你提供或确认。这个模式适合写研究、回测和风险检查 prompt，不是投资顾问。
+
+![交易与量化专业模式设置页](assets/flowblown/screens/professional-quant.png)
 
 ![剪贴板无法安全保留时仍保留候选的实际 Windows 界面](assets/flowblown/screens/refusal.png)
 
