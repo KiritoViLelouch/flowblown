@@ -174,6 +174,7 @@ class Result(TypedDict):
     issues_count: NotRequired[int]
     engineering: NotRequired[Literal['off', 'assist', 'brief', 'software', 'game', 'quant']]
     manual: NotRequired[bool]
+    audit: NotRequired[Audit]
 
 
 class Menu(TypedDict):
@@ -528,6 +529,16 @@ class ShortcutGuide(TypedDict):
     exit_ready: bool
     updating: bool
     has_result: bool
+
+
+class Audit(TypedDict):
+    provider: str
+    model: str
+    request_count: int
+    professional_mode: str
+    memory_included: bool
+    profile_included: bool
+    failure: str
 
 
 class Args_dismiss(TypedDict):

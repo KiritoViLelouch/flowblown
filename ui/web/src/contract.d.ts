@@ -182,6 +182,7 @@ export interface Result {
   issues_count?: number;
   engineering?: "off" | "assist" | "brief" | "software" | "game" | "quant";
   manual?: boolean;
+  audit?: Audit;
 }
 
 
@@ -571,6 +572,17 @@ export interface ShortcutGuide {
   exit_ready: boolean;
   updating: boolean;
   has_result: boolean;
+}
+
+
+export interface Audit {
+  provider: string;
+  model: string;
+  request_count: number;
+  professional_mode: string;
+  memory_included: boolean;
+  profile_included: boolean;
+  failure: string;
 }
 
 

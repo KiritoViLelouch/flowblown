@@ -60,8 +60,12 @@
         "fail": {
           "type": "boolean"
         },
-        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
-        "retry_replace": { "type": "boolean" }
+        "writeback_reason": {
+          "$ref": "#/$defs/WritebackReason"
+        },
+        "retry_replace": {
+          "type": "boolean"
+        }
       },
       "required": [
         "app"
@@ -97,8 +101,16 @@
         "model": {
           "type": "string"
         },
-        "next_model": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "next_model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "generation_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "status": {
           "enum": [
             "queued",
@@ -134,7 +146,10 @@
           ]
         },
         "same_as": {
-          "enum": ["original", "previous"]
+          "enum": [
+            "original",
+            "previous"
+          ]
         },
         "failure": {
           "$ref": "#/$defs/CandidateFailure"
@@ -149,21 +164,57 @@
       "additionalProperties": false
     },
     "FailureReason": {
-      "enum": ["missing_credential", "invalid_credential", "credential_store", "authentication", "network",
-               "connection_failed", "connection_interrupted", "transport_error",
-               "timeout", "rate_limit", "quota_exhausted", "model_unavailable", "endpoint_unavailable", "invalid_response", "provider",
-               "request_parameters", "provider_service", "local_processing", "continuation_perspective",
-               "input_budget", "output_budget", "preferences_changed", "cancelled", "truncated"]
+      "enum": [
+        "missing_credential",
+        "invalid_credential",
+        "credential_store",
+        "authentication",
+        "network",
+        "connection_failed",
+        "connection_interrupted",
+        "transport_error",
+        "timeout",
+        "rate_limit",
+        "quota_exhausted",
+        "model_unavailable",
+        "endpoint_unavailable",
+        "invalid_response",
+        "provider",
+        "request_parameters",
+        "provider_service",
+        "local_processing",
+        "continuation_perspective",
+        "input_budget",
+        "output_budget",
+        "preferences_changed",
+        "cancelled",
+        "truncated"
+      ]
     },
     "CandidateFailure": {
       "type": "object",
       "properties": {
-        "reason": { "$ref": "#/$defs/FailureReason" },
-        "model": { "type": "string", "maxLength": 128 },
-        "attempt": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "can_retry": { "type": "boolean" }
+        "reason": {
+          "$ref": "#/$defs/FailureReason"
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "attempt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "can_retry": {
+          "type": "boolean"
+        }
       },
-      "required": ["reason", "model", "can_retry"],
+      "required": [
+        "reason",
+        "model",
+        "can_retry"
+      ],
       "additionalProperties": false
     },
     "Profile": {
@@ -233,7 +284,9 @@
             "connection_failed"
           ]
         },
-        "reason": { "$ref": "#/$defs/FailureReason" },
+        "reason": {
+          "$ref": "#/$defs/FailureReason"
+        },
         "tested_model": {
           "type": "string",
           "minLength": 1,
@@ -446,10 +499,29 @@
           "type": "boolean"
         },
         "voice_state": {
-          "enum": ["idle", "opening", "recording", "transcribing", "added", "cancelled",
-                   "denied", "no_device", "busy", "too_short", "quiet", "capture_failed",
-                   "missing", "timeout", "engine", "full", "uninstalled", "incompatible",
-                   "install_failed", "installing", "installed"]
+          "enum": [
+            "idle",
+            "opening",
+            "recording",
+            "transcribing",
+            "added",
+            "cancelled",
+            "denied",
+            "no_device",
+            "busy",
+            "too_short",
+            "quiet",
+            "capture_failed",
+            "missing",
+            "timeout",
+            "engine",
+            "full",
+            "uninstalled",
+            "incompatible",
+            "install_failed",
+            "installing",
+            "installed"
+          ]
         },
         "manual_text": {
           "type": "string",
@@ -465,7 +537,9 @@
           "minimum": 1,
           "maximum": 12000
         },
-        "portrait_attestation": { "type": "boolean" },
+        "portrait_attestation": {
+          "type": "boolean"
+        },
         "manual_token": {
           "type": "string",
           "minLength": 1,
@@ -477,9 +551,19 @@
     },
     "WritebackReason": {
       "enum": [
-        "window_unavailable", "editor_changed", "selection_changed", "content_changed", "scope_unverified",
-        "capacity", "clipboard_busy", "clipboard_changed", "clipboard_unsupported",
-        "unchanged", "readback_unavailable", "readback_mismatch", "write_error"
+        "window_unavailable",
+        "editor_changed",
+        "selection_changed",
+        "content_changed",
+        "scope_unverified",
+        "capacity",
+        "clipboard_busy",
+        "clipboard_changed",
+        "clipboard_unsupported",
+        "unchanged",
+        "readback_unavailable",
+        "readback_mismatch",
+        "write_error"
       ]
     },
     "Toast": {
@@ -563,44 +647,145 @@
     "CandidateVoiceBinding": {
       "type": "object",
       "properties": {
-        "index": { "type": "integer", "minimum": 0, "maximum": 5 },
-        "candidate_token": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "generation_token": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "token": { "type": "string", "minLength": 1, "maxLength": 128 }
+        "index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "candidate_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "generation_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
       },
-      "required": ["index", "candidate_token", "generation_token", "token"],
+      "required": [
+        "index",
+        "candidate_token",
+        "generation_token",
+        "token"
+      ],
       "additionalProperties": false
     },
     "CandidateVoice": {
       "type": "object",
       "properties": {
-        "binding": { "$ref": "#/$defs/CandidateVoiceBinding" },
-        "open": { "type": "boolean" },
-        "can_start": { "type": "boolean" },
+        "binding": {
+          "$ref": "#/$defs/CandidateVoiceBinding"
+        },
+        "open": {
+          "type": "boolean"
+        },
+        "can_start": {
+          "type": "boolean"
+        },
         "state": {
           "enum": [
-            "unavailable", "idle", "opening", "recording", "transcribing", "ready", "sending", "cancelled",
-            "denied", "no_device", "busy", "too_short", "quiet", "capture_failed", "missing", "timeout",
-            "engine", "full", "uninstalled", "incompatible", "install_failed", "installing", "installed"
+            "unavailable",
+            "idle",
+            "opening",
+            "recording",
+            "transcribing",
+            "ready",
+            "sending",
+            "cancelled",
+            "denied",
+            "no_device",
+            "busy",
+            "too_short",
+            "quiet",
+            "capture_failed",
+            "missing",
+            "timeout",
+            "engine",
+            "full",
+            "uninstalled",
+            "incompatible",
+            "install_failed",
+            "installing",
+            "installed"
           ]
         },
-        "transcript": { "type": "string", "maxLength": 12000 },
-        "transcript_limited": { "type": "boolean" },
-        "append_status": { "enum": ["", "no_target", "listening", "ready", "detached", "appending", "appended", "capacity", "not_written", "unconfirmed", "unconfirmed_clipboard", "clipboard_unavailable"] },
-        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
-        "append_original": { "type": "string", "maxLength": 241 },
-        "append_suffix": { "type": "string", "maxLength": 12001 },
-        "copy_status": { "enum": ["copied", "copy_failed"] },
-        "editor_text": { "type": "string", "maxLength": 4000 },
-        "edit_token": { "type": "string", "minLength": 1, "maxLength": 128 }
+        "transcript": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "transcript_limited": {
+          "type": "boolean"
+        },
+        "append_status": {
+          "enum": [
+            "",
+            "no_target",
+            "listening",
+            "ready",
+            "detached",
+            "appending",
+            "appended",
+            "capacity",
+            "not_written",
+            "unconfirmed",
+            "unconfirmed_clipboard",
+            "clipboard_unavailable"
+          ]
+        },
+        "writeback_reason": {
+          "$ref": "#/$defs/WritebackReason"
+        },
+        "append_original": {
+          "type": "string",
+          "maxLength": 241
+        },
+        "append_suffix": {
+          "type": "string",
+          "maxLength": 12001
+        },
+        "copy_status": {
+          "enum": [
+            "copied",
+            "copy_failed"
+          ]
+        },
+        "editor_text": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "edit_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
       },
-      "required": ["binding", "open", "can_start", "state"],
+      "required": [
+        "binding",
+        "open",
+        "can_start",
+        "state"
+      ],
       "additionalProperties": false
     },
     "Result": {
       "type": "object",
       "properties": {
-        "candidate_voice": { "anyOf": [{ "$ref": "#/$defs/CandidateVoice" }, { "type": "null" }] },
+        "candidate_voice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CandidateVoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "state": {
           "enum": [
             "ready",
@@ -625,8 +810,14 @@
           },
           "maxItems": 6
         },
-        "available_models": { "$ref": "#/$defs/IterationModels" },
-        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "available_models": {
+          "$ref": "#/$defs/IterationModels"
+        },
+        "batch_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "target": {
           "anyOf": [
             {
@@ -729,6 +920,9 @@
         },
         "manual": {
           "type": "boolean"
+        },
+        "audit": {
+          "$ref": "#/$defs/Audit"
         }
       },
       "required": [
@@ -790,18 +984,59 @@
       "type": "object",
       "allOf": [
         {
-          "if": { "properties": { "selection_prompt": { "const": "confirm" } }, "required": ["selection_prompt"] },
-          "then": { "required": ["selection_chars", "selection_delay_ms"] },
+          "if": {
+            "properties": {
+              "selection_prompt": {
+                "const": "confirm"
+              }
+            },
+            "required": [
+              "selection_prompt"
+            ]
+          },
+          "then": {
+            "required": [
+              "selection_chars",
+              "selection_delay_ms"
+            ]
+          },
           "else": {
-            "not": { "anyOf": [{ "required": ["selection_chars"] }, { "required": ["selection_delay_ms"] }] }
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "selection_chars"
+                  ]
+                },
+                {
+                  "required": [
+                    "selection_delay_ms"
+                  ]
+                }
+              ]
+            }
           }
         }
       ],
       "properties": {
-        "selection_prompt": { "enum": ["choice", "confirm"] },
-        "selection_chars": { "type": "integer", "minimum": 1 },
-        "selection_delay_ms": { "type": "integer", "minimum": 600, "maximum": 5000 },
-        "voice_draft": { "type": "boolean" },
+        "selection_prompt": {
+          "enum": [
+            "choice",
+            "confirm"
+          ]
+        },
+        "selection_chars": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "selection_delay_ms": {
+          "type": "integer",
+          "minimum": 600,
+          "maximum": 5000
+        },
+        "voice_draft": {
+          "type": "boolean"
+        },
         "busy": {
           "type": "boolean"
         },
@@ -840,7 +1075,16 @@
     "Review": {
       "type": "object",
       "properties": {
-        "candidate_voice": { "anyOf": [{ "$ref": "#/$defs/CandidateVoice" }, { "type": "null" }] },
+        "candidate_voice": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CandidateVoice"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "continuation": {
           "$ref": "#/$defs/Continuation"
         },
@@ -907,8 +1151,14 @@
         "copy_failed": {
           "type": "boolean"
         },
-        "available_models": { "$ref": "#/$defs/IterationModels" },
-        "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "available_models": {
+          "$ref": "#/$defs/IterationModels"
+        },
+        "batch_token": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
         "engineering": {
           "enum": [
             "off",
@@ -976,24 +1226,96 @@
     "Continuation": {
       "type": "object",
       "properties": {
-        "phase": { "enum": ["input", "generating", "ready", "transferring"] },
-        "version": { "type": "integer", "minimum": 1 },
-        "prefix": { "type": "string", "maxLength": 12000 },
-        "suffix": { "type": "string", "maxLength": 1200 },
-        "from_editor": { "type": "boolean" },
-        "can_append": { "type": "boolean" },
-        "editor_limits_known": { "type": "boolean" },
-        "detached": { "type": "boolean" },
-        "status": { "enum": ["", "busy", "selection_changed", "preferences_changed", "input_budget",
-                              "invalid_response", "failed", "auth", "timeout", "ratelimit", "offline",
-                              "copied", "copy_failed", "append_blocked", "append_unconfirmed", "clipboard_refused"] },
-        "writeback_reason": { "$ref": "#/$defs/WritebackReason" },
-        "memory": { "enum": ["general", "available", "confirmed"] },
-        "failure": { "anyOf": [{ "const": "" }, { "$ref": "#/$defs/FailureReason" }] },
-        "route": { "type": "string", "maxLength": 256 }
+        "phase": {
+          "enum": [
+            "input",
+            "generating",
+            "ready",
+            "transferring"
+          ]
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "prefix": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "suffix": {
+          "type": "string",
+          "maxLength": 1200
+        },
+        "from_editor": {
+          "type": "boolean"
+        },
+        "can_append": {
+          "type": "boolean"
+        },
+        "editor_limits_known": {
+          "type": "boolean"
+        },
+        "detached": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "",
+            "busy",
+            "selection_changed",
+            "preferences_changed",
+            "input_budget",
+            "invalid_response",
+            "failed",
+            "auth",
+            "timeout",
+            "ratelimit",
+            "offline",
+            "copied",
+            "copy_failed",
+            "append_blocked",
+            "append_unconfirmed",
+            "clipboard_refused"
+          ]
+        },
+        "writeback_reason": {
+          "$ref": "#/$defs/WritebackReason"
+        },
+        "memory": {
+          "enum": [
+            "general",
+            "available",
+            "confirmed"
+          ]
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "const": ""
+            },
+            {
+              "$ref": "#/$defs/FailureReason"
+            }
+          ]
+        },
+        "route": {
+          "type": "string",
+          "maxLength": 256
+        }
       },
-      "required": ["phase", "version", "prefix", "suffix", "from_editor", "can_append", "editor_limits_known", "detached",
-                   "status", "memory", "route"],
+      "required": [
+        "phase",
+        "version",
+        "prefix",
+        "suffix",
+        "from_editor",
+        "can_append",
+        "editor_limits_known",
+        "detached",
+        "status",
+        "memory",
+        "route"
+      ],
       "additionalProperties": false
     },
     "GuardIssue": {
@@ -1015,8 +1337,17 @@
     "Settings": {
       "type": "object",
       "properties": {
-        "return_to": { "enum": ["", "result", "continuation"] },
-        "provider_focus": { "type": "string", "maxLength": 128 },
+        "return_to": {
+          "enum": [
+            "",
+            "result",
+            "continuation"
+          ]
+        },
+        "provider_focus": {
+          "type": "string",
+          "maxLength": 128
+        },
         "page": {
           "enum": [
             "general",
@@ -1082,9 +1413,22 @@
     "Memory": {
       "type": "object",
       "properties": {
-        "portrait": { "$ref": "#/$defs/Portrait" },
-        "portrait_import": { "anyOf": [{ "$ref": "#/$defs/ImpressionImport" }, { "type": "null" }] },
-        "manual_available": { "type": "boolean" },
+        "portrait": {
+          "$ref": "#/$defs/Portrait"
+        },
+        "portrait_import": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ImpressionImport"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "manual_available": {
+          "type": "boolean"
+        },
         "page": {
           "const": "memory"
         },
@@ -1163,79 +1507,251 @@
     "Portrait": {
       "type": "object",
       "properties": {
-        "policy": { "type": "object" },
-        "scope": { "type": "string", "minLength": 64, "maxLength": 64 },
-        "source_revoked": { "type": "boolean" },
-        "samples": { "type": "integer", "minimum": 0, "maximum": 90 },
-        "sources": { "type": "object" },
-        "latest": { "type": "string", "maxLength": 10 },
-        "habits": { "type": "array", "items": { "$ref": "#/$defs/PortraitHabit" }, "maxItems": 40 },
-        "notes": { "type": "object" },
-        "revision": { "type": "integer", "minimum": 0 },
-        "context": { "type": "string", "maxLength": 250 },
-        "impressions": { "type": "array", "maxItems": 80, "items": { "$ref": "#/$defs/Impression" } }
+        "policy": {
+          "type": "object"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "source_revoked": {
+          "type": "boolean"
+        },
+        "samples": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "sources": {
+          "type": "object"
+        },
+        "latest": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "habits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/PortraitHabit"
+          },
+          "maxItems": 40
+        },
+        "notes": {
+          "type": "object"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "context": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "impressions": {
+          "type": "array",
+          "maxItems": 80,
+          "items": {
+            "$ref": "#/$defs/Impression"
+          }
+        }
       },
-      "required": ["policy", "scope", "source_revoked", "samples", "sources", "latest", "habits", "notes"],
+      "required": [
+        "policy",
+        "scope",
+        "source_revoked",
+        "samples",
+        "sources",
+        "latest",
+        "habits",
+        "notes"
+      ],
       "additionalProperties": false
     },
     "PortraitHabit": {
       "type": "object",
       "properties": {
-        "key": { "type": "string", "maxLength": 32, "pattern": "^[a-z_]+$" },
-        "count": { "type": "integer", "minimum": 0, "maximum": 90 },
-        "state": { "enum": ["suggested", "approved", "manual", "needs_review", "recent"] },
-        "sources": { "type": "object" }
+        "key": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z_]+$"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90
+        },
+        "state": {
+          "enum": [
+            "suggested",
+            "approved",
+            "manual",
+            "needs_review",
+            "recent"
+          ]
+        },
+        "sources": {
+          "type": "object"
+        }
       },
-      "required": ["key", "count", "state", "sources"],
+      "required": [
+        "key",
+        "count",
+        "state",
+        "sources"
+      ],
       "additionalProperties": false
     },
     "ImpressionCategory": {
-      "enum": ["identity", "preference", "domain", "goal", "avoid", "style"]
+      "enum": [
+        "identity",
+        "preference",
+        "domain",
+        "goal",
+        "avoid",
+        "style"
+      ]
     },
     "ImpressionSource": {
-      "enum": ["chatgpt", "claude"]
+      "enum": [
+        "chatgpt",
+        "claude"
+      ]
     },
     "ImpressionDraftRow": {
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[1-9][0-9]?$" },
-        "field": { "$ref": "#/$defs/ImpressionCategory" },
-        "text": { "type": "string", "maxLength": 200 }
+        "id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]?$"
+        },
+        "field": {
+          "$ref": "#/$defs/ImpressionCategory"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 200
+        }
       },
-      "required": ["id", "field", "text"],
+      "required": [
+        "id",
+        "field",
+        "text"
+      ],
       "additionalProperties": false
     },
     "ImpressionImport": {
       "type": "object",
       "properties": {
-        "token": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
-        "stage": { "enum": ["paste", "review"] },
-        "prompts": { "type": "object", "properties": {
-          "chatgpt": { "type": "string", "maxLength": 1000 },
-          "claude": { "type": "string", "maxLength": 1000 }
-        }, "required": ["chatgpt", "claude"], "additionalProperties": false },
-        "source": { "$ref": "#/$defs/ImpressionSource" },
-        "blocked": { "type": "integer", "minimum": 0, "maximum": 6000 },
-        "rows": { "type": "array", "maxItems": 24, "items": { "$ref": "#/$defs/ImpressionDraftRow" } }
+        "token": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "stage": {
+          "enum": [
+            "paste",
+            "review"
+          ]
+        },
+        "prompts": {
+          "type": "object",
+          "properties": {
+            "chatgpt": {
+              "type": "string",
+              "maxLength": 1000
+            },
+            "claude": {
+              "type": "string",
+              "maxLength": 1000
+            }
+          },
+          "required": [
+            "chatgpt",
+            "claude"
+          ],
+          "additionalProperties": false
+        },
+        "source": {
+          "$ref": "#/$defs/ImpressionSource"
+        },
+        "blocked": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 6000
+        },
+        "rows": {
+          "type": "array",
+          "maxItems": 24,
+          "items": {
+            "$ref": "#/$defs/ImpressionDraftRow"
+          }
+        }
       },
-      "required": ["token", "stage"],
+      "required": [
+        "token",
+        "stage"
+      ],
       "additionalProperties": false
     },
     "Impression": {
       "type": "object",
       "properties": {
-        "id": { "type": "string", "pattern": "^[0-9a-f]{32}$" },
-        "field": { "$ref": "#/$defs/ImpressionCategory" },
-        "text": { "type": "string", "minLength": 1, "maxLength": 200 },
-        "sources": { "type": "object", "properties": {
-          "chatgpt": { "type": "string", "maxLength": 40 },
-          "claude": { "type": "string", "maxLength": 40 }
-        }, "additionalProperties": false },
-        "confirmed": { "type": "boolean" },
-        "paused": { "type": "boolean" },
-        "style": { "enum": ["", "concise", "short_sentences", "connected_sentences", "natural", "formal", "direct", "courteous", "keep_terms", "safety"] }
+        "id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{32}$"
+        },
+        "field": {
+          "$ref": "#/$defs/ImpressionCategory"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "sources": {
+          "type": "object",
+          "properties": {
+            "chatgpt": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "claude": {
+              "type": "string",
+              "maxLength": 40
+            }
+          },
+          "additionalProperties": false
+        },
+        "confirmed": {
+          "type": "boolean"
+        },
+        "paused": {
+          "type": "boolean"
+        },
+        "style": {
+          "enum": [
+            "",
+            "concise",
+            "short_sentences",
+            "connected_sentences",
+            "natural",
+            "formal",
+            "direct",
+            "courteous",
+            "keep_terms",
+            "safety"
+          ]
+        }
       },
-      "required": ["id", "field", "text", "sources", "confirmed", "paused", "style"],
+      "required": [
+        "id",
+        "field",
+        "text",
+        "sources",
+        "confirmed",
+        "paused",
+        "style"
+      ],
       "additionalProperties": false
     },
     "MemoryPreference": {
@@ -1350,50 +1866,146 @@
     "Tutorial": {
       "type": "object",
       "properties": {
-        "step": { "type": "integer", "minimum": 0, "maximum": 10 },
-        "directory": { "type": "boolean" },
+        "step": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "directory": {
+          "type": "boolean"
+        },
         "viewed": {
           "type": "array",
-          "items": { "type": "integer", "minimum": 0, "maximum": 10 },
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
           "maxItems": 11
         },
         "completed": {
           "type": "array",
-          "items": { "$ref": "#/$defs/TutorialEvent" },
+          "items": {
+            "$ref": "#/$defs/TutorialEvent"
+          },
           "maxItems": 39
         },
-        "shortcuts": { "$ref": "#/$defs/TutorialShortcuts" },
-        "offline": { "type": "boolean" },
-        "model_connected": { "type": "boolean" },
-        "manual": { "type": "boolean" },
-        "dot": { "type": "boolean" },
-        "capsule": { "type": "boolean" },
-        "voice": { "type": "boolean" },
-        "candidates": { "type": "integer", "minimum": 1, "maximum": 6 },
-        "history": { "type": "boolean" }
+        "shortcuts": {
+          "$ref": "#/$defs/TutorialShortcuts"
+        },
+        "offline": {
+          "type": "boolean"
+        },
+        "model_connected": {
+          "type": "boolean"
+        },
+        "manual": {
+          "type": "boolean"
+        },
+        "dot": {
+          "type": "boolean"
+        },
+        "capsule": {
+          "type": "boolean"
+        },
+        "voice": {
+          "type": "boolean"
+        },
+        "candidates": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6
+        },
+        "history": {
+          "type": "boolean"
+        }
       },
-      "required": ["step", "directory", "viewed", "completed", "shortcuts", "offline", "model_connected", "manual",
-                   "dot", "capsule", "voice", "candidates", "history"],
+      "required": [
+        "step",
+        "directory",
+        "viewed",
+        "completed",
+        "shortcuts",
+        "offline",
+        "model_connected",
+        "manual",
+        "dot",
+        "capsule",
+        "voice",
+        "candidates",
+        "history"
+      ],
       "additionalProperties": false
     },
     "TutorialEvent": {
-      "enum": ["selection", "manual", "whole_field", "continuation", "suffix_copy", "append",
-               "selection_choice", "compare", "rewrite", "result_model", "copy", "replace",
-               "double_replace", "undo", "reopen", "dot_action", "shortcut", "theme", "glass",
-               "voice_transcript", "voice_rewrite", "voice_result", "portrait_correct",
-               "portrait_pause", "history_filter", "industrial", "local_check", "continuation_prefill",
-               "replace_button", "copy_fallback", "dot_optimize", "dot_capsule", "dot_reopen", "dot_settings",
-               "dot_quit", "voice_append", "voice_append_undo", "impression_import", "impression_control"]
+      "enum": [
+        "selection",
+        "manual",
+        "whole_field",
+        "continuation",
+        "suffix_copy",
+        "append",
+        "selection_choice",
+        "compare",
+        "rewrite",
+        "result_model",
+        "copy",
+        "replace",
+        "double_replace",
+        "undo",
+        "reopen",
+        "dot_action",
+        "shortcut",
+        "theme",
+        "glass",
+        "voice_transcript",
+        "voice_rewrite",
+        "voice_result",
+        "portrait_correct",
+        "portrait_pause",
+        "history_filter",
+        "industrial",
+        "local_check",
+        "continuation_prefill",
+        "replace_button",
+        "copy_fallback",
+        "dot_optimize",
+        "dot_capsule",
+        "dot_reopen",
+        "dot_settings",
+        "dot_quit",
+        "voice_append",
+        "voice_append_undo",
+        "impression_import",
+        "impression_control"
+      ]
     },
     "TutorialShortcuts": {
       "type": "object",
       "properties": {
-        "optimize": { "type": "string", "maxLength": 256 },
-        "settings": { "type": "string", "maxLength": 256 },
-        "capsule": { "type": "string", "maxLength": 256 },
-        "reopen": { "type": "string", "maxLength": 256 }
+        "optimize": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "settings": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "capsule": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "reopen": {
+          "type": "string",
+          "maxLength": 256
+        }
       },
-      "required": ["optimize", "settings", "capsule", "reopen"],
+      "required": [
+        "optimize",
+        "settings",
+        "capsule",
+        "reopen"
+      ],
       "additionalProperties": false
     },
     "NoticeAction": {
@@ -1498,16 +2110,29 @@
     },
     "IterationModels": {
       "type": "array",
-      "items": { "$ref": "#/$defs/IterationModel" },
+      "items": {
+        "$ref": "#/$defs/IterationModel"
+      },
       "maxItems": 100
     },
     "IterationModel": {
       "type": "object",
       "properties": {
-        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
-        "title": { "type": "string", "minLength": 1, "maxLength": 256 }
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        }
       },
-      "required": ["id", "title"],
+      "required": [
+        "id",
+        "title"
+      ],
       "additionalProperties": false
     },
     "ModelChoice": {
@@ -2053,7 +2678,10 @@
     "ShortcutGuide": {
       "type": "object",
       "properties": {
-        "token": { "type": "string", "pattern": "^[a-f0-9]{32}$" },
+        "token": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{32}$"
+        },
         "shortcuts": {
           "$ref": "#/$defs/ShortcutMap"
         },
@@ -2083,6 +2711,41 @@
         "has_result"
       ],
       "additionalProperties": false
+    },
+    "Audit": {
+      "type": "object",
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "request_count": {
+          "type": "integer"
+        },
+        "professional_mode": {
+          "type": "string"
+        },
+        "memory_included": {
+          "type": "boolean"
+        },
+        "profile_included": {
+          "type": "boolean"
+        },
+        "failure": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "request_count",
+        "professional_mode",
+        "memory_included",
+        "profile_included",
+        "failure"
+      ]
     }
   }
 }
