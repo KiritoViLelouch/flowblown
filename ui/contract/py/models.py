@@ -1123,6 +1123,7 @@ class ViewPatch(TypedDict):
     tutorial: NotRequired[Tutorial]
     voice_draft: NotRequired[bool]
     manual: NotRequired[bool]
+    audit: NotRequired[Audit]
     available_models: NotRequired[IterationModels]
     batch_token: NotRequired[str]
     candidate_voice: NotRequired[CandidateVoice | None]

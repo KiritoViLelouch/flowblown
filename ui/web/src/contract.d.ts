@@ -1235,6 +1235,7 @@ export interface ViewPatch {
   tutorial?: Tutorial;
   voice_draft?: boolean;
   manual?: boolean;
+  audit?: Audit;
   available_models?: IterationModels;
   batch_token?: string;
   candidate_voice?: CandidateVoice | null;

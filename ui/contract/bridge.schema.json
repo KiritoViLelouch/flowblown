@@ -483,6 +483,9 @@
         "manual": {
           "type": "boolean"
         },
+        "audit": {
+          "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/Audit"
+        },
         "available_models": { "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/IterationModels" },
         "batch_token": { "type": "string", "minLength": 1, "maxLength": 128 },
         "candidate_voice": { "anyOf": [{ "$ref": "https://prompt-optimizer.invalid/ui/contract/views.schema.json#/$defs/CandidateVoice" }, { "type": "null" }] },
