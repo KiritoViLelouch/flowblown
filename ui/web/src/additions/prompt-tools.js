@@ -58,7 +58,7 @@ export function promptTools({ t }, tools) {
     ${heading(t('Local actions', '本地动作'), trigger('custom-new', t('New action', '新建动作'), 'primary'))}
     <div class="group"><div class="po-stack">
       <div class="po-bar"><input class="field fb-custom-search" id="fb-custom-search" autocomplete="off"
-        aria-label="${t('Search local actions', '搜索本地动作')}" placeholder="${t('Search name, keyword or tag…', '搜索名称、关键词或标签…')}>
+        aria-label="${t('Search local actions', '搜索本地动作')}" placeholder="${t('Search name, keyword or tag…', '搜索名称、关键词或标签…')}">
         <span class="t-caption">${t('Saved on this PC. Clicking an action only copies its feedback text.', '保存在本机。点击动作只复制反馈文字。')}</span></div>
       <div id="fb-custom-actions" class="fb-custom-actions"></div>
       <div id="fb-custom-editor" hidden>
