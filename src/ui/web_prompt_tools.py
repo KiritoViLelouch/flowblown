@@ -6,7 +6,7 @@ from enhancement import Settings, review_rewrite
 from industrial import constraints, inventory, load_pack
 from prompt_profiles import PreferenceError
 
-ACTIONS = frozenset({"engineering_mode", "template_open", "template_save",
+ACTIONS = frozenset({"engineering_mode", "professional_mode", "template_open", "template_save",
                      "template_delete", "template_copy", "prompt_compare"})
 
 
@@ -152,7 +152,7 @@ class PromptTools:
         if r.closed or not r.ready or r.settings_page != "profiles" or "settings" not in r.surface_ids:
             return
         c = r.core
-        if name == "engineering_mode":
+        if name in {"engineering_mode", "professional_mode"}:
             changed = c.engineering_mode != args["mode"]
             if c.set_engineering_mode(args["mode"]):
                 if c.get_scenario() != "professional":
