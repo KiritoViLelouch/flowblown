@@ -1893,7 +1893,7 @@ class WebRuntime(SettingsActions):
                 core.set_engineering_mode("assist")
             elif value != "professional" and core.engineering_mode != "off":
                 core.set_engineering_mode("off")
-        elif name == "professional_mode" and value in ENGINEERING_MODES - {"off"}:
+        elif name == "professional_mode" and value in set(ENGINEERING_MODES) - {"off"}:
             if core.set_engineering_mode(value):
                 if core.get_scenario() != "professional":
                     core.set_scenario("professional")
