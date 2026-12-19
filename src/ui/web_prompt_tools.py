@@ -155,6 +155,8 @@ class PromptTools:
         if name == "engineering_mode":
             changed = c.engineering_mode != args["mode"]
             if c.set_engineering_mode(args["mode"]):
+                if c.get_scenario() != "professional":
+                    c.set_scenario("professional")
                 if changed and args["mode"] != "off":
                     r.tutorial.record("industrial")
                 self._display("mode")
