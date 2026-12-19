@@ -18,6 +18,7 @@ from .web_memory import MemoryActions
 from .web_voice import CandidateVoiceActions, VoiceActions
 from .web_prompt_tools import ACTIONS as PROMPT_ACTIONS, PromptTools, findings, review_actions
 from industrial import constraints
+from professional import MODES as ENGINEERING_MODES
 from .web_settings import SettingsActions, build_label, is_demo, is_live
 from .web_tutorial import TutorialActions
 from .qt.design import PROVIDERS as PROVIDER_NAMES, model_name
