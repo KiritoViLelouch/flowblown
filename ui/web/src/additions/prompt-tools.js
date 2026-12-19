@@ -57,6 +57,8 @@ export function promptTools({ t }, tools) {
           <option value="simulation">${t('Simulation review','仿真验收')}</option>
           <option value="document">${t('Document comparison','文档对照')}</option>
           <option value="code">${t('Coding task','编程委托')}</option>
+          <option value="game-loop">${t('Game loop and playtest','游戏循环与试玩')}</option>
+          <option value="quant-research">${t('Quant research check','量化研究核对')}</option>
         </select>
         ${trigger('import-template', t('Import JSON', '导入 JSON'), 'ghost')}
       </div>
@@ -134,6 +136,16 @@ function starters(t) {
       name: t('Bounded code change','限定范围的代码改动'),
       body: t('In {{module}}, implement {{change}}. Preserve {{constraints}}. Run the relevant tests and explain any remaining gaps.',
               '在{{模块}}中实现{{改动}}。保留{{约束}}。运行相关测试并说明未验证的部分。'),
+    },
+    'game-loop': {
+      name: t('Game loop and playtest brief','游戏循环与试玩简报'),
+      body: t('For {{game idea}}, define the player verb, core loop, camera and animation feedback, VFX language, and a short playtest. Mark the engine and asset choices as TBD unless supplied.',
+              '为{{游戏想法}}定义玩家动作、核心循环、镜头与动画反馈、特效语言和短试玩方案。未提供的引擎与资产选择标为待确认。'),
+    },
+    'quant-research': {
+      name: t('Quant research checklist','量化研究核对清单'),
+      body: t('Study {{strategy}} over {{period}} against {{benchmark}}. Check data timestamps, look-ahead and survivorship bias, fees, slippage, drawdown and out-of-sample behavior. Do not give a trading recommendation.',
+              '研究{{策略}}在{{区间}}相对{{基准}}的表现。核对数据时间点、前视偏差、幸存者偏差、费用、滑点、回撤和样本外表现。不要给出交易建议。'),
     },
   };
 }
