@@ -402,6 +402,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .fchip .ico { width: 14px; height: 14px; }
 .professional-submodes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .professional-submodes .btn { min-height: 26px; }
+.professional-domain { min-width: 160px; min-height: 32px; }
 .fb-direction-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
 .fb-direction-chip { min-height: 27px; }
 

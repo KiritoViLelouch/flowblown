@@ -78,8 +78,13 @@ function wire(kit, root, page, model) {
     each(root, '.scenarios .scn', (card, index) => {
       setAction(card, 'set_preference', { name: 'scenario', value: SCENARIOS[index] });
     });
-    each(root, '[data-professional-mode]', (button) => {
-      setAction(button, 'professional_mode', { mode: button.dataset.professionalMode });
+    each(root, '[data-professional-mode]', (control) => {
+      const choose = () => {
+        setAction(control, 'set_preference', { name: 'professional_mode', value: control.value });
+        control.click();
+      };
+      setAction(control, 'set_preference', { name: 'professional_mode', value: control.value || 'assist' });
+      control.addEventListener('change', choose);
     });
     each(root, '.theme-quick-row .theme-quick', (card, index) => {
       setAction(card, 'set_preference', { name: 'theme', value: THEMES[index] });

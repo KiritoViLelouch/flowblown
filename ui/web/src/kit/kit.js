@@ -76,9 +76,10 @@ export function createBase(theme, lang) {
           <div class="glyph">${I(s.icon)}</div>
           <div><div class="name">${t(s.en, s.zh)}</div>
           <div class="t-desc" style="margin-top:4px">${t(s.d, s.dz)}</div>
-          ${s.id === 'professional' ? `<div class="professional-submodes" role="group" aria-label="${t('Professional domain','专业领域')}">
-            ${[['assist','Industrial','工业'],['software','Software','软件开发'],['game','Game','游戏开发'],['quant','Markets & quant','交易与量化']].map(([id,en,zh]) =>
-              `<button type="button" class="btn ghost sm" data-act="set_preference" data-args='{"name":"professional_mode","value":"${id}"}' data-professional-mode="${id}">${t(en,zh)}</button>`).join('')}
+${s.id === 'professional' ? `<div class="professional-submodes" role="group" aria-label="${t('Professional domain','专业领域')}">
+            <select class="field professional-domain" aria-label="${t('Professional domain','专业领域')}" data-professional-mode>
+              ${[['assist','Industrial','工业'],['software','Software','软件开发'],['game','Game','游戏开发'],['quant','Markets & quant','交易与量化']].map(([id,en,zh]) => `<option value="${id}">${t(en,zh)}</option>`).join('')}
+            </select>
           </div>` : ''}</div>
           ${s.id === selected ? `<span class="sel check on">${I('check')}</span>` : ''}
         </div>`).join('')}</div>`;
