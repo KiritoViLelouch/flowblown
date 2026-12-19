@@ -1,13 +1,20 @@
 """Local template library and deterministic review in the live Profiles window."""
 
 from dataclasses import dataclass
+import json
+import os
+from pathlib import Path
+from uuid import uuid4
+from uuid import uuid4
 
 from enhancement import Settings, review_rewrite
 from industrial import constraints, inventory, load_pack
 from professional import preview as professional_preview
 from prompt_profiles import PreferenceError
 
-ACTIONS = frozenset({"engineering_mode", "professional_mode", "professional_regression_run", "template_open", "template_save",
+ACTIONS = frozenset({"engineering_mode", "professional_mode", "professional_regression_run",
+                     "custom_action_save", "custom_action_delete", "custom_action_move",
+                     "template_open", "template_save",
                      "template_delete", "template_copy", "prompt_compare"})
 
 
@@ -33,6 +40,35 @@ REGRESSION_CASES = (
     ("quant", "Slippage and drawdown", "量化滑点与回撤", "quant",
      "比较预期价和成交价，并检查最大回撤。", ("quant.slippage", "quant.drawdown")),
 )
+
+CUSTOM_DEFAULTS = (
+    {"id": "builtin.polish", "name": "Polish", "keyword": "/polish", "tags": ["writing"], "body": "Polish this wording with a substantive improvement while preserving meaning."},
+    {"id": "builtin.formal", "name": "Formalize", "keyword": "/formal", "tags": ["writing"], "body": "Make the wording more formal while preserving the author’s intent."},
+    {"id": "builtin.short", "name": "Shorten", "keyword": "/short", "tags": ["writing"], "body": "Shorten the prompt without dropping facts, constraints or requested output."},
+    {"id": "builtin.translate", "name": "Translate to English", "keyword": "/translate-to-English", "tags": ["language"], "body": "Translate the prompt to English while preserving facts, constraints and format."},
+    {"id": "builtin.game_loop", "name": "Game loop and playtest", "keyword": "/game-loop", "tags": ["game", "professional"], "body": "Organize player action, game loop, feedback and acceptance through a short playtest."},
+)
+
+
+def _actions_path(core):
+    return Path(os.environ.get("PROMPT_OPT_ACTIONS", str(Path(core.CONFIG_PATH).with_name("custom_actions.json"))))
+
+
+def _read_actions(core):
+    path = _actions_path(core)
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        rows = raw.get("actions", [])
+        if not isinstance(rows, list):
+            raise ValueError
+        return [dict(row) for row in rows if isinstance(row, dict) and row.get("id")]
+    except (FileNotFoundError, OSError, ValueError, TypeError):
+        return []
+
+
+def _write_actions(core, rows):
+    from prompt_profiles import atomic_text
+    atomic_text(_actions_path(core), json.dumps({"version": 1, "actions": rows}, ensure_ascii=False, indent=2) + "\n")
 
 
 def _fits_editor(text):
@@ -101,12 +137,14 @@ class PromptTools:
             for item in regression_cases:
                 if item["id"] == update.get("id"):
                     item["status"] = update.get("status", item["status"])
+        actions = list(CUSTOM_DEFAULTS) + _read_actions(self.runtime.core)
         return dict(mode=self.runtime.core.engineering_mode,
                     pack=f"Siemens · {pack.version}", items=items, available=available,
                     regression_cases=[dict(id=case[0], title=case[1], title_zh=case[2], mode=case[3],
                                            draft=case[4], expected=list(case[5]), status=next(
                                                item["status"] for item in regression_cases if item["id"] == case[0]))
                                       for case in REGRESSION_CASES],
+                    custom_actions=actions,
                     serial=self.sequence,
                     **(event or {}))
 
@@ -195,6 +233,22 @@ class PromptTools:
             passed = all(expected in found for expected in row[5])
             self._display("regression", regression=dict(id=case_id, status="PASS" if passed else "FAIL",
                                                          found=sorted(found), expected=list(row[5])))
+            return
+        if name == "custom_action_save":
+            row = args.get("action") or {}
+            if not isinstance(row, dict) or not row.get("name") or not row.get("body") or not row.get("keyword"):
+                return
+            rows = _read_actions(c)
+            clean = {"id": str(row.get("id") or uuid4().hex), "name": str(row["name"])[:100],
+                     "keyword": str(row["keyword"])[:80], "tags": [str(x)[:32] for x in row.get("tags", [])[:8]],
+                     "body": str(row["body"])[:4000]}
+            rows = [x for x in rows if x.get("id") != clean["id"]] + [clean]
+            _write_actions(c, rows)
+            self._display("custom_action_save", custom_actions=rows)
+            return
+        if name == "custom_action_delete":
+            _write_actions(c, [x for x in _read_actions(c) if x.get("id") != args.get("id")])
+            self._display("custom_action_delete")
             return
         if name == "prompt_compare":
             if args["original"].strip() and args["a"].strip() and self.pending is None:

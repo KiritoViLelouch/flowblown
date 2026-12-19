@@ -54,7 +54,22 @@ export function promptTools({ t }, tools) {
         ${option('off', t('Off', '关闭'))}${option('assist', t('Industrial · Preserve intent','工业 · 保留原意'))}${option('brief', t('Industrial · Task brief','工业 · 任务简报'))}${option('software', t('Software development','软件开发'))}${option('game', t('Game development','游戏开发'))}${option('quant', t('Markets & quant','交易与量化'))}
       </select></div></div></div></section>`;
 
-  const library = `<section class="section po-data">
+  const customActions = `<section class="section po-data">
+    ${heading(t('Local actions', '本地动作'), trigger('custom-new', t('New action', '新建动作'), 'primary'))}
+    <div class="group"><div class="po-stack">
+      <div class="po-bar"><input class="field fb-custom-search" id="fb-custom-search" autocomplete="off"
+        aria-label="${t('Search local actions', '搜索本地动作')}" placeholder="${t('Search name, keyword or tag…', '搜索名称、关键词或标签…')}>
+        <span class="t-caption">${t('Saved on this PC. Clicking an action only copies its feedback text.', '保存在本机。点击动作只复制反馈文字。')}</span></div>
+      <div id="fb-custom-actions" class="fb-custom-actions"></div>
+      <div id="fb-custom-editor" hidden>
+        ${field('custom-name', t('Name', '名称'), 100)}
+        ${field('custom-keyword', t('Keyword', '关键词'), 80, 0, '/polish')}
+        ${field('custom-tags', t('Tags', '标签'), 300, 0, 'writing, professional')}
+        ${field('custom-body', t('Feedback text', '反馈文字'), 4000, 4)}
+        <div class="po-bar">${trigger('custom-save', t('Save action', '保存动作'), 'primary')}${trigger('custom-cancel', t('Cancel', '取消'), 'ghost')}</div>
+      </div>
+    </div></div>
+  </section>`;  const library = `<section class="section po-data">
     ${heading(t('Reusable prompts','常用提示词'), trigger('new', t('New template','新建模板'), 'primary'))}
     <div class="group"><div class="po-stack">
       <div class="po-bar"><input class="field fb-search" type="search" id="fb-search" autocomplete="off" maxlength="120"
@@ -109,7 +124,7 @@ export function promptTools({ t }, tools) {
       <div id="fb-report" aria-live="polite"></div>
     </div></div>
   </section>`;
-  return `<div class="fb-tools">${engineering}${regression}${library}${comparison}
+  return `<div class="fb-tools">${engineering}${regression}${customActions}${library}${comparison}
     <section id="fb-transfer" class="section po-data" hidden><div class="group"><div class="po-stack">
       <label class="po-label"><span id="fb-format"></span><textarea class="field" rows="5" id="fb-json"
         spellcheck="false" autocomplete="off" maxlength="160000"></textarea></label>
@@ -488,6 +503,34 @@ export function mountPromptTools(root, tools, lang, send, previous) {
   if (message) status(message, warning);
   if (target) jump(target);
 
+  let customRows = Array.isArray(tools.custom_actions) ? tools.custom_actions : [];
+  function renderCustom() {
+    const list = host.querySelector('#fb-custom-actions');
+    if (!list) return;
+    const query = (host.querySelector('#fb-custom-search')?.value || '').toLocaleLowerCase().trim();
+    const rows = customRows.filter(row => [row.name, row.keyword, ...(row.tags || [])].some(value => String(value).toLocaleLowerCase().includes(query)));
+    list.replaceChildren();
+    for (const row of rows) {
+      const item = document.createElement('div'); item.className = 'row fb-custom-action';
+      const text = document.createElement('div'); text.className = 'text';
+      text.innerHTML = '<div class="label">' + esc(row.name) + ' <span class="t-caption mono">' + esc(row.keyword) + '</span></div><div class="t-desc">' + esc((row.tags || []).join(' · ')) + '</div>';
+      const ctl = document.createElement('div'); ctl.className = 'ctl';
+      const copy = document.createElement('button'); copy.className = 'btn ghost sm'; copy.type = 'button'; copy.textContent = t('Copy feedback','复制反馈');
+      copy.addEventListener('click', () => send('template_copy', { text: row.body }));
+      if (!String(row.id).startsWith('builtin.')) {
+        const edit = document.createElement('button'); edit.className = 'btn ghost sm'; edit.type = 'button'; edit.textContent = t('Edit','编辑');
+        edit.addEventListener('click', () => { const ed=el('custom-editor'); ed.hidden=false; for (const [key,value] of [['custom-name',row.name],['custom-keyword',row.keyword],['custom-tags',(row.tags||[]).join(', ')],['custom-body',row.body]]) { const node=el(key); if(node) node.value=value; } ed.dataset.id=row.id; });
+        const del = document.createElement('button'); del.className = 'btn ghost sm'; del.type = 'button'; del.textContent = t('Delete','删除');
+        del.addEventListener('click', () => send('custom_action_delete', { id: row.id })); ctl.append(edit, del);
+      }
+      ctl.prepend(copy); item.append(text, ctl); list.append(item);
+    }
+  }
+  host.querySelector('#fb-custom-search')?.addEventListener('input', renderCustom);
+  host.querySelector('[data-tool="custom-new"]')?.addEventListener('click', () => { const ed=el('custom-editor'); ed.hidden=false; ed.dataset.id=''; ['custom-name','custom-keyword','custom-tags','custom-body'].forEach(k => { const n=el(k); if(n)n.value=''; }); });
+  host.querySelector('[data-tool="custom-cancel"]')?.addEventListener('click', () => { el('custom-editor').hidden=true; });
+  host.querySelector('[data-tool="custom-save"]')?.addEventListener('click', () => { const e=el('custom-editor'); send('custom_action_save',{action:{id:e.dataset.id||'',name:el('custom-name').value,keyword:el('custom-keyword').value,tags:el('custom-tags').value.split(',').map(v=>v.trim()).filter(Boolean),body:el('custom-body').value}}); });
+  renderCustom();
   el('search').addEventListener('input', event => { state.search = event.target.value; list(); });
   el('json').addEventListener('input', event => { state.transfer = event.target.value; });
   el('mode').addEventListener('change', event => send('engineering_mode', {mode:event.target.value}));
@@ -553,6 +596,11 @@ export function mountPromptTools(root, tools, lang, send, previous) {
     const action = control.dataset.tool;
     if (action === 'professional-regression') {
       send('professional_regression_run', { id: control.dataset.id });
+      return;
+    }
+    if (action === 'custom-action-use') {
+      const item = (tools.custom_actions || []).find(row => row.id === control.dataset.id);
+      if (item) start({ name: item.name, description: (item.tags || []).join(', ') + ' · ' + (item.keyword || ''), body: item.body });
       return;
     }
     el('discard').hidden = true;
