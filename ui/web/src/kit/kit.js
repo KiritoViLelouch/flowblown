@@ -78,7 +78,7 @@ export function createBase(theme, lang) {
           <div class="t-desc" style="margin-top:4px">${t(s.d, s.dz)}</div>
           ${s.id === 'professional' ? `<div class="professional-submodes" role="group" aria-label="${t('Professional domain','专业领域')}">
             ${[['assist','Industrial','工业'],['software','Software','软件开发'],['game','Game','游戏开发'],['quant','Markets & quant','交易与量化']].map(([id,en,zh]) =>
-              `<button type="button" class="btn ghost sm" data-act="engineering_mode" data-args='{"mode":"${id}"}' data-professional-mode="${id}">${t(en,zh)}</button>`).join('')}
+              `<button type="button" class="btn ghost sm" data-act="set_preference" data-args='{"name":"professional_mode","value":"${id}"}' data-professional-mode="${id}">${t(en,zh)}</button>`).join('')}
           </div>` : ''}</div>
           ${s.id === selected ? `<span class="sel check on">${I('check')}</span>` : ''}
         </div>`).join('')}</div>`;
