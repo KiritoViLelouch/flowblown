@@ -75,6 +75,7 @@ export interface SettingsValues {
   language?: "en" | "zh";
   theme?: "dark" | "light" | "glass";
   scenario?: string;
+  professional_mode?: "off" | "assist" | "brief" | "software" | "game" | "quant";
   overlay_mode?: "compact" | "expanded";
   candidate_count?: number;
   same_model?: boolean;

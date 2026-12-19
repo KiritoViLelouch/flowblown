@@ -369,6 +369,16 @@
         "scenario": {
           "type": "string"
         },
+        "professional_mode": {
+          "enum": [
+            "off",
+            "assist",
+            "brief",
+            "software",
+            "game",
+            "quant"
+          ]
+        },
         "overlay_mode": {
           "enum": [
             "compact",

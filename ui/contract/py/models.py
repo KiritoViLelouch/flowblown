@@ -72,6 +72,7 @@ class SettingsValues(TypedDict):
     language: NotRequired[Literal['en', 'zh']]
     theme: NotRequired[Literal['dark', 'light', 'glass']]
     scenario: NotRequired[str]
+    professional_mode: NotRequired[Literal['off', 'assist', 'brief', 'software', 'game', 'quant']]
     overlay_mode: NotRequired[Literal['compact', 'expanded']]
     candidate_count: NotRequired[int]
     same_model: NotRequired[bool]
