@@ -49,3 +49,10 @@
 - [Investor.gov asset allocation](https://www.investor.gov/additional-resources/general-resources/publications-research/info-sheets/beginners-guide-to-asset-allocation) 支持再平衡与分散化表达。
 - [Investor.gov ask price](https://www.investor.gov/introduction-investing/investing-basics/glossary/ask-price) 与 [FINRA market liquidity](https://syndication.finra.org/content/understanding-market-liquidity-and-your-investments) 支持买卖价差和流动性。
 - [FINRA stock due diligence](https://syndication.finra.org/content/stock-investing-and-due-diligence) 与 [Investor.gov 10-K](https://www.investor.gov/introduction-investing/getting-started/researching-investments/how-read-10-k) 支持基本面研究边界。
+- [CFA Program glossary](https://www.cfainstitute.org/programs/cfa-program/candidate-resources/glossary-terms) 是专业投资和金融基础词汇的参考索引。[Investor.gov glossary](https://www.investor.gov/introduction-investing/investing-basics/glossary) 用于核对面向投资者的定义。
+
+## xQc 公开词汇索引的边界
+
+- [xQc AI Academy dictionary](https://xqc.academy/dictionary) 和 [Swarm words](https://xqc.academy/swarm-words) 是粉丝制作的学习网站，不是 xQc 官方术语库。B11 只把其中和游戏开发常见实践一致的词作为可选匹配，例如 hit confirmation、sound occlusion、coyote time、input buffering、sightlines、diegetic UI、property test 和 replay seed。
+- [xQc 的“知道术语就更能控制细节”片段](https://xqc.academy/prompt-godhood/words/know-the-words)明确举了 global illumination。它说明“把视觉目标翻译为专业词汇”这个需求，但不能证明 xQc 逐字使用了 B11 的每个游戏术语。
+- B11 不会把 rage prompting、swarm、megacook 或 zerg it 变成默认产品指令，也不会让用户的提示词自动启动 agent swarm。它们只留在研究记录中，避免把二手总结误当成技术规格。
