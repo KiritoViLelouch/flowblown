@@ -244,11 +244,11 @@ class PromptTools:
                      "body": str(row["body"])[:4000]}
             rows = [x for x in rows if x.get("id") != clean["id"]] + [clean]
             _write_actions(c, rows)
-            self._display("custom_action_save", custom_actions=rows)
+            self._display("custom_action_save", custom_actions=list(CUSTOM_DEFAULTS) + rows)
             return
         if name == "custom_action_delete":
             _write_actions(c, [x for x in _read_actions(c) if x.get("id") != args.get("id")])
-            self._display("custom_action_delete")
+            self._display("custom_action_delete", custom_actions=list(CUSTOM_DEFAULTS) + _read_actions(c))
             return
         if name == "prompt_compare":
             if args["original"].strip() and args["a"].strip() and self.pending is None:
